@@ -52,6 +52,13 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - 08:30: Scott pulled llama3.1:8b + dolphin3:8b (6d0522a: the ollama list is always read fresh). The chat's 🔄 restart button proved live (safe_restart in its own scope). The live picker is 🔒 ⚡ Llama 3.1 · 💪 Qwen Max (swap DeepSeek v4) · 🧠 Claude Code and 🔓 ⚡ Dolphin 3 · 💪 DeepSeek v4.1 uncensored · 🧠 Qwen 3.6 Plus uncensored. 🧪 probes: Dolphin ✔ and Llama ✔ answered.
 - Still not proven: a real code build through a 🔓 brain → 🔨 Build → ✅ Review, and ↩ Undo on a real chat commit. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
 
+## Round 4 (9bc60f1)
+- Bug: 🧪 probe proofs never showed. The server saved `<id>:talk`; the tile read `<id>`. So Dolphin ✔ / Llama ✔ (08:30) still showed ❔.
+- Fix: tiles show 🗣✔/✖ from the probe, repaint after 🧪, and hide 🧪 once proven. 🔨 stays the build proof (nothing writes it yet).
+- Tests: test_labchat + test_improve 29 run; 1 fail is VM-only (`--add-dir` needs ~/hermes, absent in the Cowork VM).
+- Needs `~/hermes/scripts/safe_restart.sh ailab` to serve.
+- Left: a real 🔓 build → 🔨 Build → ✅ Review, ↩ Undo on a real chat commit, and writing the 🔨 proof when a Build's Review is accepted.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
