@@ -113,3 +113,27 @@ class LocalRun(Base):
         self.assertNotIn("video_make", mcp.calls)
         r.answer(r.question["choices"][-1]); t.join(8)                    # ✖ Don't make it
         self.assertNotIn("video_make", mcp.calls)
+
+
+class StartFromVideo(LocalRun):
+    """🎬 Video from it (2026-11-25): a 🖼 Start from in use is the first frame — no new picture, its bytes are sent."""
+    def test_start_from_is_the_first_frame(self):
+        import base64
+        from pathlib import Path
+        from ailab import refs
+        mcp = LocalMCP(vid_path=VideoRun.mp4(self), quote=0.0)
+        b = Brain(["she turns slowly"]); b.mcp = mcp
+        r = agent.Run(b, config.load({"mode": "connected"}), self.project, "openrouter", "m", "x", ctypes=["video"])
+        root = Path(r.root)
+        (root / "pictures").mkdir(parents=True, exist_ok=True)
+        raw = b"\x89PNG\r\n\x1a\n" + b"start-from" * 10
+        (root / "pictures/keep.png").write_bytes(raw)
+        refs.pin(root, "pictures/keep.png", role="start")
+        t = threading.Thread(target=r.loop); t.start(); t.join(8)
+        self.assertFalse(t.is_alive())
+        self.assertNotIn("image_make", mcp.calls, "no new first picture")
+        a = mcp.args[mcp.calls.index("video_make")]
+        self.assertEqual(base64.b64decode(a["image_b64"]), raw)
+        self.assertEqual(r.state, "done")
+        made = __import__("json").loads((root / ".shelf/made_from.json").read_text())
+        self.assertIn(["pictures/keep.png"], [v for k, v in made.items() if k.startswith("videos/")], "⭐ on the video credits the Start from")

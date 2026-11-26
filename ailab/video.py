@@ -270,7 +270,17 @@ def run(run) -> None:
     run._record({"action": "route", "why": f"🛤 video path: {path['label']}", "result": {"path": path["id"], "kind": path["kind"]}, "usd": 0.0})
     run._check_stop()
     pic: Path | None = None
-    if path["kind"] in ("newest", "free"):
+    # 🖼 Start from in use (✅ Accept / 📥 Use as source / 🎬 Video from it, 2026-11-25) → it IS the first frame, on every
+    # path but ⛓ last frame. Before this the video drew a brand-new first picture (or took the newest one) and ignored it.
+    start_rel = picture._start_src(run) if path["kind"] != "last_frame" else ""
+    if start_rel and (run.root / start_rel).is_file():
+        pic = run.root / start_rel
+        run._record({"action": "route", "why": f"🖼 first frame = your Start from ({Path(start_rel).name}) — no new picture made",
+                     "result": {"from": start_rel}, "usd": 0.0})
+        picture.stage(run, "🖼", f"First frame: your 🖼 Start from {Path(start_rel).name}")
+        if path["kind"] == "free":
+            return _free(run, pic, secs, aspect, words)
+    elif path["kind"] in ("newest", "free"):
         pic = newest_picture(run.root)
         if not pic:
             return _fail(run, "There is no picture in this project yet — make one with 🖼, or use \"Make a picture first\".")
@@ -373,6 +383,12 @@ def run(run) -> None:
         return _fail(run, f"The video was made (Media Studio has it) but couldn't be copied here: {e}")
     usd = float(out.get("usd") or usd)
     run.usd += usd
+    if start_rel:                                                       # ⭐ a rating of this video credits the Start from too
+        try:
+            from . import refs
+            refs.note_made(run.root, rel, [start_rel])
+        except Exception:                                        # noqa: BLE001
+            pass
     seen = None
     if eyes.on(run):                                             # 👁 M1: one frame from the middle, checked against his words
         seen = eyes.check(run, eyes.frame(dst), words, moving=True, label="a frame of the video")
