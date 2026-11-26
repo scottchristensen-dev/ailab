@@ -29,9 +29,9 @@ class Brain:
 
 
 class MotionMCP(RefMCP):
-    def __init__(self, frames=None, refuse_pose=False, pose_down=False, **kw):
+    def __init__(self, frames=None, refuse_pose=False, pose_down=False, face_drop=0, **kw):
         super().__init__(**kw)
-        self.frames, self.refuse_pose, self.pose_down = frames or [], refuse_pose, pose_down
+        self.frames, self.refuse_pose, self.pose_down, self.face_drop = frames or [], refuse_pose, pose_down, face_drop
 
     def call(self, tool, args=None):
         args = args or {}
@@ -44,6 +44,13 @@ class MotionMCP(RefMCP):
                 "id": "mp-0123456789abcdef", "frames": self.frames, "people": 2, "poses": bool(self.frames and self.frames[0].get("skeleton_path")),
                 "poses_note": "", "camera": "low tracking", "words": "Two people. Person A lifts while person B spots.",
                 "start": 1.0, "end": 5.0, "picture": False}}
+        if tool == "image_make" and self.face_drop and "/pictures/" in str((args.get("reference_images") or [""])[0]):
+            self.face_drop -= 1                                  # M6 live 21:41: ComfyUI reset mid face pass
+            self.calls.append(tool)
+            self.args.append(args)
+            return {"ok": True, "key": "img:drop", "state": "running"}
+        if tool == "job_wait" and args.get("key") == "img:drop":
+            return {"state": "failed", "finished": True, "error": {"message": "Picture failed: [Errno 104] Connection reset by peer"}}
         if tool == "image_make" and self.pose_down and args.get("pose_image"):
             self.calls.append(tool)
             self.args.append(args)
@@ -193,11 +200,39 @@ class Motion(Base):
         self.assertEqual(imgs[1]["model"], "local/flux2-klein-4b", "pass 2: FLUX Klein draws the faces in")
         self.assertIn("/pictures/", imgs[1]["reference_images"][0], "the layout is the first reference — Klein edits it")
         self.assertTrue(all("/pictures/" not in x for x in imgs[1]["reference_images"][1:]), "then the cast anchors")
-        self.assertIn("Edit the first picture", imgs[1]["prompt"])
+        self.assertIn("Edit picture 1", imgs[1]["prompt"])
+        self.assertIn("Picture 2 shows", imgs[1]["prompt"], "each reference named by number")
+        self.assertIn("Do not add anyone", imgs[1]["prompt"])
         self.assertNotIn("pose_image", imgs[2], "no pose → words only")
         self.assertIn("in a sunny gym", imgs[0]["prompt"], "his words lead")
         self.assertIn("Tess in the background", imgs[0]["prompt"])
         self.assertEqual(len(r.pictures), 2, "the layout is a step, not a result")
+
+    def _face_drop_run(self, n):
+        from ailab import picture, picture_route
+        orig, osl = picture_route.ready, picture.time.sleep
+        picture_route.ready = lambda run: {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        picture.time.sleep = lambda s: None
+        self.addCleanup(lambda: (setattr(picture_route, "ready", orig), setattr(picture.time, "sleep", osl)))
+        m = MotionMCP(face_drop=n)
+        r = self.run_(m, {"motion": {"make": "picture"}})
+        self.scene(r.root)
+        from ailab import cast
+        cast.choose(r.root, "duo", ["c-mara-000001", "c-jun-000002"])
+        r.loop()
+        return m, r, [a for c, a in zip(m.calls, m.args) if c == "image_make"]
+
+    def test_face_pass_dropped_retries_once_locally(self):
+        m, r, imgs = self._face_drop_run(1)
+        face = [a for a in imgs if "/pictures/" in str((a.get("reference_images") or [""])[0])]
+        self.assertEqual([a["model"] for a in face], ["local/flux2-klein-4b"] * 2, "same local model, one retry")
+        self.assertTrue(any("one retry" in s["why"] for s in r.steps))
+
+    def test_face_pass_never_falls_to_a_paid_editor(self):
+        """M6 live 21:30 + 21:41: ComfyUI reset → qwen-edit ($0.04) ignored the faces and added a person."""
+        m, r, imgs = self._face_drop_run(2)
+        self.assertFalse(any(not str(a.get("model", "")).startswith("local/") for a in imgs), "nothing paid")
+        self.assertTrue(any("not sent to a paid model" in s["why"] for s in r.steps))
 
     def test_pose_refused_falls_back_to_words(self):
         m = MotionMCP(refuse_pose=True)
@@ -285,3 +320,22 @@ class UI(unittest.TestCase):
                     "🏃 Use this motion", "🏃 Save its motion", "motionDraftCard(run", "motionFill:", "✂️ Split into shots ⭐",
                     "🖼 Make pictures ⭐", "Who does", "in the background", "tlgrip"):
             self.assertIn(bit, html, bit)
+
+
+class FaceWordsTest(unittest.TestCase):
+    """M6 live 20:52: 'faces from the other references' → only Ben's applied. Pass 2 names each picture."""
+
+    def test_names_each_reference_and_places_left_to_right(self):
+        from ailab import motion_make as MM
+        box = {"box": [0.1, 0.2, 0.4, 0.9]}
+        self.assertTrue(MM.main_left_to_right([box, box, box], 2), "two cast + a background person")
+        self.assertFalse(MM.main_left_to_right([box], 2), "fewer skeletons than cast → no side guess")
+        self.assertFalse(MM.main_left_to_right(None, 2))
+        w = MM.face_words([("Aria", "/a.png"), ("Ben", "/b.png")], True)
+        self.assertIn("Picture 2 shows Aria; picture 3 shows Ben", w)
+        self.assertIn("from left to right, become Aria, Ben", w)
+        w2 = MM.face_words([("Aria", "/a.png"), ("Ben", "/b.png")], False)
+        self.assertNotIn("left to right", w2)
+        self.assertIn("a different person each", w2)
+        self.assertEqual(MM.face_words([], True), "")
+

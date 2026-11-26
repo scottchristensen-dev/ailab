@@ -548,15 +548,17 @@ def run(run) -> None:
         if (res.get("state") == "done" and out.get("b64")) or forced:
             break
         err = (res.get("error") or {}).get("message") or "no picture"
-        if args.get("pose_image"):                           # 🏃 a pose is local-SDXL-only: never fall to a paid model that drops it
-            if not pose_retried and "refused" in err.lower():    # live M6: ComfyUI dropped mid-picture, back in ~10 s
+        keep_local = args.get("pose_image") or ((getattr(run, "batch", None) or {}).get("local_only") and pmodel.startswith("local/"))
+        if keep_local:                                       # 🏃 a pose / a pose layout's face pass is local-only: a paid editor drops it
+            dropped = any(w in err.lower() for w in ("refused", "reset", "errno 104", "errno 111", "broken pipe"))
+            if not pose_retried and dropped:                 # live M6: ComfyUI dropped mid-picture, back in ~10–25 s (Restart=always)
                 pose_retried = True
                 run._record({"action": "pose", "why": f"🦴 {pmodel.split('/')[-1]} dropped the connection — waiting for the picture service, one retry",
                              "result": {"error": err}, "usd": 0.0})
-                time.sleep(20)
+                time.sleep(30)
                 queue.insert(0, pmodel)
                 continue
-            run._record({"action": "pose", "why": f"🦴 the posed picture failed on {pmodel.split('/')[-1]} ({err[:120]}) — not sent to a paid model",
+            run._record({"action": "pose", "why": f"🦴 the picture failed on {pmodel.split('/')[-1]} ({err[:120]}) — not sent to a paid model (it would drop the pose)",
                          "result": {"error": err}, "usd": 0.0})
             break
         if pmodel.startswith("local/"):

@@ -51,6 +51,39 @@ def anchors(cast: dict[str, dict], names: list[str]) -> list[str]:
     return out[:4]
 
 
+def cast_pairs(cast: dict[str, dict], names: list[str]) -> list[tuple[str, str]]:
+    """[(name, anchor path)] for who is in it and has an anchor — same order and cap as anchors()."""
+    out, seen = [], set()
+    for n in names:
+        c = cast.get(str(n).lower())
+        a = (c or {}).get("anchor_path") or ""
+        if a and a not in seen and Path(a).is_file():
+            seen.add(a)
+            out.append((str((c or {}).get("name") or n), a))
+    return out[:4]
+
+
+def main_left_to_right(people: list | None, n: int) -> bool:
+    """True when the moment's skeleton has at least n people with boxes (the n biggest are the cast, the rest
+    background) — then the cast is placed left to right in role order. A guess, said in Steps."""
+    ps = [p for p in (people or []) if isinstance(p, dict) and isinstance(p.get("box"), list) and len(p["box"]) == 4]
+    return n >= 2 and len(ps) >= n
+
+
+def face_words(pairs: list[tuple[str, str]], lr: bool) -> str:
+    """Pass-2 words naming each reference by number (live 2026-11-25: unnamed 'other references' → 1 of 2 faces applied)."""
+    if not pairs:
+        return ""
+    show = "; ".join(f"picture {i + 2} shows {nm}" for i, (nm, _) in enumerate(pairs))
+    if lr and len(pairs) >= 2:
+        side = ", ".join(nm for nm, _ in pairs)
+        place = f"In picture 1 the main people, from left to right, become {side} — each takes the face, hair and clothes from their own picture. "
+    else:
+        place = "Each main person in picture 1 takes the face, hair and clothes from one of the other pictures, a different person each. "
+    return (f"Edit picture 1: keep every body pose, position, the camera angle and the background exactly. {show[0].upper() + show[1:]}. "
+            + place + "Every named person appears exactly once. Do not add anyone; background people stay as they are. ")
+
+
 def pose_abs(p: dict, rel: str) -> str:
     f = MO.asset(p["id"], rel) if rel else None
     return str(f) if f else ""
@@ -94,7 +127,8 @@ LAYOUT_WORDS = ("Edit the first picture: keep every body pose, position, the cam
                 "Only give the people the faces, hair and clothes from the other reference pictures. ")
 
 
-def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, label: str) -> dict | None:
+def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, label: str,
+           people: list | None = None) -> dict | None:
     """One picture. Pose + cast faces (Scott 2026-11-25 M6 pick 1 — two passes): SDXL follows the pose with no faces
     (the layout), then FLUX Klein redraws it with the cast anchors + that layout as references. Either alone → one pass."""
     refs = anchors(cast, who)
@@ -110,7 +144,14 @@ def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, l
     run._record({"action": "pose", "why": f"🦴 pass 1: pose layout {Path(lay_abs).name} → pass 2: the cast's faces drawn into it",
                  "result": {"layout": lay["path"]}, "usd": 0.0})
     # FLUX.2 Klein edits the FIRST reference (live 2026-11-25: layout last → faces won, everyone stood up again)
-    pic = _one(run, LAYOUT_WORDS + words, [lay_abs] + refs[:3], "", shape)     # refs.MAX_REFS = 4: the layout always rides
+    pairs = cast_pairs(cast, who)[:3]                        # refs.MAX_REFS = 4: the layout always rides
+    lr = False      # live 2026-11-26 05:43: role order ≠ the layout's left-to-right (Ben's clothes went on the woman) — off until 👁 reads the layout
+    _ = people
+    run.batch["local_only"] = True                           # live M6 21:30/21:41: ComfyUI dropped → qwen-edit ($) ignored the faces, added a person
+    try:
+        pic = _one(run, (face_words(pairs, lr) or LAYOUT_WORDS) + words, [lay_abs] + [a for _, a in pairs], "", shape)
+    finally:
+        run.batch.pop("local_only", None)
     if pic:
         pic["layout"] = lay["path"]
     return pic
@@ -180,7 +221,8 @@ def run(run) -> None:
             p = P.get(s["preset"]) or {}
             pose = pose_abs(p, s.get("pose", ""))
             words = (f"{idea}. " if idea else "") + s["words"] + (f". Camera: {s['camera']}" if s["camera"] not in ("", "still") else "")
-            pic = _still(run, words, s["who"], cast, pose, mk["shape"], s["name"])
+            mom = next((m for m in p.get("moments") or [] if m.get("name") == s.get("moment")), {})
+            pic = _still(run, words, s["who"], cast, pose, mk["shape"], s["name"], mom.get("people"))
             b["items"].append({"path": (pic or {}).get("path", ""), "k": i, "kind": "picture", "usd": (pic or {}).get("usd", 0),
                                "variation": f"🏃 {s['name']} · {s['moment']}" + ("" if pic else " ❌")})
             run.save()
@@ -228,7 +270,8 @@ def run(run) -> None:
         if start_pic is None or c["start"] == "picture":
             first = next((P[x["preset"]] for x in TL.resolve(scene) if x["id"] in c["blocks"]), None)
             mom = next((m for m in (first or {}).get("moments", []) if m.get("pose")), {}) if first else {}
-            pic = _still(run, words, c["who"], cast, pose_abs(first, mom.get("pose", "")) if first else "", mk["shape"], f"clip {i + 1}")
+            pic = _still(run, words, c["who"], cast, pose_abs(first, mom.get("pose", "")) if first else "", mk["shape"], f"clip {i + 1}",
+                         mom.get("people"))
             if not pic:
                 run._record({"action": "route", "why": f"🖼 clip {i + 1}: the starting picture didn't come back — stopping here", "result": {}, "usd": 0.0})
                 break
