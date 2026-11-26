@@ -1017,7 +1017,46 @@ function propsWalk(pid) {
     if (++tries > 120) { txt.textContent = "⚠️ Couldn't find 📥 Source — open a project and try the link again."; glow(null); }
   }, 500);
 }
+/* 👉 #yours=look[:project] (2026-11-26) — live check of the drawn-Look fix: take the 🖼 Start from off (✕), keep 👤 Who,
+   then ▶ Start with the words + Look already in the box. One glow at a time; ✕ on the bar stops. */
+function lookWalk(pid) {
+  pid = pid || store.get("project", "");
+  if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
+  if (pid) store.set("project", pid);
+  trail = []; view = "start"; render();
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  bar.append(txt, x); document.body.append(bar);
+  let cur = null, tries = 0, started = false;
+  const seen = e => !!e && e.getClientRects().length > 0;
+  const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
+  const stop = () => { clearInterval(t); glow(null); bar.remove(); history.replaceState(history.state, "", location.pathname + location.search); };
+  x.onclick = stop;
+  const makeTab = () => [...document.querySelectorAll(".wbtabs button")].find(b => b.textContent.includes("Make") && seen(b));
+  const t = setInterval(() => {
+    if (started) { const st = $("#agstart");
+      if (st && st.textContent.trim().startsWith("▶")) { glow(null); txt.textContent = "✅ Made — tell Claude “look done” and I'll judge it."; setTimeout(stop, 20000); started = false; }
+      else txt.textContent = "⏳ Making it — the Steps should say “🎨 … charcoal drawing”…";
+      return; }
+    const cards = [...document.querySelectorAll(".srcrow .srccard")].filter(c => !c.closest("details:not([open])"));
+    const startCard = cards.find(c => { const s = c.querySelector("select"); return s && s.value === "start"; });
+    if (startCard) { const b = [...startCard.querySelectorAll("button")].find(b => b.textContent.trim() === "✕");
+      if (b && seen(b)) { glow(b); txt.textContent = "👉 Step 1 of 2 — tap the glowing ✕ to take the 🖼 Start from off (it stays in the Pool)"; return; }
+      const mt = makeTab(); if (mt) { glow(mt); txt.textContent = "👉 Tap the glowing 🤖 Make tab first"; return; } }
+    const box = $("#agtask"), st = $("#agstart");
+    if (box && st) {
+      if (!box.value.trim()) { glow(box); txt.textContent = "👉 Type the picture again (e.g. Mara at a night market holding a paper lantern) — your Look chips stay"; return; }
+      if (!seen(st)) { const mt = makeTab(); if (mt) { glow(mt); txt.textContent = "👉 Tap the glowing 🤖 Make tab first"; return; } }
+      glow(st); txt.textContent = "👉 Step 2 of 2 — tap the glowing ▶ Start (same words, same Look, b.jpg as 👤 Who)";
+      if (!st.__lw) { st.__lw = 1; st.addEventListener("click", () => { started = true; glow(null); }, { once: true }); }
+      return; }
+    txt.textContent = "⏳ Opening the project…";
+    if (++tries > 120) { txt.textContent = "⚠️ Couldn't find the workbench — open test 3 and try the link again."; glow(null); }
+  }, 500);
+}
 async function openYours() {                 /* opens the row's project (past the 🚪 start screen), then the ✋ list */
+  const lw = /yours=look(?::([\w-]+))?/.exec(location.hash || "");
+  if (lw) { lookWalk(lw[1]); return; }
   const pw = /yours=props(?::([\w-]+))?/.exec(location.hash || "");
   if (pw) { propsWalk(pw[1]); return; }
   const rt = /yours=ratings(?::([\w-]+))?/.exec(location.hash || "");
