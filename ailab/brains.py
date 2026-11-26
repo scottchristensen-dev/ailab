@@ -96,7 +96,10 @@ def _ids(lab, provider: str, lists: dict) -> list[str] | None:
         return lists[provider]
     try:
         from . import roster
-        r = lab.list_models(provider, {})
+        try:                                                  # gandalf's own models: always the fresh list (cheap, local)
+            r = lab.list_models(provider, {}, refresh=True) if provider == "ollama" else lab.list_models(provider, {})
+        except TypeError:
+            r = lab.list_models(provider, {})
         raw = [str(m.get("id")) for m in r.get("models", []) if m.get("id")]
         # the same list the Lab's model picker offers (live ids + the roster's checked ones + config extras)
         ids = roster.arrange(provider, raw, r.get("source") != "hermes",
