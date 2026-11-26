@@ -168,6 +168,23 @@ class Loop:
     def trust(self, q: dict) -> dict:
         return self._call("trust_list", {})
 
+    # ---- 📋 review space + Trusted tasks (Phase 11, 2026-11-26). The PIN goes straight to Hermes, which checks it.
+    def review(self, q: dict) -> dict:
+        return self._call("creative_review_list", {"limit": 50})
+
+    def review_decide(self, b: dict) -> dict:
+        return self._call("creative_review_decide", {"id": str(b.get("id") or ""), "verdict": str(b.get("verdict") or ""),
+                                                     "pin": str(b.get("pin") or ""), "why": str(b.get("why") or "")[:300]})
+
+    def trust_set(self, b: dict) -> dict:
+        a = {"task": str(b.get("task") or ""), "on": bool(b.get("on")), "pin": str(b.get("pin") or "")}
+        for k in ("project", "client"):
+            if b.get(k):
+                a[k] = str(b[k])[:80]
+        if b.get("max_usd") not in (None, ""):
+            a["max_usd"] = float(b["max_usd"])
+        return self._call("creative_trust_set", a)
+
     # ---- the Lab's own creative work: author code-rendered pieces
     def author(self, b: dict) -> dict:
         job = self._call("creative_job_get", {"job_id": str(b.get("job_id") or "")})["job"]

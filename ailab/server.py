@@ -406,7 +406,8 @@ class App:
 
     # ---------- 🎭 M2 references ----------
     LOOP_CALLS = {"job": "get", "jobs": "jobs", "estimate": "estimate", "trust": "trust", "plan": "plan", "run": "run",
-                  "rate": "rate", "spend_ok": "spend_ok", "author": "author"}
+                  "rate": "rate", "spend_ok": "spend_ok", "author": "author",
+                  "review": "review", "review_decide": "review_decide", "trust_set": "trust_set"}   # 📋 Phase 11
 
     def loop_call(self, name: str, arg: dict) -> tuple[int, dict]:
         """🔁 Creative Loop (Phase 3, 2026-11-25) — straight through to Hermes's creative_* tools."""
@@ -1690,7 +1691,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 from . import loop as loopmod              # noqa: PLC0415
                 b_, ct_ = loopmod.picture(str((q.get("path") or [""])[0]))
                 return self._send(200, b_, ct_) if b_ else self._send(404, b"Not a loop picture.", "text/plain; charset=utf-8")
-            if u.path in ("/api/loop/job", "/api/loop/jobs", "/api/loop/estimate", "/api/loop/trust"):
+            if u.path in ("/api/loop/job", "/api/loop/jobs", "/api/loop/estimate", "/api/loop/trust", "/api/loop/review"):
                 return self._run(app.loop_call, u.path.rsplit("/", 1)[1], q)
             if u.path == "/api/rate":                      # ⭐ ratings + 🔁 verdicts + 🗂 pool
                 return self._run(lambda: app.rate_get(q))
@@ -1826,7 +1827,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                                   "done": app.shelf_done}[p.rsplit("/", 1)[1]], b)
             if p == "/api/where/open":
                 return self._run(app.where_open, b)
-            if p in ("/api/loop/plan", "/api/loop/run", "/api/loop/rate", "/api/loop/spend_ok", "/api/loop/author"):
+            if p in ("/api/loop/plan", "/api/loop/run", "/api/loop/rate", "/api/loop/spend_ok", "/api/loop/author",
+                     "/api/loop/review_decide", "/api/loop/trust_set"):
                 return self._run(app.loop_call, p.rsplit("/", 1)[1], b)
             if p == "/api/batch/estimate":                 # 🎛 Batch create (2026-11-24)
                 return self._run(app.batch_estimate, b)

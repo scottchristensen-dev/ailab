@@ -94,10 +94,16 @@
     <div class="jobs" id="jobs"><span class="note">⏳</span></div>
   </section>
 
+  <section class="card" id="reviewcard">
+    <h2>📋 Waiting on you <span id="rvcount" class="note"></span></h2>
+    <div class="row"><input id="rvpin" type="password" inputmode="numeric" autocomplete="off" placeholder="Owner PIN" aria-label="Owner PIN for review taps"></div>
+    <div id="review" class="jobs" aria-live="polite"><span class="note">⏳</span></div>
+  </section>
+
   <section class="card">
     <details><summary>🔐 Trusted tasks</summary>
-      <div id="trust" class="note">⏳</div>
-      <p class="note">All start off. Change them in Hermes Settings → Trusted tasks. ERASMUS arming and deletes can never be trusted.</p>
+      <div id="trust" class="jobs">⏳</div>
+      <p class="note">All start off. A trusted task runs without your tap and still shows here as “done on trust”. Uses the PIN above. ERASMUS arming and deletes can never be trusted.</p>
     </details>
   </section>
 </main>
@@ -263,9 +269,57 @@ async function loadJobs() {
   box.replaceChildren(...(r.jobs.length ? r.jobs.map(j => h("button", { class: "btn", type: "button", onclick: () => refresh(j.id) },
     `${STATE[j.state] || j.state} · ${j.goal.slice(0, 70)} · ${j.pieces} piece(s)`)) : [h("span", { class: "note" }, "Nothing yet — plan your first job above.")]));
 }
-api("/api/loop/trust").then(r => {
-  $("trust").replaceChildren(...(r.ok ? r.tasks.map(t => h("div", {}, `${t.on ? "🟢 on" : "⚪ off"} — ${t.task}`)) : [h("span", {}, `⚠️ ${r.message}`)]));
-});
+/* 📋 review space (Phase 11) — Approve runs the stored action in Hermes; the PIN is checked there */
+const TASKS = { "portfolio.publish": "Publish a portfolio page", "workflow.send_client": "Send a workflow to a client",
+  "intake.send_back": "Send a photo/video back to a person", "spend.over_threshold": "Spend over the job threshold",
+  "proready.approve_draft": "Approve a ProReady draft" };
+function pinOrSay(m) { const v = $("rvpin").value; if (!v) { m.textContent = "⚠️ Type your owner PIN first."; $("rvpin").focus(); } return v; }
+async function decide(it, verdict, m) {
+  const pin = pinOrSay(m); if (!pin) return;
+  m.textContent = "⏳";
+  const r = await api("/api/loop/review_decide", { id: it.id, verdict, pin });
+  if (!r.ok) { m.textContent = `⚠️ ${r.message || r.why}`; return; }
+  const res = r.result || {};
+  m.textContent = verdict === "approve" ? (res.ran ? "✔ Done" : `✔ Recorded — ${res.why || ""}`) : `✔ ${r.state}`;
+  setTimeout(loadReview, 900);
+}
+async function loadReview() {
+  const r = await api("/api/loop/review");
+  const box = $("review");
+  if (!r.ok) { box.replaceChildren(h("span", { class: "note" }, `⚠️ ${r.message}`)); return; }
+  $("rvcount").textContent = r.counts && r.counts.waiting ? `(${r.counts.waiting})` : "";
+  if (!r.items.length) { box.replaceChildren(h("span", { class: "note" }, "Nothing waiting.")); return; }
+  box.replaceChildren(...r.items.map(it => {
+    const m = h("span", { class: "note", role: "status" });
+    const when = new Date((it.at || 0) * 1000).toLocaleString();
+    const btns = it.state === "waiting"
+      ? [h("button", { class: "btn pri", type: "button", onclick: () => decide(it, "approve", m) }, "✅ Approve"),
+         h("button", { class: "btn", type: "button", onclick: () => decide(it, "reject", m) }, "❌ Reject")]
+      : [h("button", { class: "btn", type: "button", onclick: () => decide(it, "undo", m) }, "↶ Mark undone")];
+    return h("div", { class: "card" },
+      h("div", {}, h("strong", {}, it.state === "waiting" ? "⏳ " : "🤝 done on trust · "), it.title),
+      h("div", { class: "note" }, `${TASKS[it.task] || it.task || ""} · ${when}`),
+      h("div", { class: "row" }, ...btns), m);
+  }));
+}
+async function loadTrust() {
+  const r = await api("/api/loop/trust");
+  if (!r.ok) { $("trust").replaceChildren(h("span", {}, `⚠️ ${r.message}`)); return; }
+  $("trust").replaceChildren(...r.tasks.map(t => {
+    const m = h("span", { class: "note", role: "status" });
+    const sc = t.scope || {};
+    const scope = [sc.project && sc.project !== "*" ? `project ${sc.project}` : "", sc.client ? `client ${sc.client}` : "",
+                   Number(sc.max_usd) ? `up to $${sc.max_usd}` : ""].filter(Boolean).join(" · ");
+    const flip = h("button", { class: t.on ? "btn pri" : "btn", type: "button", "aria-pressed": t.on ? "true" : "false",
+      onclick: async () => { const pin = pinOrSay(m); if (!pin) return;
+        const r2 = await api("/api/loop/trust_set", { task: t.task, on: !t.on, pin });
+        m.textContent = r2.ok ? "✔ Saved" : `⚠️ ${r2.message}`; if (r2.ok) setTimeout(loadTrust, 500); } },
+      t.on ? "🟢 On" : "⚪ Off");
+    return h("div", { class: "row" }, flip, h("span", {}, TASKS[t.task] || t.task), scope ? h("span", { class: "note" }, scope) : null, m);
+  }));
+}
+loadReview();
+loadTrust();
 loadJobs();
 </script>
 </body>

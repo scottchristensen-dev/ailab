@@ -26,12 +26,15 @@ class FakeMCP:
 
     def call(self, tool, args=None):
         self.calls.append((tool, args or {}))
-        if tool == "creative_spend_ok" and (args or {}).get("pin") != "1234":
+        if tool in ("creative_spend_ok", "creative_review_decide", "creative_trust_set") and (args or {}).get("pin") != "1234":
             raise HermesRefused("pin", "Wrong PIN.", "Type your owner PIN.")
         if tool in ("creative_job_plan", "creative_job_get"):
             return {"ok": True, "job": JOB}
         if tool == "creative_jobs":
             return {"ok": True, "jobs": [{"id": JOB["id"], "goal": JOB["goal"], "state": "planned", "pieces": 1}]}
+        if tool == "creative_review_list":
+            return {"ok": True, "items": [{"id": "ci_1", "state": "waiting", "title": "Publish site demo",
+                                           "task": "portfolio.publish"}], "counts": {"waiting": 1, "total": 1}}
         if tool == "trust_list":
             return {"ok": True, "tasks": [{"task": "portfolio.publish", "on": False}], "never": ["erasmus.arm", "delete"]}
         return {"ok": True, "tool": tool}
@@ -139,6 +142,22 @@ class LoopServer(unittest.TestCase):
         self.assertEqual(code, 409)
         self.assertIn("PIN", json.loads(body)["message"])
         self.assertEqual(json.loads(self.req("/api/loop/trust")[1])["tasks"][0]["on"], False)
+
+    def test_review_space_round_trip(self):
+        """📋 Phase 11: list, decide (PIN goes to Hermes untouched), trust toggle."""
+        r = json.loads(self.req("/api/loop/review")[1])
+        self.assertEqual(r["items"][0]["id"], "ci_1")
+        self.assertEqual(self.req("/api/loop/review_decide", {"id": "ci_1", "verdict": "approve", "pin": "0000"})[0], 409)
+        self.assertEqual(self.req("/api/loop/review_decide", {"id": "ci_1", "verdict": "approve", "pin": "1234"})[0], 200)
+        tool, args = self.lab.mcp.calls[-1]
+        self.assertEqual((tool, args["id"], args["verdict"], args["pin"]), ("creative_review_decide", "ci_1", "approve", "1234"))
+        self.assertEqual(self.req("/api/loop/trust_set", {"task": "portfolio.publish", "on": True, "pin": "1234",
+                                                          "client": "acme", "max_usd": "2"})[0], 200)
+        tool, args = self.lab.mcp.calls[-1]
+        self.assertEqual((tool, args["on"], args["client"], args["max_usd"]), ("creative_trust_set", True, "acme", 2.0))
+        body = self.req("/loop")[1]
+        for b in (b'id="review"', b'id="rvpin"', b"Waiting on you"):
+            self.assertIn(b, body)
 
 
 if __name__ == "__main__":
