@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Improve the AI Lab
+Comment=Start a Claude Code build session on the AI Lab's own code
+Exec=/home/gandalf/ailab/tools/ailab-session.sh
+Icon=/home/gandalf/ailab/ailab/web/icon.svg
+Terminal=false
+Categories=Development;
+StartupNotify=false

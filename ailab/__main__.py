@@ -1,4 +1,4 @@
-"""python3 -m ailab status | doctor | secretscan [path] | models <provider> [--refresh] | roster | link <name> <folder> | unlink <name> | links | program <name> <folder-name>… | unprogram <name> | programs | serve [--port N] [--host 127.0.0.1]"""
+"""python3 -m ailab status | doctor | secretscan [path] | models <provider> [--refresh] | roster | link <name> <folder> | unlink <name> | links | program <name> <folder-name>… | unprogram <name> | programs | improve-prompt [ask] | serve [--port N] [--host 127.0.0.1]"""
 from __future__ import annotations
 
 import json
@@ -67,6 +67,10 @@ def main(argv: list[str] | None = None) -> int:
         pr = repos.programs({**raw, "programs": cur})
         print("🔗 programs: " + ("; ".join(f"{k} → {', '.join(v)}" for k, v in sorted(pr.items())) or "none")
               + ("" if cmd == "programs" else "   (restart the Lab to pick it up)"))
+        return 0
+    if cmd == "improve-prompt":                                    # 🛠 desktop icon: a fresh starter, prints its path
+        from . import improve
+        print(improve.new(" ".join(a[1:]), "screen")["prompt_file"])
         return 0
     if cmd == "doctor":
         from .preview import Preview                               # noqa: PLC0415

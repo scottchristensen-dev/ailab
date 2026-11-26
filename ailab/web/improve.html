@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🛠 Improve the Lab — AI Lab</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>
+  try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* 🛠 Improve the Lab (2026-11-26). Lab palette; 23 px text (17pt floor), 48 px targets, no colour-only meaning. */
+  :root { --r: 14px; font-size: 23px; }
+  [data-theme="dark"] { --bg: #0d1520; --panel: #142133; --panel2: #1b2b40; --line: #2a3d57; --text: #e8dfc8; --dim: #b9b09c;
+    --accent: #c9a54a; --accent-ink: #1a1408; --calm: #26394f; --ok: #8fbf9a; --warn: #d0ad6c; --bad: #d39a8c; }
+  [data-theme="light"] { --bg: #f5f2ec; --panel: #fbf9f4; --panel2: #ece6da; --line: #d6cdbb; --text: #1d2a3a; --dim: #4f5864;
+    --accent: #7a5c17; --accent-ink: #fff8e6; --calm: #e3ebf2; --ok: #3f6a4a; --warn: #775a1f; --bad: #7f4436; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  textarea, input, select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 48px; width: 100%; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+    background: var(--panel); border-bottom: 1px solid var(--line); min-height: 56px; }
+  header .title { font-weight: 600; flex: 1; }
+  .ib { background: none; border: 0; border-radius: 10px; min-width: 48px; height: 48px; display: inline-flex;
+    align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; }
+  main { max-width: 820px; margin: 0 auto; padding: 12px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .card, .note { grid-template-columns: minmax(0, 1fr); min-width: 0; }   /* a long tag must wrap, not widen the page (Argus 2026-11-25: 1226 px on a 393 px phone) */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  p { margin: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > .btn { flex: 1 1 150px; }
+  .btn { min-height: 48px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .dim { color: var(--dim); }
+  .note { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; background: var(--bg); }
+  .note.flag { border-color: var(--warn); border-width: 2px; }
+  .tag { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; background: var(--panel2); max-width: 100%; overflow-wrap: anywhere; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  details summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; }
+  #msg { position: sticky; bottom: 8px; background: var(--calm); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  #msg:empty { display: none; }
+  .who { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .who label { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); display: grid; gap: 2px; cursor: pointer; min-height: 48px; }
+  .who input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .who label:has(input:checked) { border: 2px solid var(--accent); background: var(--panel2); }
+  .who label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .who b { font-weight: 600; }
+  ul.steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+  ul.steps li { overflow-wrap: anywhere; }
+  .copy { display: grid; gap: 6px; }
+  .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .8rem; max-height: 40vh; overflow: auto; }
+  .big { font-size: 1.05rem; font-weight: 600; }
+  .sess { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); text-align: left; width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
+  <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
+  <span class="title">🛠 Improve the Lab</span>
+  <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
+</header>
+<main>
+  <section class="card" id="startcard">
+    <h2>What should the Lab get better at?</h2>
+    <textarea id="ask" rows="4" placeholder="Say it in your own words — e.g. “the Make pane is too busy on my phone” or “add a button to …”. Leave empty and Claude asks you."></textarea>
+    <p class="dim">Who does the work?</p>
+    <div class="who" id="who" role="radiogroup" aria-label="Who does the work"></div>
+    <div class="row"><button class="btn pri" id="go" type="button">▶ Start the session</button></div>
+  </section>
+
+  <section class="card" id="sesscard" hidden>
+    <div class="row"><span class="big" id="stitle"></span></div>
+    <p id="sline"></p>
+    <p id="sstage" class="dim"></p>
+    <div><b>✅ Done</b><ul class="steps" id="ldone"></ul></div>
+    <div><b>🔨 Doing</b><ul class="steps" id="ldoing"></ul></div>
+    <div><b>⏳ Left</b><ul class="steps" id="lleft"></ul></div>
+    <p id="slab" class="dim" hidden>Code changes wait in the Lab's <b>✅ Review</b> list — nothing goes live until you tap ✅ (the 🛡 Guard proves and saves a copy first).</p>
+    <div class="copy" id="contbox" hidden><b>🏁 Paste next time</b><pre id="cont"></pre><button class="btn" type="button" id="contcopy">📋 Copy the continue line</button></div>
+    <div class="row">
+      <button class="btn" id="wrap" type="button" hidden>🏁 Wrap up — write the handoff</button>
+      <a class="btn" id="openlab" href="/" hidden style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">🧪 Open the Lab (Review)</a>
+      <button class="btn" id="again" type="button">🆕 New session</button>
+    </div>
+    <details class="copy" id="starterbox"><summary>📋 Starter prompt</summary><pre id="starter"></pre>
+      <button class="btn" type="button" id="startcopy">📋 Copy the starter</button></details>
+  </section>
+
+  <section class="card">
+    <details id="nowbox"><summary><b>📍 The Lab right now</b></summary><div id="now" class="copy"></div></details>
+    <details id="pastbox"><summary><b>🗂 Earlier sessions</b></summary><div id="past" style="display:grid;gap:6px"></div></details>
+  </section>
+  <div id="msg" role="status" aria-live="polite"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) {
+  if (k.startsWith("on")) e[k] = v; else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v); }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : String(k)); return e; }
+const store = { get(k, d) { try { const v = localStorage.getItem("ailab." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("ailab." + k, JSON.stringify(v)); } catch (e) {} } };
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  j.status = r.status; return j;
+}
+function say(t) { $("msg").textContent = t || ""; if (t) setTimeout(() => { if ($("msg").textContent === t) $("msg").textContent = ""; }, 8000); }
+function paintTheme() { $("theme").textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙"; }
+$("theme").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t; try { localStorage.setItem("ailab.theme", t); } catch (e) {} paintTheme(); };
+paintTheme();
+async function copy(text, done) { try { await navigator.clipboard.writeText(text); say(done); }
+  catch (e) { say("Couldn't copy — press and hold the text to copy it."); } }
+
+const STATUS = { ready: "Ready", running: "Working", queued: "🌙 Queued for tonight", copied: "📋 Starter ready to paste",
+  failed: "⚠️ Didn't start", wrapped: "🏁 Wrapped up" };
+let cur = store.get("improve.cur", ""), timer = 0, last = null;
+const ASKDRAFT = "improve.draft";
+$("ask").value = store.get(ASKDRAFT, "");
+$("ask").oninput = () => store.set(ASKDRAFT, $("ask").value);
+
+function paintWho(who) {
+  const pick = store.get("improve.who", "screen");
+  $("who").replaceChildren(...Object.entries(who).map(([k, [icon, name, why]]) => h("label", {},
+    h("input", { type: "radio", name: "who", value: k, checked: k === pick, onchange: () => store.set("improve.who", k) }),
+    h("b", {}, icon + " " + name + (k === "screen" ? " ⭐" : "")), h("span", { class: "dim" }, why))));
+}
+function list(el, rows, icon) { el.replaceChildren(...(rows.length ? rows.map(x => h("li", {}, icon + " " + x)) : [h("li", { class: "dim" }, "—")])); }
+
+function paintNow(st) {
+  const c = st.craft || {};
+  $("now").replaceChildren(
+    h("p", {}, "Latest handoff: ", h("b", {}, st.handoff_name || "none")),
+    st.handoff_continue ? h("pre", {}, st.handoff_continue) : "",
+    h("p", {}, `Uncommitted files: ${st.dirty_n} · Craft Book: ${c.live || 0} live, ${c.proposed || 0} waiting`),
+    h("pre", {}, (st.commits || []).join("\n") || "no commits read"));
+}
+function paintPast(rows) {
+  $("past").replaceChildren(...(rows.length ? rows.map(s => h("button", { class: "sess", type: "button", onclick: () => open(s.id) },
+    `${new Date(s.created * 1000).toLocaleString()} · ${STATUS[s.status] || s.status} · ${(s.ask || "(Claude asks)").slice(0, 70)}`))
+    : [h("p", { class: "dim" }, "No sessions yet.")]));
+}
+async function home() {
+  const j = await api("/api/improve");
+  if (!j.ok) return say("⚠️ " + (j.message || "Couldn't load"));
+  paintWho(j.who); paintNow(j.state); paintPast(j.sessions || []);
+  if (cur) open(cur, true);
+}
+async function open(id, quiet) {
+  clearTimeout(timer);
+  const j = await api("/api/improve?id=" + encodeURIComponent(id));
+  if (!j.ok) { if (!quiet) say("⚠️ " + (j.message || "No such session")); cur = ""; store.set("improve.cur", ""); $("sesscard").hidden = true; return; }
+  cur = id; store.set("improve.cur", id); last = j;
+  const s = j.session, p = j.progress, who = { lab: "🧪 The Lab's own model", screen: "🖥 Claude Code on gandalf's screen",
+    night: "🌙 Night Shift tonight", copy: "📋 Copy for Cowork" }[s.who] || s.who;
+  $("sesscard").hidden = false; $("startcard").hidden = true;
+  $("stitle").textContent = (s.ask || "Claude asks what to improve").slice(0, 120);
+  $("sline").textContent = `${who} · ${STATUS[s.status] || s.status}${s.launch ? " — " + s.launch : ""}`;
+  $("sstage").textContent = p.stage || (s.who === "screen" && s.status === "running" ? "Talk to it in the terminal on gandalf. Commits show here as it goes." : "");
+  list($("ldone"), p.done, "✅"); list($("ldoing"), p.doing, "🔨"); list($("lleft"), p.left, "⏳");
+  $("slab").hidden = s.who !== "lab"; $("openlab").hidden = s.who !== "lab";
+  $("wrap").hidden = !(s.who === "lab" && s.run && s.status !== "wrapped" && !(j.run && j.run.state === "running"));
+  $("contbox").hidden = !p.continue; $("cont").textContent = p.continue || "";
+  $("starter").textContent = s.prompt || ""; $("starterbox").open = s.who === "copy";
+  const live = s.status === "running" || (j.run && j.run.state === "running");
+  if (live) timer = setTimeout(() => open(id, true), 5000);
+}
+$("go").onclick = async () => {
+  const who = (document.querySelector('input[name=who]:checked') || {}).value || "screen";
+  const prov = store.get("provider", ""), model = prov ? store.get("model." + prov, "") : "";
+  $("go").disabled = true; say("Starting…");
+  const j = await api("/api/improve/start", { ask: $("ask").value, who, provider: prov, model });
+  $("go").disabled = false;
+  say((j.icon || (j.ok ? "🛠" : "⚠️")) + " " + (j.message || (j.ok ? "Started" : "Didn't start")));
+  if (j.session) { $("ask").value = ""; store.set(ASKDRAFT, ""); open(j.session.id); api("/api/improve").then(r => r.ok && paintPast(r.sessions || [])); }
+  if (j.ok && who === "copy" && j.session) copy(j.session.prompt, "📋 Starter copied — paste it into Cowork.");
+};
+$("wrap").onclick = async () => { const j = await api("/api/improve/wrap", { id: cur }); say((j.icon || "") + " " + (j.message || "")); if (j.ok) open(cur); };
+$("again").onclick = () => { clearTimeout(timer); cur = ""; store.set("improve.cur", ""); $("sesscard").hidden = true; $("startcard").hidden = false; $("ask").focus(); home(); };
+$("contcopy").onclick = () => copy($("cont").textContent, "📋 Continue line copied.");
+$("startcopy").onclick = () => copy($("starter").textContent, "📋 Starter copied.");
+home();
+</script>
+</body>
+</html>

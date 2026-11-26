@@ -803,6 +803,63 @@ class App:
                 pass
         return self._agents
 
+    # ── 🛠 Improve the Lab (2026-11-26): start a build session on the Lab's own code ─────────────────────────────
+    def improve_get(self, q: dict) -> tuple[int, dict]:
+        from . import improve as IM
+        sid = (q.get("id") or [""])[0]
+        if sid:
+            s = IM.get(sid)
+            rv = None
+            if s.get("run"):
+                try:
+                    rv = self.agents.get(s["run"]).view()
+                except KeyError:
+                    rv = None
+            return 200, {"ok": True, "session": s, "progress": IM.progress(s, rv), "run": rv}
+        st = IM.state()
+        return 200, {"ok": True, "sessions": IM.listing(), "who": {k: list(v) for k, v in IM.WHO.items()},
+                     "state": {k: st[k] for k in ("handoff_name", "handoff_continue", "commits", "dirty_n", "craft")}}
+
+    def improve_start(self, b: dict) -> tuple[int, dict]:
+        from . import improve as IM
+        who = str(b.get("who") or "")
+        if who == "lab" and not str(b.get("ask") or "").strip():
+            raise IM.ImproveError("Tell the Lab what to improve first — its own model needs a job to start on.")
+        if who == "lab" and not str(b.get("provider") or ""):
+            raise IM.ImproveError("Pick a model in the Lab first (🤖 Make) — this uses the same one.")
+        s = IM.new(str(b.get("ask") or ""), who)
+        if who == "lab":
+            code, r = self.agent_start({"project": IM.project_id(), "provider": b.get("provider") or "",
+                                        "model": b.get("model") or "", "task": s["prompt"], "ask_first": True})
+            if not r.get("ok"):
+                return code, r
+            s.update(run=r["run"]["id"], status="running", project=IM.project_id())
+        elif who == "screen":
+            ok, msg = IM.launch_screen(Path(s["prompt_file"]))
+            s.update(status="running" if ok else "failed", launch=msg)
+        elif who == "night":
+            ok, msg, order = IM.queue_night(s)
+            s.update(status="queued" if ok else "failed", launch=msg, order=order)
+        else:
+            s.update(status="copied", launch="Paste it into a Cowork or Claude session.")
+        IM.save(s)
+        return 200, {"ok": s["status"] != "failed", "session": s, "message": s.get("launch") or "Started.",
+                     "icon": "🛠" if s["status"] != "failed" else "⚠️"}
+
+    def improve_wrap(self, b: dict) -> tuple[int, dict]:
+        from . import improve as IM
+        s = IM.get(str(b.get("id") or ""))
+        if s.get("who") != "lab" or not s.get("run"):
+            return 200, {"ok": False, "icon": "ℹ️", "message": "This session writes its own handoff when it finishes."}
+        try:
+            rv = self.agents.get(s["run"]).view()
+        except KeyError:
+            return 200, {"ok": False, "icon": "⚠️", "message": "That run is gone (the Lab restarted) — nothing to wrap up."}
+        if rv.get("state") == "running":
+            return 200, {"ok": False, "icon": "⏳", "message": "Still working — stop it or let it finish first."}
+        s = IM.wrap_lab(s, rv)
+        return 200, {"ok": True, "session": s, "message": "Handoff written.", "icon": "🏁"}
+
     def agent_start(self, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"]["agent"]:
             return _off("agent")
@@ -1516,6 +1573,10 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.shelf_get, q)
             if u.path == "/craft":                         # 📓 Craft Book page (2026-11-25)
                 return self._send(200, (WEB / "craft.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/improve":                       # 🛠 Improve the Lab page (2026-11-26)
+                return self._send(200, (WEB / "improve.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/api/improve":
+                return self._run(app.improve_get, q)
             if u.path == "/api/craft":
                 return self._run(app.craft_get, q)
             if u.path == "/loop":                          # 🔁 Creative Loop page (2026-11-25)
@@ -1685,6 +1746,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.prompt_post, p[len("/api/prompt/"):], b)
             if p.startswith("/api/memory/"):
                 return self._run(app.memory_post, p[len("/api/memory/"):], b)
+            if p in ("/api/improve/start", "/api/improve/wrap"):     # 🛠 Improve the Lab
+                return self._run(app.improve_start if p.endswith("start") else app.improve_wrap, b)
             if p.startswith("/api/craft/"):
                 return self._run(app.craft_post, p[len("/api/craft/"):], b)
             if p == "/api/compare/start":
