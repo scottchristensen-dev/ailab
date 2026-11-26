@@ -26,6 +26,10 @@ after 240 s" → fell to Venice lustify ($0.010) → **the extra ("street musici
 Fix made after it (needs a restart + re-test): extras moved behind the writer detail, worded "far behind … out of
 focus", and the writer no longer sees the Extras line. Argus touch test NOT done (this session can't drive the phone).
 
+**Re-test 09:17 (run b67a8e8e25): no result.** Fix was live (Lab restarted 09:15). Local SDXL sat 160 s, then the Lab was
+restarted by someone else mid-run (09:20); after ▶ Resume the run waited 150 s+ on a 👁 props check of a 👤 Who photo another
+session had just added to test 3. Stopped by hand ($0.0002). Re-test in a project no other session is using, card idle.
+
 **Note:** commit `b590269` also carries a parallel session's uncommitted `propsWalk` (`#yours=props`) block in
 `ailab/web/index.html` — swept in with the whole file; the code is theirs and unchanged.
 
