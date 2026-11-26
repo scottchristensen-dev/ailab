@@ -73,3 +73,18 @@ why: the Lab's CSP is img-src 'self' data: — blob: pictures never load, so eve
 - 735 unit tests pass (run in 4 chunks).
 
 **Owed on gandalf:** restart the Lab + Hermes → run who_stack → phone check of the header + ✅ Accept → 🎬 Video from it.
+
+## Round 6 (2026-11-26) — live checks with Scott
+- `ad5f042` 👉 `#yours=ratings` glowing walk. Scott ran it on gandalf: ✅ Accept → 🎬 Video from it → "First frame: your 🖼 Start from" **confirmed live**.
+- **who_stack** (`~/hermes-data/assets/_probe/who-2026-11-26-0717/`, cmp.png): 1 / 2 / 3 👤 Who photos of one real woman, local Klein, 2 seeds, $0, 40→56 s each.
+  - gandalf's vision judge gave every picture 95 → useless for ranking (same lenient-judge problem as edit_compare before fe96d60f).
+  - By eye: the face holds in all arms. With 2–3 Who the face shape/fullness sits a little closer to the holdout; 1 Who reads slimmer/younger. Small effect.
+  - Big effect: **clothes and props come from the Who photos** (1 Who wears ref a's pink floral top; 2 Who gets ref b's black dress + sunglasses on her head; 3 Who blends c's cardigan with b's dress).
+  - All 6 ignored "reading" (coffee cup instead) — the references outweigh the action words.
+
+```craft
+kind: picture
+when: 👤 Who photos are sent as references (local FLUX.2 Klein)
+do: expect the outfit, accessories and pose of the Who photos to carry over; if the words name clothes or an action, say "keep only her face and hair from the reference pictures" and put the clothes/action first
+why: who_stack 2026-11-26 — every arm copied the Who photos' outfits (pink floral, black dress, cardigan, sunglasses) and none showed "reading" though the prompt asked; the face itself held in all arms
+```
