@@ -137,6 +137,18 @@ class Run(Base):
         self.assertEqual(r.state, "done", r.why)
         self.assertNotIn("desktop", [a.get("target") for a in mcp.args])
 
+    def test_desktop_named_in_his_words_makes_go_on_the_star(self):
+        plan = json.dumps({"steps": [{"target": "desktop", "window": "AI Lab", "record": 10, "label": "AI Lab window"}]})
+        mcp = CapMCP(Path(tempfile.mkdtemp()))
+        r, _ = self.make(mcp, replies=(plan,), task='Record 10 seconds of my desktop window titled "AI Lab"')
+        t = threading.Thread(target=r.loop); t.start()
+        self.assertTrue(wait_for(lambda: r.question is not None and r.question["kind"] == "plan"))
+        r.answer("Go")
+        self.assertTrue(wait_for(lambda: r.question is not None and r.question["kind"] == "ask"))
+        q = r.question["items"][0]
+        self.assertIn("go on", q["choices"][q["best"]])
+        r.answer("Skip the desktop steps"); t.join(10)
+
     def test_refusal_says_what_to_do_and_run_goes_on(self):
         tmp = Path(tempfile.mkdtemp())
         mcp = CapMCP(tmp, refuse={"argus": ("not_enabled", "The Argus test phone isn't running.", "Start it in Hermes ▸ Argus.")})

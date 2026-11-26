@@ -312,7 +312,10 @@ def _desktop_ok(run, steps: list[dict]) -> list[dict]:
                      for s in desk)
     ch = makers.ask(run, "capture-desktop", [{
         "q": f"✋ {len(desk)} step{'s' if len(desk) > 1 else ''} film{' and work' if any(s.get('do') for s in desk) else ''} your real desktop: {what}. Mic stays off.",
-        "choices": ["Skip the desktop steps", "I'll tap ✋ Allow in Hermes Needs You — go on"], "best": 0,
+        # ⭐ follows Scott's own words (2026-11-26 live walk: his "record my desktop window…" test was skipped by the ⭐):
+        # he named the desktop → ⭐ go on (his ✋ in Hermes is still the real gate); otherwise ⭐ skip.
+        "choices": ["Skip the desktop steps", "I'll tap ✋ Allow in Hermes Needs You — go on"],
+        "best": 1 if re.search(r"\b(desktop|window|my screen)\b", str(getattr(run, "task", "") or ""), re.I) else 0,
         "why": "test surfaces need no OK; the desktop needs your ✋ in Hermes (one tap, 2 h)"}], always=True)
     ans = " ".join(ch.values()).lower()
     if "skip" in ans:
