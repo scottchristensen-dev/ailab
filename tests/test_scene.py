@@ -110,6 +110,21 @@ class SceneRun(Base):
         self.assertNotIn("no other", mcp.args[mcp.calls.index("image_make")]["prompt"])
 
 
+class Leads(Base):
+    def test_extras_never_share_a_leads_colours_and_an_before_a_vowel(self):
+        for seed in range(12):
+            _s, made = scene.extras_words(4, [], seed, avoid="copper red hair in a long braid, wearing a purple outfit")
+            self.assertEqual(len(made), 4)
+            self.assertFalse([m for m in made if "copper red" in m or "purple" in m], made)
+            self.assertFalse([m for m in made if " a orange" in m or " a emerald" in m or " a ivory" in m], made)
+
+    def test_leads_only_for_a_production_run(self):
+        class R:
+            connected = True
+        self.assertEqual(scene.leads(R(), "a fox\nLook: Moody"), [])
+        self.assertTrue(scene.is_production("a fox\nExtras: 1"))
+
+
 class Routes(Srv):
     def test_catalog_save_delete(self):
         code, r, _ = self.req("/api/scene")

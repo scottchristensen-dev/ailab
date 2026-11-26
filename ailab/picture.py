@@ -365,8 +365,10 @@ def run(run) -> None:
                   else f"{prompt.rstrip('.')}. {lay}").strip()
         run._record({"action": "count", "why": "🔢 a number of things — told the picture model " + ("to lay them out in a row" if "in one row" in lay else "the exact number, none extra"),
                      "result": {"layout": lay}, "usd": 0.0})
-    prompt, scene_info = scene.apply(prompt, own_words(words), words)   # 🎬 Production: crew answers + extras (2026-11-26)
+    stars = scene.leads(run, words)                          # 🎭 the tapped leads star: their pictures ride as references
+    prompt, scene_info = scene.apply(prompt, own_words(words), words, avoid=" ".join(c["brief"] for c in stars))   # 🎬 Production (2026-11-26)
     if scene_info:
+        scene_info["leads"] = [c["name"] for c in stars]
         run._record({"action": "scene", "why": f"🎬 Scene: {scene.summary(words)}", "result": scene_info, "usd": 0.0})
     vmodel, forced = picture_model(run, "photo" if looks.photo(look) else ("" if look and looks.has_look_style(look) else style))
     plan = picture_route.plan(run, look, style, vmodel, forced)

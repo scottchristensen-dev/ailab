@@ -441,6 +441,16 @@ def for_run(run) -> list[str]:
         pool = _load(root)["pool"]
         rels = pick(rels, pool)
         run.src_roles = {r: (pool.get(r) or {}).get("role") or "auto" for r in rels}     # 🗂 named on the Steps line
+        try:                                                      # 🎬 Production: the leads' cast pictures go first
+            from . import picture, scene
+            stars = scene.lead_refs(run, picture.picture_words(run.task))
+        except Exception as x:                                    # noqa: BLE001 — a bonus, never a blocker
+            if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
+                raise
+            stars = []
+        if stars:
+            mine = [str((root / r).resolve()) for r in rels]
+            return (stars + [m for m in mine if m not in stars])[:MAX_REFS]
         try:                                                      # 🕶 warn about props in 👤 Who photos (once per photo, $0)
             for r, props in check_props(run, root, rels):
                 run._record({"action": "refs", "why": f"🕶 {Path(r).name} has {', '.join(props)} — it may show up in the picture. "

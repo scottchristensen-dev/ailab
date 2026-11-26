@@ -118,22 +118,66 @@ def parts(pairs: list[tuple[str, str]], kind: str = "picture", cat: dict | None 
     return out
 
 
-def extras_words(n: int, descs: list[str], seed: int | None = None) -> tuple[str, list[str]]:
-    """The extras sentence + every extra's description (Scott's first, the rest designed to differ from each other)."""
+def is_production(words: str) -> bool:
+    return bool(SCENE_RX.search(words or "") or EXTRAS_RX.search(words or ""))
+
+
+def leads(run, words: str) -> list[dict]:
+    """🎭 The leads of a 🎬 Production run: the project's chosen cast — those named in his words, else all (3 at most).
+    Live 2026-11-26: a tapped lead changed nothing, a plain picture never looked at the cast. Never a blocker."""
+    if not is_production(words) or not getattr(run, "connected", False):
+        return []
+    got = getattr(run, "_scene_leads", None)
+    if got is not None:
+        return got
+    out: list[dict] = []
+    try:
+        from . import cast
+        for cid in cast.chosen(run.root)["ids"]:
+            c = run.lab.mcp.call("cast_get", {"id": cid})
+            out.append({"id": cid, "name": str(c.get("name", "")), "brief": str(c.get("brief", "")), "anchor_path": str(c.get("anchor_path", ""))})
+    except Exception as e:                                       # noqa: BLE001
+        if type(e).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
+            raise
+    low = strip_lines(words).lower()
+    named = [c for c in out if c["name"] and re.search(rf"\b{re.escape(c['name'].lower())}\b", low)]
+    run._scene_leads = (named or out)[:3]
+    return run._scene_leads
+
+
+def lead_refs(run, words: str) -> list[str]:
+    return [c["anchor_path"] for c in leads(run, words) if c["anchor_path"] and Path(c["anchor_path"]).is_file()]
+
+
+def extras_words(n: int, descs: list[str], seed: int | None = None, avoid: str = "") -> tuple[str, list[str]]:
+    """The extras sentence + every extra's description (Scott's first, the rest designed to differ from each other
+    and — `avoid` = the leads' briefs — never sharing a lead's hair or outfit colour: live, the lead took an extra's orange)."""
     if n <= 0:
         return "", []
     from . import cast
     made = list(descs[:n])
     if len(made) < n:
-        for b in cast.design(max(cast.MIN_N, min(cast.MAX_N, n)), seed)[: n - len(made)]:
+        av, pool = avoid.lower(), []
+        for k in range(4):                                       # a few designs → enough people who differ from the leads
+            pool += cast.design(cast.MAX_N, None if seed is None else seed + k)
+        pool.sort(key=lambda b: (b["traits"]["hair_colour"].lower() in av) + (b["traits"]["outfit_colour"].lower() in av))
+        seen: set[str] = set()
+        for b in pool:
             t = b["traits"]
-            made.append(f"a {b.get('who', 'person')} with {t['hair_colour']} hair in a {t['outfit_colour']} outfit")
+            if len(made) >= n:
+                break
+            if t["hair_colour"] in seen or t["outfit_colour"] in seen:
+                continue
+            seen |= {t["hair_colour"], t["outfit_colour"]}
+            art = "an" if t["outfit_colour"][:1].lower() in "aeiou" else "a"
+            made.append(f"a {b.get('who', 'person')} with {t['hair_colour']} hair in {art} {t['outfit_colour']} outfit")
     who = "one extra" if n == 1 else f"{n} extras"
     return (f"Far behind the main subject, small and out of focus, {who}: {'; '.join(made)}"
             f"{'' if n == 1 else ' — each a different person'}"), made
 
 
-def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int = PROMPT_MAX, seed: int | None = None) -> tuple[str, dict]:
+def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int = PROMPT_MAX, seed: int | None = None,
+          avoid: str = "") -> tuple[str, dict]:
     """The prompt with the scene in it. Scott's words stay first and whole; front answers + extras follow them; tail
     answers close the prompt (dropped from the end only if the model's limit is hit). Returns (prompt, what was added)."""
     pairs = from_task(words)
@@ -141,7 +185,7 @@ def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int 
     if not pairs and not n:
         return prompt, {}
     p = parts(pairs, kind)
-    ex, made = extras_words(n, descs, seed)
+    ex, made = extras_words(n, descs, seed, avoid)
     low = prompt.lower()
     front = [w for w in p["front"] if w.lower() not in low]
     tail = [w for w in p["tail"] if w.lower() not in low]
