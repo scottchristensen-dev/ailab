@@ -90,23 +90,55 @@ def plan(scene: dict, make: str, clips_mode: str, cfg: dict | None = None) -> di
             "seconds": round(sum(c["t1"] - c["t0"] for c in cl), 1)}
 
 
+LAYOUT_WORDS = ("Edit the first picture: keep every body pose, position, the camera angle and the background exactly. "
+                "Only give the people the faces, hair and clothes from the other reference pictures. ")
+
+
 def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, label: str) -> dict | None:
+    """One picture. Pose + cast faces (Scott 2026-11-25 M6 pick 1 — two passes): SDXL follows the pose with no faces
+    (the layout), then FLUX Klein redraws it with the cast anchors + that layout as references. Either alone → one pass."""
+    refs = anchors(cast, who)
+    if not (pose and refs):
+        return _one(run, words, refs, pose, shape)
+    lay = _one(run, words, [], pose, shape)
+    if not lay or not lay.get("path"):
+        run._record({"action": "pose", "why": "🦴 the pose layout didn't come out — made with the faces and words only",
+                     "result": {}, "usd": 0.0})
+        return _one(run, words, refs, "", shape)
+    lay_abs = str(Path(run.root) / lay["path"])
+    run.pictures.remove(lay)                                 # the layout is a step, not a result (file kept for 🔎)
+    run._record({"action": "pose", "why": f"🦴 pass 1: pose layout {Path(lay_abs).name} → pass 2: the cast's faces drawn into it",
+                 "result": {"layout": lay["path"]}, "usd": 0.0})
+    # FLUX.2 Klein edits the FIRST reference (live 2026-11-25: layout last → faces won, everyone stood up again)
+    pic = _one(run, LAYOUT_WORDS + words, [lay_abs] + refs[:3], "", shape)     # refs.MAX_REFS = 4: the layout always rides
+    if pic:
+        pic["layout"] = lay["path"]
+    return pic
+
+
+def _one(run, words: str, refs: list[str], pose: str, shape: str) -> dict | None:
     """One picture via the normal picture run (references + pose ride on run.batch). → the picture dict or None."""
     from . import picture
     b = run.batch
-    b["refs_abs"] = anchors(cast, who)
+    b["refs_abs"] = refs
     b["pose_abs"] = pose
     base = run.task
     try:
         run.task = f"{words}\nShape: {shape}"
         run.state, run.why = "running", ""
         before = len(run.pictures)
+        err = ""
         try:
             picture.run(run)
         except Exception as e:                                   # noqa: BLE001
             if type(e).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
                 raise
-        return run.pictures[-1] if len(run.pictures) > before else None
+            err = f"{type(e).__name__}: {e}"
+        if len(run.pictures) > before:
+            return run.pictures[-1]
+        run._record({"action": "picture", "why": f"⚠️ no picture — {(run.why or err or 'the picture model gave nothing back')[:300]}",
+                     "result": {"error": err[:500]}, "usd": 0.0})       # M6 live: a failed pass said nothing
+        return None
     finally:
         run.task = base
         b.pop("refs_abs", None)

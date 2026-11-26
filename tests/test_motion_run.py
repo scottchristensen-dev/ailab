@@ -29,9 +29,9 @@ class Brain:
 
 
 class MotionMCP(RefMCP):
-    def __init__(self, frames=None, refuse_pose=False, **kw):
+    def __init__(self, frames=None, refuse_pose=False, pose_down=False, **kw):
         super().__init__(**kw)
-        self.frames, self.refuse_pose = frames or [], refuse_pose
+        self.frames, self.refuse_pose, self.pose_down = frames or [], refuse_pose, pose_down
 
     def call(self, tool, args=None):
         args = args or {}
@@ -44,6 +44,10 @@ class MotionMCP(RefMCP):
                 "id": "mp-0123456789abcdef", "frames": self.frames, "people": 2, "poses": bool(self.frames and self.frames[0].get("skeleton_path")),
                 "poses_note": "", "camera": "low tracking", "words": "Two people. Person A lifts while person B spots.",
                 "start": 1.0, "end": 5.0, "picture": False}}
+        if tool == "image_make" and self.pose_down and args.get("pose_image"):
+            self.calls.append(tool)
+            self.args.append(args)
+            raise HermesRefused("not_running", "The local picture service isn't running.", "systemctl --user start hermes-comfy")
         if tool == "image_make" and self.refuse_pose and args.get("pose_image"):
             self.calls.append(tool)
             self.args.append(args)
@@ -116,6 +120,21 @@ class Motion(Base):
         self.assertTrue(p["moments"][0]["star"] and MO.asset(p["id"], p["moments"][0]["pose"]))
         self.assertFalse(motion_fill.save(r.id, {})["ok"], "a draft is saved once")
 
+    def test_save_roles_follow_his_edited_words(self):
+        """M6 live: vision counted 4 people (A–D) but he keeps the 2 the motion is about — save must not refuse."""
+        m = MotionMCP()
+        r = self.run_(m, {"fill": {"mode": "pull", "path": "videos/clip.mp4", "start": 1, "end": 5, "moments": 2}})
+        (r.root / "videos").mkdir(parents=True, exist_ok=True)
+        (r.root / "videos/clip.mp4").write_bytes(b"x" * 100)
+        m.frames = self.frames(r.root)
+        r.loop()
+        d = motion_fill.load_draft(r.id)
+        d["preset"]["roles"] = [{"label": f"person {k}"} for k in "ABCD"]
+        motion_fill.draft_file(r.id).write_text(json.dumps(d))
+        out = motion_fill.save(r.id, {"name": "Crouch and talk", "words": "{A} and {B} crouch facing each other"})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual([x["key"] for x in MO.get(out["motion"]["id"])["roles"]], ["A", "B"])
+
     def test_write_it(self):
         m = MotionMCP()
         r = self.run_(m, {"fill": {"mode": "write", "words": "{A} presses the bar while {B} spots", "roles": ["lifter", "spotter"],
@@ -153,6 +172,10 @@ class Motion(Base):
         TL.save(root, s)
 
     def test_pictures_send_pose_and_cast(self):
+        from ailab import picture_route
+        orig = picture_route.ready
+        picture_route.ready = lambda run: {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        self.addCleanup(lambda: setattr(picture_route, "ready", orig))
         m = MotionMCP()
         r = self.run_(m, {"motion": {"make": "picture"}})
         self.scene(r.root)
@@ -161,11 +184,20 @@ class Motion(Base):
         r.loop()
         self.assertEqual(r.state, "done", r.why)
         imgs = [a for c, a in zip(m.calls, m.args) if c == "image_make"]
-        self.assertEqual(len(imgs), 2)
-        self.assertTrue(imgs[0].get("pose_image", "").endswith("pose00.png"), "the ⭐ moment's pose guides SDXL")
-        self.assertNotIn("pose_image", imgs[1], "no pose → words only")
-        self.assertTrue(imgs[0]["prompt"].startswith("in a sunny gym"), "his words lead")
+        self.assertEqual(len(imgs), 3, "pose + cast = two passes, then the pose-less still in one")
+        self.assertTrue(imgs[0].get("pose_image", "").endswith("pose00.png"), "pass 1: the ⭐ moment's pose guides SDXL")
+        self.assertNotIn("flux", imgs[0]["model"], "a pose goes to SDXL, never FLUX")
+        self.assertFalse(imgs[0].get("reference_images"), "pass 1 carries no faces")
+        self.assertNotIn("pose_image", imgs[1])
+        self.assertEqual(len(imgs[1]["reference_images"]), 3, "pass 2: both anchors + the layout")
+        self.assertEqual(imgs[1]["model"], "local/flux2-klein-4b", "pass 2: FLUX Klein draws the faces in")
+        self.assertIn("/pictures/", imgs[1]["reference_images"][0], "the layout is the first reference — Klein edits it")
+        self.assertTrue(all("/pictures/" not in x for x in imgs[1]["reference_images"][1:]), "then the cast anchors")
+        self.assertIn("Edit the first picture", imgs[1]["prompt"])
+        self.assertNotIn("pose_image", imgs[2], "no pose → words only")
+        self.assertIn("in a sunny gym", imgs[0]["prompt"], "his words lead")
         self.assertIn("Tess in the background", imgs[0]["prompt"])
+        self.assertEqual(len(r.pictures), 2, "the layout is a step, not a result")
 
     def test_pose_refused_falls_back_to_words(self):
         m = MotionMCP(refuse_pose=True)
@@ -174,6 +206,38 @@ class Motion(Base):
         r.loop()
         self.assertEqual(r.state, "done", r.why)
         self.assertTrue(any(s.get("action") == "pose" and "not used" in s["why"] for s in r.steps))
+
+    def test_posed_picture_never_falls_to_a_paid_model(self):
+        """M6 live 20:24: ComfyUI down mid-pose → the retry was refused → venice/lustify made it ($) without the pose."""
+        m = MotionMCP(pose_down=True)
+        r = self.run_(m, {"motion": {"make": "picture"}})
+        self.scene(r.root)
+        r.loop()
+        posed = [a for c, a in zip(m.calls, m.args) if c == "image_make" and a.get("pose_image")]
+        self.assertTrue(posed)
+        self.assertFalse(any(c == "image_make" and a["model"].startswith("venice/") and a.get("pose_image")
+                             for c, a in zip(m.calls, m.args)))
+        first = [a for c, a in zip(m.calls, m.args) if c == "image_make"]
+        self.assertTrue(first[0]["model"].startswith("local/"), "the posed try is local")
+        self.assertTrue(any(s.get("action") == "pose" and "not sent to a paid model" in s["why"] for s in r.steps))
+
+    def test_pose_with_the_picture_service_off_makes_faces_only(self):
+        """M6 live 20:45: no local SDXL ready → pass 1 must not go to Venice; one faces-and-words pass instead."""
+        from ailab import picture_route
+        orig = picture_route.ready
+        picture_route.ready = lambda run: set()
+        self.addCleanup(lambda: setattr(picture_route, "ready", orig))
+        orig_plan = picture_route.plan
+        picture_route.plan = lambda run, *a, **k: {**orig_plan(run, *a, **k), "models": ["venice/lustify-v8"]}
+        self.addCleanup(lambda: setattr(picture_route, "plan", orig_plan))
+        m = MotionMCP()
+        r = self.run_(m, {"motion": {"make": "picture"}})
+        self.scene(r.root)
+        r.loop()
+        self.assertTrue(any(s.get("action") == "pose" and "not sent to a paid model" in s["why"] for s in r.steps))
+        first = next(a for c, a in zip(m.calls, m.args) if c == "image_make")
+        self.assertNotIn("pose_image", first)
+        self.assertNotIn("Edit the first picture", first["prompt"], "no layout pass happened")
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "no ffmpeg")
     def test_video_chains_and_joins(self):

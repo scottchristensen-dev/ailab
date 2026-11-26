@@ -435,6 +435,20 @@ def run(run) -> None:
             run._record({"action": "refs", "why": "🎭 no picture model here can use reference pictures (start the local picture "
                          "service or turn Venice on) — made from your words only", "result": {"refs": []}, "usd": 0.0})
             ref_paths = []
+    pose0, pose_retried = (getattr(run, "batch", None) or {}).get("pose_abs") or "", False
+    if pose0 and not ref_paths:                              # 🏃 a pose only steers local SDXL — put one first (M6 live: plain words routed to FLUX and dropped it)
+        sdxl = next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
+            next((m for k in ("photo", "drawn", "anime") for m in picture_route.ROUTES[k]
+                  if "flux" not in m and m in picture_route.ready(run)), "")
+        if sdxl:
+            queue = [sdxl] + [m for m in queue if m != sdxl]
+            run._record({"action": "pose", "why": f"🦴 pose → {sdxl.split('/')[-1]} on gandalf (only SDXL follows a pose)",
+                         "result": {"model": sdxl}, "usd": 0.0})
+        else:                                                # live M6 20:45: picture service down → lustify ($) made a pose-less layout
+            run._record({"action": "pose", "why": "🦴 no local SDXL is running (picture service off?) — the posed picture isn't made, and not sent to a paid model",
+                         "result": {}, "usd": 0.0})
+            run.state, run.why = "failed", "🦴 The pose needs the local picture service — it isn't running."
+            return
     while queue:
         pmodel = args["model"] = queue.pop(0)
         if ref_paths and pmodel in _REF_MODELS:
@@ -517,6 +531,10 @@ def run(run) -> None:
             refused, res = e, {}
             if forced:
                 break
+            if pose0 and pmodel.startswith("local/") and "flux" not in pmodel:   # 🏃 posed → never a paid fallback (live M6 20:24)
+                run._record({"action": "pose", "why": f"🦴 the posed picture can't be made — {pmodel.split('/')[-1]}: {e.message[:120]} — not sent to a paid model",
+                             "result": {"error": e.message}, "usd": 0.0})
+                break
             if pmodel.startswith("local/"):
                 picture_route.forget()
                 queue = [m for m in queue if not m.startswith("local/")]
@@ -530,6 +548,17 @@ def run(run) -> None:
         if (res.get("state") == "done" and out.get("b64")) or forced:
             break
         err = (res.get("error") or {}).get("message") or "no picture"
+        if args.get("pose_image"):                           # 🏃 a pose is local-SDXL-only: never fall to a paid model that drops it
+            if not pose_retried and "refused" in err.lower():    # live M6: ComfyUI dropped mid-picture, back in ~10 s
+                pose_retried = True
+                run._record({"action": "pose", "why": f"🦴 {pmodel.split('/')[-1]} dropped the connection — waiting for the picture service, one retry",
+                             "result": {"error": err}, "usd": 0.0})
+                time.sleep(20)
+                queue.insert(0, pmodel)
+                continue
+            run._record({"action": "pose", "why": f"🦴 the posed picture failed on {pmodel.split('/')[-1]} ({err[:120]}) — not sent to a paid model",
+                         "result": {"error": err}, "usd": 0.0})
+            break
         if pmodel.startswith("local/"):
             picture_route.forget()
             queue = [m for m in queue if not m.startswith("local/")]

@@ -200,6 +200,15 @@ def save(rid: str, edits: dict) -> dict:
             p[k] = edits[k]
     if isinstance(edits.get("roles"), list) and edits["roles"]:
         p["roles"] = [{"label": str(x)[:30]} if not isinstance(x, dict) else x for x in edits["roles"]]
+    elif edits.get("words") not in (None, ""):
+        # roles follow the slots his edited words use (vision may count 4 people; he keeps the 2 the motion is about)
+        used = set(re.findall(r"\{([A-J])\}", str(p.get("words") or "")))
+        n = 0
+        while n < len(MO.ROLE_KEYS) and MO.ROLE_KEYS[n] in used:
+            n += 1
+        if n:
+            old_roles = list(p.get("roles") or [])
+            p["roles"] = (old_roles + [{"label": f"person {MO.ROLE_KEYS[i]}"} for i in range(len(old_roles), n)])[:n]
     if isinstance(edits.get("star"), int) and p.get("moments"):
         for i, m in enumerate(p["moments"]):
             m["star"] = i == edits["star"]
