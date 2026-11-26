@@ -54,3 +54,9 @@ continue: continue lab-control from the 2026-11-26 handoff
 - The whole-screen clip shows everything on the desktop (a VLC video, a terminal) — not portfolio material; name a window.
 - ✋ card was hard to find among 130 Needs You rows — pin ✋ desktop requests to the top (open).
 - A 👁 check sat at "225 s" for minutes at ~09:05, then finished by itself (a second reel landed 09:13). Cause not found.
+
+## Live 09:16 (test 2 by window name)
+- **Proven live:** hermes `65ce2c83` — "AI Lab" window found by title, brought forward, filmed alone: `~/hermes-data/captures/ai-lab/2026-11-26/091623-desktop-scroll-ai-lab.mp4` (2560×1400, 10.0 s, only that Chrome window; frames looked at).
+- The Lab restarted during the 👁 check (run f2181606d7 → "▶ Resume"); the clip is in Hermes's captures, not yet in the project.
+- With several windows matching a title the first one is taken (it picked a Chrome window on the Lab's start page, which has nothing to scroll — the key presses can't be seen in this clip).
+- Open: pin ✋ to the top of Needs You · cold phone boot · 🎨 opening picture · VM wake · recipe tap paths · stray `null`.
