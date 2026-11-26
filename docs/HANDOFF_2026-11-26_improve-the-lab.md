@@ -30,6 +30,9 @@
 3. Tap the 🛠 icon in the Lab → pick 🖥 → ▶ Start. A terminal with Claude Code should open.
 4. Iris: `cd ~/hermes/companion-app && bash build-apk.sh`, install, then ☰ More ▸ 🛠 Improve Lab. Touch test.
 
+## Proven live (Scott, 06:57)
+- 🖥 opened a terminal on gandalf from the Lab service: Claude Code in /home/gandalf/ailab with the starter loaded. The first run shows Claude's one-time "trust this folder" prompt.
+
 ## Round 2 (ee0038a)
 - The 🛠 page is now visual: big icon tiles for who works (✔ glow), an animated 🗣→🗺→🔨→✅→🏁 road, icon stat tiles and chips. Words are kept small.
 - Fix: the empty session panel was showing under the form, because `.card {display:grid}` beat `[hidden]`.
