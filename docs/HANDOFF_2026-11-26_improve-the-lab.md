@@ -25,7 +25,7 @@
 - Iris tile: needs an APK build + touch test on Argus.
 
 ## Gandalf steps (one line at a time)
-1. `~/hermes/scripts/safe_restart.sh ailab hermes-local`
+1. `~/hermes/scripts/safe_restart.sh ailab` (it only knows ailab · hermes-mcp · hermes-comfy)
 2. `cp ~/ailab/tools/ai-lab-improve.desktop ~/Desktop/ && chmod +x ~/Desktop/ai-lab-improve.desktop`
 3. Tap the 🛠 icon in the Lab → pick 🖥 → ▶ Start. A terminal with Claude Code should open.
 4. Iris: `cd ~/hermes/companion-app && bash build-apk.sh`, install, then ☰ More ▸ 🛠 Improve Lab. Touch test.
