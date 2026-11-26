@@ -29,9 +29,16 @@ why: battery 2026-11-26 — 3 photos held her face better than 1 and words-only 
 - **New finding:** Look chips (Charcoal · God rays · Serene · Rim light) did not show — the picture came out photo-like. With a 👤 Who photo on Klein, the photo's look beat the Look medium. Not fixed yet.
 - Face with 1 photo is only fair (battery: 3 photos > 1).
 
+## 🎨 Drawn Look — battery T5 + fix
+- T5 (`~/hermes-data/assets/_probe/battery-2026-11-26-0939/`, hermes `739f3486`): 3 Who photos + Charcoal / Watercolor / Anime, as the Lab sends today vs style first, + no-photo control → **all six carried the style strongly**; today ≈ style first. So the Who photos are NOT what lost the Look.
+- The 09:10 run (no photo, sdxl-base) was photo-like too → suspect the writer's added detail (photo phrases). The prompt Lab built was right ("charcoal drawing" in, "photograph" in the negative). The 👁 asked one loose look question and scored 100%.
+- ailab `2e575e7`: drawn Look → whole writer phrases with photo words dropped (`looks.strip_photo_words`, recorded on the Steps); medium first ("A charcoal drawing — the whole picture is a charcoal drawing, not a photograph.") when a photo reference rides; 👁 adds "Is this picture a charcoal drawing, and not a photograph?". 806 tests pass.
+- ailab `8167fb5` `#yours=look` walk (✕ the Start from → ▶ Start). **Live check pending.**
+- UNVERIFIED: that the writer really added photo phrases (run log is in ~/.config/ailab, not shared).
+
 ```craft
 kind: picture
-when: a 👤 Who photo goes to local FLUX.2 Klein together with a drawn Look (Charcoal, Watercolor, Anime…)
-do: expect a photo-like result; the reference's photo look beats the Look medium words
-why: live 2026-11-26 09:31 test-3 — Look Charcoal + God rays + 1 Who photo → a photo-real night-market picture, no charcoal at all
+when: a drawn Look (Charcoal, Watercolor, Anime…) and a writer model adds detail
+do: keep photo words (photorealistic, 35mm, bokeh, DSLR, shot on…) out of the detail; say the medium first when a photo reference is sent
+why: live 2026-11-26 — Charcoal came out photo-like twice (with and without a Who photo) while battery T5, with no writer, kept charcoal/watercolor/anime in all six pictures
 ```
