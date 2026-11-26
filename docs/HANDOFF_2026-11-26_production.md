@@ -1,0 +1,46 @@
+# HANDOFF 2026-11-26 — 🎬 Production (cast + crew interview) M1+M2
+
+**Built, tests green, NOT live-checked** (device shell can't restart or reach the Lab). Touch test on Argus still owed.
+
+- `ailab/scene.py` + `ailab/scene.json` — 7 crew, 22 questions (147 ready answers). Task lines `Scene: q=answer · …`
+  and `Extras: n · description`, placed before `Look:`. Prompt order: his words → subject/action/setting + extras →
+  Look head → writer detail → Look tail → scene tail. Keep-out → negative prompt. Sound + camera motion → video only.
+- Look stays the one home for light / mood / medium / style / colour / finish: those six questions show the Look's own
+  tabs and write into the Look. Test guards that no scene chip repeats a Look chip name.
+- Extras 0–4: his description if given, else designed to differ (`cast.design`). With extras the 🔢 "no other people"
+  line is off.
+- UI: `🎬 Scene:` row above `🎨 Look:` (image or video chip on) → dialog: 🎭 leads (tap = `/api/cast/use|leave`),
+  extras stepper, one question per screen (chips · write-in · 🎲 Crew decides), ⚡ Quick (6) / 🎬 Full, 📋 Call sheet,
+  saved Scenes. Empty idea box → the Director's answers become his words.
+- Wired: picture.py, video.py (first frame + clip), eyes / batch / craft line lists, tag prompt, server routes
+  `/api/scene`, `/api/scene/save|delete`, `/api/scene/sample`.
+- Tests: `tests/test_scene.py` (9) + 251 in touched areas pass. Other failures in the device VM (workflow, preview,
+  agent, compare, made, improve: 15 F / 5 E) are identical on a clean copy of HEAD — not from this change.
+
+**Unverified:** (1) extras next to cast face references — the face pass may copy a lead's face onto an extra;
+(2) whether his video models act on the `Sound:` words; (3) 👁 Eyes does not yet score scene answers.
+
+Next:
+1. `~/hermes/scripts/safe_restart.sh ailab`
+2. Live walk in Chrome + Argus touch test of the 🎬 dialog; one picture with 2 extras + a lead.
+3. M3 🎞 Lens test wall — `docs/BUILD_PROMPT_2026-11-26_lens-wall.md` (needs a base picture picked first).
+
+```night
+{
+  "module": "M3",
+  "prompt_file": "docs/BUILD_PROMPT_2026-11-26_lens-wall.md",
+  "prompt_anchor": "## M3",
+  "acceptance": [
+    {"check": "scene + lens wall tests pass", "cmd": "python3 -m pytest -q tests/test_scene.py tests/test_lens_wall.py", "expect": "exit 0"}
+  ]
+}
+```
+
+```craft
+kind: picture
+when: extras, background people, crowd, scene
+do: Put background people in one sentence right after his words, each with a different hair and outfit colour, and say they are smaller, behind the lead and not the focus.
+why: 2026-11-26 🎬 Production — extras ride as an `Extras:` line; designed with cast.design so they differ. Not yet proven live.
+```
+
+continue: continue production from the 2026-11-26 handoff
