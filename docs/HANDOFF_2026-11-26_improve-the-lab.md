@@ -72,6 +72,14 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - The 💬 Lab chat is now proven end to end: 🔒/🔓 picker, 🧪 probes, Lab-model 🔨 Build → ✅ Review, Claude Code commits, ↩ Undo, 🔄 restart.
 - Left: 🔨 proof written when a Build's change is accepted · restart script treats a ✋-waiting run (62c8fb89f2) and the card hold as busy · lighter starter for small jobs.
 
+## Round 7 — restart script stops waiting on idle things (ailab e5a70b6 · hermes 8d569e66)
+- Cause seen live: run 62c8fb89f2 (Epochron reel capture) sat on its 🎞 "send to portfolio inbox?" question all morning; the script counted it as running. A run waiting on a card survives a restart (`Run.restore`), so waiting for it was pointless.
+- `/api/state` runs now carry `question`. `safe_restart.sh` skips those and says once: "⏸ N Lab run(s) waiting on your answer — not counted".
+- The card lock now only holds up hermes-comfy / hermes-mcp restarts (a Lab picture is a Lab run or a ComfyUI job, both still counted) and names its holder via fuser.
+- Tests: hermes test_safe_restart 8 passed (2 new) · ailab test_server 11 OK (1 new).
+- One last `--now` restart loads the Lab side; after that `safe_restart.sh --check` should show the ⏸ line.
+- Left: 🔨 proof on an accepted Build · a lighter starter for small Claude Code jobs ($0.28 for one line) · answer or stop run 62c8fb89f2.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
