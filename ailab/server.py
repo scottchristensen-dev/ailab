@@ -737,7 +737,29 @@ class App:
 
     def pool_role(self, b: dict) -> tuple[int, dict]:
         from . import refs
-        return 200, refs.set_role(self._root(b.get("project")), str(b.get("path") or ""), str(b.get("role") or ""))
+        root, rel, role = self._root(b.get("project")), str(b.get("path") or ""), str(b.get("role") or "")
+        r = refs.set_role(root, rel, role)
+        if r.get("ok") and role == "who":
+            self._props_soon(b.get("project"), root, rel)
+        return 200, r
+
+    def _props_soon(self, pid, root, rel: str) -> None:
+        """🕶 a photo just became 👤 Who → the local 👁 looks for hats / sunglasses in the background ($0); the card shows it."""
+        import threading
+        from . import refs, store
+        if (store.project(self._pid(pid)) or {}).get("sensitive") or self.cfg.get("mode") != "connected":
+            return
+        lab, cfg = self.lab, self.cfg
+
+        class _Look:                                              # just enough of a run for eyes.ask
+            connected, id, steps = True, "props", []
+            def __init__(self):
+                self.lab, self.cfg = lab, cfg
+            def _check_stop(self):
+                pass
+            def _record(self, row):
+                pass
+        threading.Thread(target=lambda: refs.check_props(_Look(), root, [rel]), daemon=True).start()
 
     def shelf_toss(self, b: dict) -> tuple[int, dict]:
         from . import shelf

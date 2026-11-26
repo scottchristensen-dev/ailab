@@ -111,6 +111,7 @@ class Refs(Base):
             self.assertEqual(r.state, "done", r.why)
             a = mcp.args[mcp.calls.index("image_make")]
             self.assertEqual(a["prompt"].startswith(refs.WHO_WORDS), want, a["prompt"][:120])
+            self.assertTrue(any("🕶" in st.get("why", "") for st in r.steps), "props warning on the Steps line")
 
     def _copy_pic(self, root) -> str:
         (Path(root) / "pictures").mkdir(parents=True, exist_ok=True)

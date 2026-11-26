@@ -145,3 +145,34 @@ class WhoWords(unittest.TestCase):
         src = (Path(refs.__file__).parent / "picture.py").read_text()
         self.assertIn('not edit_src and any(roles.get(_rel(run, x)) == "who"', src)
         self.assertTrue(refs.WHO_WORDS.endswith(": "))
+
+
+class Props(unittest.TestCase):
+    """🕶 battery 2026-11-26 (Scott pick 1): the 👁 checks each 👤 Who photo once for hats / sunglasses / things in hand."""
+    def test_checked_once_and_shown(self):
+        from unittest import mock
+        root = Path(tempfile.mkdtemp()); (root / "pictures").mkdir()
+        for n in ("b", "c"):
+            (root / f"pictures/{n}.png").write_bytes(PNG)
+        refs.pin(root, "pictures/b.png", role="who"); refs.pin(root, "pictures/c.png", role="style")
+        calls = []
+        def ask(run, data, pts, label=""):
+            calls.append(label)
+            return {"points": [{"what": pts[0]["what"], "ok": True}, {"what": pts[1]["what"], "ok": False}, {"what": pts[2]["what"], "ok": False}]}
+        with mock.patch("ailab.eyes.ask", ask):
+            out = refs.check_props(None, root, ["pictures/b.png", "pictures/c.png"])
+            again = refs.check_props(None, root, ["pictures/b.png"])
+        self.assertEqual(len(calls), 1, "once per photo, and only 👤 Who photos")
+        self.assertEqual(out, [("pictures/b.png", ["🕶 sunglasses or glasses"])])
+        self.assertEqual(again, out)
+        row = next(r for r in refs.pool_view(root) if r["path"] == "pictures/b.png")
+        self.assertEqual((row["props"], row["props_checked"]), (["🕶 sunglasses or glasses"], True))
+
+    def test_error_leaves_it_unchecked(self):
+        from unittest import mock
+        root = Path(tempfile.mkdtemp()); (root / "pictures").mkdir()
+        (root / "pictures/b.png").write_bytes(PNG)
+        refs.pin(root, "pictures/b.png", role="who")
+        with mock.patch("ailab.eyes.ask", lambda *a, **k: {"error": "down"}):
+            self.assertEqual(refs.check_props(None, root, ["pictures/b.png"]), [])
+        self.assertFalse(refs._load(root)["pool"]["pictures/b.png"].get("props_checked"))

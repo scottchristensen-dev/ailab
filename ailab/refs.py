@@ -170,7 +170,8 @@ def avg(e: dict) -> float | None:
 def pool_view(root) -> list[dict]:
     d, on = _load(root), set(get(root))
     rows = [{"path": k, "role": v.get("role") or "auto", "by": v.get("by") or "", "from": v.get("from") or "",
-             "why": v.get("why") or "", "strength": float(v.get("strength") or STYLE_DEFAULT),
+             "why": v.get("why") or "", "props": list(v.get("props") or []), "props_checked": bool(v.get("props_checked")),
+             "strength": float(v.get("strength") or STYLE_DEFAULT),
              "on": k in on, "avg": avg(v), "n": int(v.get("stars_n") or 0), "at": v.get("at") or 0}
             for k, v in d["pool"].items() if _ok(root, k)]
     return sorted(rows, key=lambda r: (not r["on"], -(r["at"] or 0)))
@@ -331,6 +332,41 @@ def guess_roles(run, root, rels: list[str]) -> None:
         _save(root, get(root), d["pool"])
 
 
+PROP_PTS = [{"q": "Are sunglasses or glasses on the person's head or face?", "what": "🕶 sunglasses or glasses", "kind": "prop", "want": True},
+            {"q": "Is the person wearing a hat, cap, headband, bow or hair clip?", "what": "🎀 a hat, bow or hair clip", "kind": "prop", "want": True},
+            {"q": "Is the person holding something, like a cup, phone or bag?", "what": "☕ the thing in their hand", "kind": "prop", "want": True}]
+
+
+def check_props(run, root, rels: list[str]) -> list[tuple[str, list[str]]]:
+    """🕶 battery 2026-11-26 (Scott pick 1): props in a 👤 Who photo ride along (sunglasses on her head showed up in 4 of 9
+    pictures). The local 👁 ($0) checks each 👤 Who photo once; the card and the Steps line warn. [(rel, props)]."""
+    from . import eyes                                            # noqa: PLC0415
+    out = []
+    for r in rels:
+        e = _load(root)["pool"].get(r)
+        if not e or e.get("role") != "who":
+            continue
+        if not e.get("props_checked"):
+            try:
+                res = eyes.ask(run, (Path(root) / r).read_bytes(), PROP_PTS, label=f"👤 {Path(r).name}, for hats and sunglasses")
+            except Exception as x:                                # noqa: BLE001
+                if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
+                    raise
+                res = {"error": str(x)}
+            if res.get("error"):
+                continue                                          # try again next time
+            d = _load(root)
+            e = d["pool"].get(r)
+            if not e:
+                continue
+            e["props"] = [p["what"] for p in res.get("points") or [] if p.get("ok")]
+            e["props_checked"] = True
+            _save(root, get(root), d["pool"])
+        if e.get("props"):
+            out.append((r, list(e["props"])))
+    return out
+
+
 MAX_SOURCE = 8_000_000
 _MAGIC = ((b"\xff\xd8\xff", ".jpg"), (b"\x89PNG\r\n\x1a\n", ".png"))
 
@@ -382,6 +418,13 @@ def for_run(run) -> list[str]:
         pool = _load(root)["pool"]
         rels = pick(rels, pool)
         run.src_roles = {r: (pool.get(r) or {}).get("role") or "auto" for r in rels}     # 🗂 named on the Steps line
+        try:                                                      # 🕶 warn about props in 👤 Who photos (once per photo, $0)
+            for r, props in check_props(run, root, rels):
+                run._record({"action": "refs", "why": f"🕶 {Path(r).name} has {', '.join(props)} — it may show up in the picture. "
+                             "Say what to wear in your words, or use a photo without it.", "result": {"props": props, "path": r}, "usd": 0.0})
+        except Exception as x:                                    # noqa: BLE001 — a warning, never a blocker
+            if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
+                raise
     return [str((root / r).resolve()) for r in rels]
 
 

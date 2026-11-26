@@ -3584,6 +3584,16 @@ function sourcePicker(p, onAdd) {
   let refs = [], pool = [];
   const pic = r => `/preview/${p.id}/${encodeURI(r)}`;
   const ROLE_OPTS = [["start", "🖼 Start from"], ["who", "👤 Who"], ["style", "🎨 Style"], ["scene", "🧱 Scene"], ["auto", "❔ Lab decides"]];
+  /* 🕶 battery 2026-11-26 (Scott pick 1): a hat / sunglasses / thing in the hand in a 👤 Who photo rides into the picture */
+  let propTimer = 0, propTries = 0;
+  function propNote(x) {
+    if (x.role !== "who") return null;
+    if (x.props && x.props.length) return h("span", { class: "note propwarn", role: "note", style: "display:block;color:var(--warn);font-weight:600",
+      title: "Things in this photo tend to show up in every picture made from it" }, `⚠️ ${x.props.join(", ")} in this photo may show up — say what to wear, or use a photo without it`);
+    if (!x.props_checked && propTries < 3) { if (!propTimer) propTimer = setTimeout(() => { propTimer = 0; propTries++; load(); }, 25000);
+      return h("span", { class: "note", style: "display:block" }, "👁 checking for hats and sunglasses… ($0)"); }
+    return null;
+  }
   function card(x, on) {
     const sel = h("select", { "aria-label": `Job of ${x.path.split("/").pop()}`, title: "What this picture does for the next one — the Lab guessed ❔ ones; change it any time",
       onchange: async () => { const r = await api("/api/refs/role", { project: p.id, path: x.path, role: sel.value }); if (r.ok) { rateNotify(p.id); load(); } } },
@@ -3618,7 +3628,7 @@ function sourcePicker(p, onAdd) {
       strong = h("label", { class: "srcstrength" }, lab, pad);
     }
     return h("span", { class: "srccard" + (on ? "" : " off") }, h("img", { src: pic(x.path), alt: x.path.split("/").pop(), loading: "lazy" }),
-      h("span", { class: "srcmeta" }, sel, h("span", { class: "note" }, `${x.from === "accept" ? "✅ accepted" : x.from === "upload" ? "📥 yours" : "📌"}${rec}${x.why ? " · " + x.why : ""}`), strong),
+      h("span", { class: "srcmeta" }, sel, h("span", { class: "note" }, `${x.from === "accept" ? "✅ accepted" : x.from === "upload" ? "📥 yours" : "📌"}${rec}${x.why ? " · " + x.why : ""}`), strong, propNote(x)),
       on ? h("button", { class: "btn", type: "button", "aria-label": `Stop using ${x.path.split("/").pop()}`, title: "Stop using it (stays in 🗂 Pool)", onclick: async () => {
           const r = await api("/api/refs/unpin", { project: p.id, path: x.path }); if (r.ok) { note.textContent = ""; rateNotify(p.id); load(); } } }, "✕")
         : h("button", { class: "btn", type: "button", title: "Use it again", onclick: async () => {
