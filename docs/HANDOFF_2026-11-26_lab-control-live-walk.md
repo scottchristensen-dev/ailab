@@ -60,3 +60,7 @@ continue: continue lab-control from the 2026-11-26 handoff
 - The Lab restarted during the 👁 check (run f2181606d7 → "▶ Resume"); the clip is in Hermes's captures, not yet in the project.
 - With several windows matching a title the first one is taken (it picked a Chrome window on the Lab's start page, which has nothing to scroll — the key presses can't be seen in this clip).
 - Open: pin ✋ to the top of Needs You · cold phone boot · 🎨 opening picture · VM wake · recipe tap paths · stray `null`.
+
+## 09:25 usability fixes (not live)
+- hermes `needs_you.py` — ✋ desktop request pinned first in Needs You (**dashboard restart:** `~/hermes/dist/hermes-local/scripts/dashboard_restart.sh`). Not checked on screen: the Command Center Digest may order its cards its own way.
+- hermes `desk.py` — several matching windows → the front one (**`safe_restart.sh hermes-mcp`**).
