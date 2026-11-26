@@ -59,6 +59,13 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - Needs `~/hermes/scripts/safe_restart.sh ailab` to serve.
 - Left: a real 🔓 build → 🔨 Build → ✅ Review, ↩ Undo on a real chat commit, and writing the 🔨 proof when a Build's Review is accepted.
 
+## Round 5 (5b19685) — 🔓 build path proven live (09:22)
+- Live run 58e8e0b480 found 2 bugs: an unpriced Venice model was estimated at the $15/$75 fallback (~24× real), so it hit the $0.50 cap after $0.02; and a money-limit stop dropped a checked change.
+- Fix: `ailab/seenprice.py` — unpriced models are estimated from what they really cost (×4 margin; no record yet = fallback). A money-limit stop after passing checks now finishes → ✅ Review (`Run._cap_finish`). `tests/test_seenprice.py`; full suite **795 OK**.
+- **Proven live:** chat 4c6d1fbc9f (🔓 💪 DeepSeek v4.1 uncensored) → 🔨 Build → run d31ef7c5de passed 13 steps, $0.027, and the change is in ✅ Review with a plain what/where/risk card. A second held write is the run's own `docs/HANDOFF_2026-11-26_live-test-of-the-build.md` → reject it.
+- Scott: ✅ the improve.html item (test change) or ✖ it; ✖ the handoff doc.
+- Still left: ↩ Undo on a real 🧠 Claude Code chat commit · write the 🔨 proof when a Build's change is accepted · the restart script counts a run waiting on ✋ (62c8fb89f2) and the card hold as busy.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
