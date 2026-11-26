@@ -954,6 +954,14 @@ class Run:
                 {"role": "user", "content": f"Task: {self.task}\nFiles: "
                  + ", ".join(f["path"] for f in preview.list_root(self.root))}]
 
+    def _cap_finish(self, limit: str) -> bool:
+        """A limit ended the run. If the last change already passed its checks, finish it (→ ✅ Review) like a done run."""
+        try:
+            return bool(self.changed and self.proof_ok() and self._finish(
+                f"✅ Finished — its checks passed. ({limit} ended the run before it could say so.)"))
+        except Exception:                                           # noqa: BLE001 — fall back to plain "capped"
+            return False
+
     def _finish(self, words: str) -> bool:
         """Checks passed → the robot plays the page → ✅ done. False = robot red and the model gets one more go."""
         rb = self._selftest()
@@ -992,14 +1000,14 @@ class Run:
         """One model reply → (action, reply). (None, None) = a limit ended the run (state set) or an unreadable reply."""
         if len(self.steps) - self.bad >= self.step_cap:
             # the Tetris run: every check had passed, the limit hit one step before it could say "done"
-            if self.changed and self.proof_ok() and self._finish(
-                    "✅ Finished — its checks passed. (The step limit ended the run before it could say so.)"):
+            if self._cap_finish("The step limit"):
                 return None, None
             self.state, self.why, self.cap_kind = "capped", f"🔢 Step limit reached ({self.step_cap}).", "steps"
             return None, None
         left = self.cap_usd - self.usd
         if left <= 0:
-            self.state, self.why = "capped", f"💲 Run cap reached (${self.cap_usd:.2f})."
+            if not self._cap_finish("The money limit"):
+                self.state, self.why = "capped", f"💲 Run cap reached (${self.cap_usd:.2f})."
             return None, None
         r = self._ask(msgs, left)
         self.usd += float(r.usd or 0)
@@ -1135,7 +1143,9 @@ class Run:
         except Stopped as e:
             self.state, self.why = "stopped", str(e)
         except SpendBlocked as e:
-            self.state, self.why = "capped", f"💲 {e}"
+            # 2026-11-26 run 58e8e0b480: a proven change was left stranded when the money limit (not the step limit) hit
+            if not self._cap_finish("The money limit"):
+                self.state, self.why = "capped", f"💲 {e}"
         except PrivacyRefused as e:
             self.state, self.why = "refused", f"🔒 {e}"
         except preview.PreviewError as e:

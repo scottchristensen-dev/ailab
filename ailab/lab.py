@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 from . import config as _config
-from . import privacy, providers
+from . import privacy, providers, seenprice
 from .keys import KeyStore, LocalKeys
 from .mcp_client import HermesMCP, HermesRefused
 from .models import ModelCache
@@ -91,10 +91,17 @@ class Lab:
         privacy.check(project, p)                                  # before any key or byte leaves
         listed = self.models.lookup(p.name, model)
         est = p.estimate_usd(model, messages, max_tokens, listed)
+        if not p.local and not p.price(model, listed)[2]:          # 💲 unpriced → what it REALLY cost before (2026-11-26)
+            seen = seenprice.estimate(p.name, model, messages, max_tokens)
+            if seen is not None:
+                est = min(est, seen)
         if cap_usd is not None and est > cap_usd:
             raise SpendBlocked(f"Estimated ${est:.4f} is over this run's cap of ${cap_usd:.2f}.")
         if self.connected and not p.local:
-            return self._chat_via_hermes(project, p, model, messages, max_tokens, task)
+            r = self._chat_via_hermes(project, p, model, messages, max_tokens, task)
+            if r.priced:
+                seenprice.record(p.name, model, r.usd, r.tokens_in, r.tokens_out)
+            return r
         tok = None
         if not p.local:
             if hasattr(self.spend, "hold"):                      # 2026-11-24 parallel runs: check + hold in one step
@@ -108,6 +115,8 @@ class Lab:
             r = p.chat(model, messages, max_tokens, key, listed)
             if not p.local:
                 self.spend.record(p.name, r.model, r.usd, r.tokens_in, r.tokens_out, task or project.get("name", ""))
+                if r.priced:
+                    seenprice.record(p.name, model, r.usd, r.tokens_in, r.tokens_out)
         finally:
             if tok:
                 self.spend.release(tok)
