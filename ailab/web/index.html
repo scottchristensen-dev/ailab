@@ -878,9 +878,90 @@ function ratingsWalk(pid) {
     if (++tries > 120) { txt.textContent = "⚠️ Couldn't find the workbench — open a project and try the link again."; glow(null); }
   }, 500);
 }
+/* 👉 #yours=labtest[:project] (2026-11-26, Scott: "take me through all the live test steps with glowing buttons") — the
+   live test of Lab control + content, one glowing tap at a time. It types the test sentences itself.
+   Check: Hermes has the new tools (else a glowing 🔄 restarts its tool service) → Test 1: phone shots → reel (the Lab
+   starts the test phone itself) → Test 2: the Lab works a desktop window under his ✋. The AI's own cards glow by
+   themselves; the bar says what each tap should show. ✕ stops. */
+function labTestWalk(pid) {
+  pid = pid || store.get("project", "");
+  if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
+  if (!pid) return;
+  store.set("project", pid);
+  store.set("ctypes." + pid, { ids: ["capture"], manual: true }); store.set("wbtab", "agent");
+  trail = []; view = "start"; render();
+  const T1 = 'Open Epochron (app dev.scott.horae) on the test phone and take a shot of the month view, then record 8 seconds of it, then put it together as a reel for my portfolio titled "Epochron"';
+  const T2 = 'Record 10 seconds of my desktop window titled "AI Lab" while you press Page_Down two times';
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,720px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-radius:14px;background:#0d1520;color:#e8dfc8;border:2px solid #e2c56e;font-size:18px;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.45)" });
+  const bst = "min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:#1b2433;color:#e8dfc8;font-size:17px;padding:0 .8rem;white-space:nowrap";
+  const txt = h("span", {}), act = h("button", { type: "button", hidden: true, style: bst }, ""),
+    x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: bst + ";min-width:44px;font-size:20px" }, "✕");
+  bar.append(txt, act, x); document.body.append(bar);
+  let cur = null, phase = "check", busy = false, since = Date.now(), filled = "", asked = false, lastCheck = 0;
+  const seen = e => !!e && e.getClientRects().length > 0;
+  const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
+  const say = (t, btn, fn) => { txt.textContent = t; if (btn) { act.hidden = false; act.textContent = btn; act.onclick = fn; if (!cur || cur === act) glow(act); } else { act.hidden = true; if (cur === act) glow(null); } };
+  const stop = () => { clearInterval(t); glow(null); bar.remove(); history.replaceState(history.state, "", location.pathname + location.search); };
+  x.onclick = stop;
+  const makeTab = () => [...document.querySelectorAll(".wbtabs button")].find(b => b.textContent.includes("Make") && seen(b));
+  const dlg = () => { const d = document.getElementById("askdlg"); return d && d.open ? d : null; };
+  const fill = words => { const box = $("#agtask"); if (!box) return false;
+    if (filled !== words) { if (box.value.trim() && box.value !== T1 && box.value !== T2) store.set("agtask.prev." + pid, box.value);
+      box.value = words; store.set("agtask." + pid, words); box.dispatchEvent(new Event("input", { bubbles: true })); filled = words; }
+    return true; };
+  const startStep = (n, words, what) => { const box = $("#agtask"), st = $("#agstart");
+    if (!box) { say("⏳ Opening the project…"); return; }
+    fill(words);
+    if (!seen(st)) { const mt = makeTab(); if (mt) { glow(mt); say(`👉 Test ${n} of 2 — tap the glowing 🤖 Make tab`); } return; }
+    if (st.textContent.trim().startsWith("▶")) { glow(st); say(`👉 Test ${n} of 2 — ${what}. The words are typed for you: tap the glowing ▶ Start`);
+      if (!st.__lt) { st.__lt = 1; st.addEventListener("click", () => { phase = "run" + n; since = Date.now(); asked = false; glow(null); }); } }
+    else { glow(null); say("⏳ A run is going — wait for it to finish (or ⏹ Stop it), then ▶ Start glows"); } };
+  const t = setInterval(async () => {
+    if (busy) return;
+    const main = $("#main"), text = main ? main.textContent : "", d = dlg(), dt = d ? d.textContent : "";
+    if (phase === "check") {
+      if (Date.now() - lastCheck < 4000) return;
+      lastCheck = Date.now(); busy = true;
+      let c = null; try { c = await api("/api/capture/selfcheck"); } catch (e) {}
+      busy = false;
+      if (!c || !c.lab) { say("⚠️ This Lab is still the old code — double-click the 🧪 “AI Lab live test” icon on your desktop (it restarts the Lab), then this page comes back by itself."); return; }
+      if (!c.connected) { glow($("#settings")); say("⚠️ The Lab isn't connected to Hermes — tap the glowing ⚙️ and switch to connected, then come back."); return; }
+      if (!c.hermes) { say(c.hermes_up ? "👉 Check 1 of 1 — Hermes's tool service still runs the old code. Tap the glowing 🔄 (it waits for running work, never kills it)" : "⚠️ Hermes isn't answering — tap 🔄 to restart its tool service",
+        "🔄 Restart it for me", async () => { busy = true; glow(null); say("⏳ Restarting Hermes's tool service — up to 2 minutes…");
+          let r = null; try { r = await api("/api/capture/restart-hermes", { go: true }); } catch (e) {}
+          busy = false; lastCheck = Date.now() + 6000;
+          if (!r || !r.ok) say("⚠️ " + ((r && r.message) || "The restart didn't go through") + (r && r.fix ? " 👉 " + r.fix : "") + " — checking again in a moment."); }); return; }
+      glow(null); phase = "t1"; return;
+    }
+    if (phase === "t1") { startStep(1, T1, "phone shots → one reel (the Lab starts the test phone itself)"); return; }
+    if (phase === "t2") { startStep(2, T2, "the Lab works a window on your real desktop"); return; }
+    if (phase === "run1" || phase === "run2") {
+      const n = phase === "run1" ? 1 : 2, age = Date.now() - since;
+      if (d && dt.includes("Shot plan")) { glow(null); say(n === 1 ? "👉 The plan — its last line must start with 🎞. Tap the glowing ▶ Start ⭐" : "👉 The plan — one 🖥 desktop step. Tap the glowing ▶ Start ⭐"); return; }
+      if (d && dt.includes("portfolio inbox")) { asked = true; glow(null); say("👉 The reel is made. Tap “Keep it here for now” (or ✋ Send it to the portfolio inbox — nothing is published)"); return; }
+      if (d && dt.includes("real desktop")) { glow(null); say("👉 Tap “I'll tap ✋ Allow in Hermes Needs You — go on”"); return; }
+      if (d) { glow(null); say("👉 Answer the glowing card — ⭐ is the safe pick"); return; }
+      const st = $("#agstart"), idle = st && st.textContent.trim().startsWith("▶") && age > 6000;
+      if (n === 1 && text.includes("one reel made")) { phase = "pass1"; return; }
+      if (n === 2 && /needs Scott's ✋|✋ card is waiting/.test(text) && idle) {
+        say("👉 Hermes is asking for your ✋. Open Hermes → ✋ Needs You → tap ✋ Allow (2 h). Then tap this:", "▶ I allowed it — run again", () => { glow(null); phase = "t2"; filled = ""; }); return; }
+      if (n === 2 && /🎥 \d+ shots? \+ [1-9]\d* clips? in captures/.test(text) && idle) { phase = "pass2"; return; }
+      if (idle && age > 15000) { glow(null);
+        say(`⚠️ Test ${n} ended without ${n === 1 ? "a reel" : "a clip"}. The 🤖 Make steps say why — copy the red line to Claude. Then:`, n === 1 ? "▶ Try test 1 again" : "▶ Try test 2 again", () => { glow(null); phase = "t" + n; filled = ""; });
+        return; }
+      const mt = makeTab(); if (mt && !seen(st)) glow(mt); else if (cur === mt) glow(null);
+      say(n === 1 ? "⏳ Test 1 running — watch the line: “📱 starting the test phone” (1–3 min the first time) → shots → 👁 → 🎞 joining" : "⏳ Test 2 running — the Lab brings the window forward, presses Page Down twice while HIL records. Hands off the mouse.");
+      return;
+    }
+    if (phase === "pass1") { say("✅ Test 1 passed — the reel is in captures/ (👀 Stage shows it). Next: the desktop.", "▶ Next: test 2", () => { glow(null); phase = "t2"; filled = ""; }); return; }
+    if (phase === "pass2") { phase = "done"; glow(null); say("🏁 Both tests passed — tell Claude: “lab live test passed”. Look at the clip on the 👀 Stage."); setTimeout(stop, 30000); }
+  }, 600);
+}
 async function openYours() {                 /* opens the row's project (past the 🚪 start screen), then the ✋ list */
   const rt = /yours=ratings(?::([\w-]+))?/.exec(location.hash || "");
   if (rt) { ratingsWalk(rt[1]); return; }
+  const lt = /yours=labtest(?::([\w-]+))?/.exec(location.hash || "");
+  if (lt) { labTestWalk(lt[1]); return; }
   const cap = /yours=capture(?::([\w-]+))?/.exec(location.hash || "");
   if (cap) { capWalk(cap[1]); return; }
   const bd = /yours=bd:(bd-[0-9a-f]{16}):(\d+)/.exec(location.hash || "");

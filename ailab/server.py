@@ -1643,6 +1643,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path in ("/api/capture/recipes", "/api/capture/job"):   # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.listing if u.path.endswith("recipes") else CR.job)(app, q))
+            if u.path == "/api/capture/selfcheck":           # 👉 live-test walk (2026-11-26)
+                from . import capturerecipes as CR         # noqa: PLC0415
+                return self._run(lambda: CR.selfcheck(app, q))
             if u.path == "/api/capture/thumb":
                 from . import capturerecipes as CR         # noqa: PLC0415
                 img = CR.thumb_bytes(q)
@@ -1734,6 +1737,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if p in ("/api/capture/recipe", "/api/capture/use"):     # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.run if p.endswith("recipe") else CR.use)(app, b))
+            if p == "/api/capture/restart-hermes":           # 👉 live-test walk: one fixed safe restart (2026-11-26)
+                from . import capturerecipes as CR         # noqa: PLC0415
+                return self._run(lambda: CR.restart_hermes(app, b))
             if p in ("/api/capture/polish", "/api/capture/drop"):   # ✨ Lab capture C3.3 (2026-11-25)
                 from . import capturepolish as CP          # noqa: PLC0415
                 return self._run(lambda: (CP.polish if p.endswith("polish") else CP.drop)(app, b))

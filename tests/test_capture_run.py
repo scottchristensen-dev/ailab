@@ -309,3 +309,45 @@ class Reel(Base):
         a = capturerun._args(run, s, 1, False)
         self.assertEqual((a["window"], a["during"], a["seconds"]), ("Tabula", [{"key": "ctrl+n"}, {"type": "hello"}], 8))
         self.assertNotIn("during", capturerun._args(run, s, 1, True))       # a retry never replays keys on his desktop
+
+
+class LiveTestWalk(Base):
+    """👉 #yours=labtest (2026-11-26): the walk's ready check + the one fixed restart."""
+
+    def app(self, mcp):
+        lab = type("L", (), {"mcp": mcp})()
+        return type("A", (), {"cfg": {"mode": "connected"}, "lab": lab})()
+
+    def test_selfcheck_tells_new_hermes_from_old(self):
+        from ailab import capturerecipes as CR
+        from ailab.mcp_client import HermesRefused
+
+        class M:
+            def __init__(self, msg): self.msg = msg
+            def call(self, tool, args=None): raise HermesRefused("bad_args", self.msg, "")
+        self.assertTrue(CR.selfcheck(self.app(M("A reel needs at least one capture.")), {})[1]["hermes"])
+        old = CR.selfcheck(self.app(M("No tool called capture_assemble.")), {})[1]
+        self.assertFalse(old["hermes"]); self.assertTrue(old["hermes_up"]); self.assertIn("old code", old["note"])
+        off = type("A", (), {"cfg": {"mode": "standalone"}, "lab": type("L", (), {"mcp": None})()})()
+        self.assertFalse(CR.selfcheck(off, {})[1]["connected"])
+
+    def test_restart_is_one_fixed_command(self):
+        import subprocess
+        from ailab import capturerecipes as CR
+        seen = []
+        tmp = Path(tempfile.mkdtemp()) / "safe_restart.sh"; tmp.write_text("#!/bin/bash\n")
+        old, CR.RESTART = CR.RESTART, tmp
+        try:
+            run = lambda cmd, **kw: (seen.append(cmd), subprocess.CompletedProcess(cmd, 0, "✅ hermes-mcp restarted", ""))[1]
+            code, out = CR.restart_hermes(None, {"service": "ailab; rm -rf /"}, run=run)
+            self.assertEqual((code, out["ok"]), (200, True))
+            self.assertEqual(seen[0][2:], ["--wait", "120", "hermes-mcp"])       # nothing from the page reaches the command
+            bad = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "busy")
+            self.assertEqual(CR.restart_hermes(None, {}, run=bad)[0], 500)
+        finally:
+            CR.RESTART = old
+
+    def test_walk_is_wired(self):
+        html = (Path(capturerun.__file__).parent / "web" / "index.html").read_text()
+        self.assertIn("function labTestWalk", html); self.assertIn("yours=labtest", html)
+        self.assertIn("/api/capture/selfcheck", html)

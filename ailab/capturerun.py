@@ -39,6 +39,7 @@ ICON = {"argus": "📱", "browser": "🌐", "vm": "🪟", "desktop": "🖥"}
 MAX_STEPS = 8
 MAX_REPLANS = 3
 JOB_WAIT_S = 20
+START_WAIT_S = 780
 HARD = ("refused", "not_enabled", "needs_approval")
 
 PLAN_SYS = (
@@ -257,12 +258,12 @@ def capture(run, s: dict, n: int, total: int, retry: bool = False) -> dict:
             break
         phase = (res.get("detail") or {}).get("phase") or "working"
         picture.stage(run, ICON[s["target"]], f"{n}/{total} · {phase} — {int(time.time() - t0)} s")
-        if time.time() - t0 > 300 + int(s.get("record") or 0):
+        if time.time() - t0 > START_WAIT_S + int(s.get("record") or 0):   # the Lab may be starting the phone / VM itself
             try:
                 run.lab.mcp.call("job_cancel", {"key": start["key"]})
             except HermesRefused:
                 pass
-            return {"error": "Nothing came back after 5 minutes.", "fix": "Check the target is running, then try again."}
+            return {"error": "Nothing came back after 13 minutes.", "fix": "Check the target is running, then try again."}
     if res.get("state") != "done":
         err = res.get("error") or {}
         return {"error": err.get("message") or "The capture didn't finish.", "fix": err.get("fix", ""), "code": err.get("code", "")}

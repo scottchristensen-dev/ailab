@@ -8,6 +8,8 @@ capture_use. The recipes themselves (portfolio refresh, demo clip) live in Herme
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from .mcp_client import HermesRefused
 from .transport import HttpError
 
@@ -70,3 +72,47 @@ def thumb_bytes(q: dict) -> bytes | None:
     if root not in p.parents or not p.name.endswith((".thumb.jpg", ".ba.jpg")) or not p.is_file():
         return None
     return p.read_bytes()
+
+
+# ---------------------------------------------------------------- 👉 live-test walk (#yours=labtest, 2026-11-26)
+
+RESTART = Path.home() / "hermes" / "scripts" / "safe_restart.sh"
+
+
+def selfcheck(app, q: dict) -> tuple[int, dict]:
+    """Is everything the live test needs loaded? The Lab answering this at all = the Lab has the new code; Hermes is
+    probed by asking capture_assemble for an empty reel (new Hermes refuses in its own words, old Hermes has no such tool)."""
+    out = {"ok": True, "lab": True, "connected": app.cfg.get("mode") == "connected" and bool(getattr(app.lab, "mcp", None)),
+           "hermes": False, "hermes_up": False, "note": ""}
+    if not out["connected"]:
+        out["note"] = "The Lab isn't in connected mode."
+        return 200, out
+    try:
+        app.lab.mcp.call("capture_assemble", {"items": []})
+        out["hermes"] = out["hermes_up"] = True
+    except HermesRefused as e:
+        out["hermes_up"] = True
+        out["hermes"] = "reel" in (e.message or "").lower()
+        out["note"] = "" if out["hermes"] else "Hermes's tool service is running the old code."
+    except HttpError as e:
+        out["note"] = f"Hermes didn't answer: {str(e.body)[:120]}"
+    return 200, out
+
+
+def restart_hermes(app, b: dict, run=None) -> tuple[int, dict]:
+    """🔄 One fixed command — safe_restart.sh hermes-mcp (waits for running work, never kills it). No arguments from the page."""
+    import subprocess                                             # noqa: PLC0415
+    run = run or subprocess.run
+    if not RESTART.is_file():
+        return _err("The restart script isn't where it should be.", f"Look for {RESTART}.", "missing")
+    try:
+        r = run(["bash", str(RESTART), "--wait", "120", "hermes-mcp"], capture_output=True, text=True, timeout=200)
+    except subprocess.TimeoutExpired:
+        return _err("The restart is still waiting for running work to finish.",
+                    "Let the running job end, then tap 🔄 again.", "busy", 409)
+    tail = ((r.stdout or "") + (r.stderr or "")).strip()[-400:]
+    if r.returncode != 0:
+        return _err("The restart didn't go through.", tail or "Run ~/hermes/scripts/safe_restart.sh hermes-mcp in a terminal.",
+                    "failed", 500)
+    return 200, {"ok": True, "said": tail}
+
