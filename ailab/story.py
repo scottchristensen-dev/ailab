@@ -798,6 +798,9 @@ def _clip_ai(run, still: Path, s: dict, model: str, aspect: str) -> tuple[str, f
     except Exception as e:                                       # noqa: BLE001
         if _hard(e):
             raise
+        run._record({"action": "route", "why": f"🎞 shot {s['k'] + 1}: {model or 'the video model'} refused — "        # live M6 11:05: 3 local clips
+                     f"{str(getattr(e, 'message', '') or e)[:200]}" + (f" 👉 {e.fix}" if getattr(e, "fix", "") else ""),  # fell to pan-and-zoom, no reason
+                     "result": {"error": str(e)[:400]}, "usd": 0.0})
         return "", 0.0
     local = model.startswith("local/")
     res = makers.wait_job(run, stt["key"], "🎞", f"Shot {s['k'] + 1} moving" + (" on this computer" if local else ""),
@@ -805,6 +808,9 @@ def _clip_ai(run, still: Path, s: dict, model: str, aspect: str) -> tuple[str, f
                           video.LOCAL_WAIT_S if local else video.MAX_WAIT_S)
     out = res.get("result") or {}
     if res.get("state") != "done" or not out.get("path"):
+        msg = str((res.get("error") or {}).get("message") or res.get("state") or "no clip")[:200]
+        run._record({"action": "route", "why": f"🎞 shot {s['k'] + 1}: {model or 'the video model'} gave no clip — {msg}",
+                     "result": {"error": msg}, "usd": 0.0})
         return "", 0.0
     rel = picture.claim(run.root, f"videos/story/shot-{s['k'] + 1}-{makers.stamp()}.mp4")
     (run.root / rel).parent.mkdir(parents=True, exist_ok=True)
