@@ -43,18 +43,60 @@
   details summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; }
   #msg { position: sticky; bottom: 8px; background: var(--calm); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
   #msg:empty { display: none; }
-  .who { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .who label { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); display: grid; gap: 2px; cursor: pointer; min-height: 48px; }
+  [hidden] { display: none !important; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+  @keyframes fill { from { background-position: 0 0; } to { background-position: 40px 0; } }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .who { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .who label { position: relative; border: 2px solid var(--line); border-radius: 16px; padding: 12px 8px; background: var(--bg);
+    display: grid; justify-items: center; gap: 4px; text-align: center; cursor: pointer; min-height: 120px; transition: transform .15s, border-color .15s; }
+  .who label:active { transform: scale(.97); }
   .who input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .who label:has(input:checked) { border: 2px solid var(--accent); background: var(--panel2); }
+  .who .ic { font-size: 2.6rem; line-height: 1.1; }
+  .who b { font-weight: 600; font-size: .9rem; }
+  .who small { color: var(--dim); font-size: .7rem; line-height: 1.25; }
+  .who label:has(input:checked) { border-color: var(--accent); background: var(--panel2); animation: glow 2.4s ease-in-out infinite; }
+  .who label:has(input:checked) .ic { animation: pulse 2.4s ease-in-out infinite; }
+  .who label:has(input:checked)::after { content: "✔"; position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: .75rem; animation: pop .25s ease-out; }
   .who label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .who b { font-weight: 600; }
-  ul.steps { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
-  ul.steps li { overflow-wrap: anywhere; }
-  .copy { display: grid; gap: 6px; }
-  .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .8rem; max-height: 40vh; overflow: auto; }
-  .big { font-size: 1.05rem; font-weight: 600; }
-  .sess { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); text-align: left; width: 100%; }
+  .askrow { position: relative; }
+  .askrow .hint { position: absolute; right: 12px; bottom: 10px; font-size: 1.4rem; opacity: .6; pointer-events: none; }
+  /* 🛤 the session's road: 🗣 → 🗺 → 🔨 → ✅ → 🏁 */
+  .road { display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; position: relative; padding-top: 4px; }
+  .road::before { content: ""; position: absolute; left: 10%; right: 10%; top: 30px; height: 6px; border-radius: 3px; background: var(--line); }
+  .road .bar { position: absolute; left: 10%; top: 30px; height: 6px; border-radius: 3px; width: 0; transition: width .8s ease;
+    background: repeating-linear-gradient(90deg, var(--accent) 0 20px, color-mix(in srgb, var(--accent) 70%, var(--bg)) 20px 40px); animation: fill 1s linear infinite; }
+  .stop { display: grid; justify-items: center; gap: 4px; position: relative; z-index: 1; }
+  .stop .dot { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem;
+    background: var(--panel2); border: 2px solid var(--line); filter: grayscale(1); opacity: .5; transition: all .3s; }
+  .stop small { font-size: .65rem; color: var(--dim); }
+  .stop.done .dot { filter: none; opacity: 1; border-color: var(--ok); }
+  .stop.now .dot { filter: none; opacity: 1; border-color: var(--accent); animation: glow 1.8s ease-in-out infinite; }
+  .stop.now .dot span { display: inline-block; animation: bob 1.4s ease-in-out infinite; }
+  .hero { display: flex; gap: 12px; align-items: center; }
+  .hero .big { font-size: 3rem; line-height: 1; }
+  .hero .big.spin { animation: spin 3s linear infinite; }
+  .hero .big.bob { animation: bob 2s ease-in-out infinite; }
+  .hero .big.pulse { animation: pulse 1.6s ease-in-out infinite; }
+  .hero .t { display: grid; gap: 2px; min-width: 0; }
+  .hero .t b { overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: var(--bg); font-size: .8rem; max-width: 100%; overflow-wrap: anywhere; animation: pop .3s ease-out; }
+  .chip.done { border-color: var(--ok); } .chip.doing { border-color: var(--accent); animation: pulse 1.8s ease-in-out infinite; } .chip.left { opacity: .65; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 4px; display: grid; justify-items: center; gap: 2px; text-align: center; }
+  .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .62rem; color: var(--dim); }
+  .contbox { border: 2px dashed var(--accent); border-radius: 14px; padding: 10px; display: grid; gap: 8px; animation: pop .35s ease-out; }
+  .contbox code { overflow-wrap: anywhere; font-size: .85rem; }
+  .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .75rem; max-height: 40vh; overflow: auto; }
+  .sess { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); text-align: left; width: 100%; display: flex; gap: 10px; align-items: center; min-height: 52px; cursor: pointer; }
+  .sess .ic { font-size: 1.4rem; } .sess span:last-child { overflow-wrap: anywhere; min-width: 0; }
+  .iconbtn { font-size: 1.2rem; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -66,34 +108,33 @@
 </header>
 <main>
   <section class="card" id="startcard">
-    <h2>What should the Lab get better at?</h2>
-    <textarea id="ask" rows="4" placeholder="Say it in your own words — e.g. “the Make pane is too busy on my phone” or “add a button to …”. Leave empty and Claude asks you."></textarea>
-    <p class="dim">Who does the work?</p>
+    <div class="askrow"><textarea id="ask" rows="3" aria-label="What should the Lab get better at?" placeholder="💡 What should the Lab get better at?  (empty = Claude asks you)"></textarea><span class="hint" aria-hidden="true">🎙</span></div>
     <div class="who" id="who" role="radiogroup" aria-label="Who does the work"></div>
-    <div class="row"><button class="btn pri" id="go" type="button">▶ Start the session</button></div>
+    <div class="row"><button class="btn pri iconbtn" id="go" type="button">▶ Start</button></div>
   </section>
 
   <section class="card" id="sesscard" hidden>
-    <div class="row"><span class="big" id="stitle"></span></div>
-    <p id="sline"></p>
+    <div class="hero"><span class="big" id="sicon" aria-hidden="true">⚙️</span>
+      <div class="t"><b id="stitle"></b><span class="dim" id="sline"></span></div></div>
+    <div class="road" id="road" aria-label="Session progress"><div class="bar" id="bar"></div></div>
     <p id="sstage" class="dim"></p>
-    <div><b>✅ Done</b><ul class="steps" id="ldone"></ul></div>
-    <div><b>🔨 Doing</b><ul class="steps" id="ldoing"></ul></div>
-    <div><b>⏳ Left</b><ul class="steps" id="lleft"></ul></div>
-    <p id="slab" class="dim" hidden>Code changes wait in the Lab's <b>✅ Review</b> list — nothing goes live until you tap ✅ (the 🛡 Guard proves and saves a copy first).</p>
-    <div class="copy" id="contbox" hidden><b>🏁 Paste next time</b><pre id="cont"></pre><button class="btn" type="button" id="contcopy">📋 Copy the continue line</button></div>
+    <div class="chips" id="chips"></div>
+    <p id="slab" class="dim" hidden>✅ Review → 🛡 Guard → 🟢 live</p>
+    <div class="contbox" id="contbox" hidden><span>🏁 ➜ 📋</span><code id="cont"></code>
+      <button class="btn pri" type="button" id="contcopy">📋 Copy</button></div>
     <div class="row">
-      <button class="btn" id="wrap" type="button" hidden>🏁 Wrap up — write the handoff</button>
-      <a class="btn" id="openlab" href="/" hidden style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none">🧪 Open the Lab (Review)</a>
-      <button class="btn" id="again" type="button">🆕 New session</button>
+      <button class="btn" id="wrap" type="button" hidden title="Write the handoff">🏁 Wrap up</button>
+      <a class="btn" id="openlab" href="/" hidden style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" title="Open the Lab's Review list">✅ Review</a>
+      <button class="btn" id="again" type="button" title="New session">🆕 New</button>
     </div>
-    <details class="copy" id="starterbox"><summary>📋 Starter prompt</summary><pre id="starter"></pre>
-      <button class="btn" type="button" id="startcopy">📋 Copy the starter</button></details>
+    <details class="copy" id="starterbox"><summary>📋 Starter</summary><pre id="starter"></pre>
+      <button class="btn" type="button" id="startcopy">📋 Copy</button></details>
   </section>
 
   <section class="card">
-    <details id="nowbox"><summary><b>📍 The Lab right now</b></summary><div id="now" class="copy"></div></details>
-    <details id="pastbox"><summary><b>🗂 Earlier sessions</b></summary><div id="past" style="display:grid;gap:6px"></div></details>
+    <div class="tiles" id="now" aria-label="The Lab right now"></div>
+    <details id="nowmore"><summary>🔀 Recent commits</summary><div class="copy"><pre id="commits"></pre></div></details>
+    <details id="pastbox"><summary>🗂 Earlier sessions</summary><div id="past" style="display:grid;gap:6px"></div></details>
   </section>
   <div id="msg" role="status" aria-live="polite"></div>
 </main>
@@ -117,33 +158,54 @@ paintTheme();
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); say(done); }
   catch (e) { say("Couldn't copy — press and hold the text to copy it."); } }
 
-const STATUS = { ready: "Ready", running: "Working", queued: "🌙 Queued for tonight", copied: "📋 Starter ready to paste",
-  failed: "⚠️ Didn't start", wrapped: "🏁 Wrapped up" };
-let cur = store.get("improve.cur", ""), timer = 0, last = null;
+const STATUS = { ready: ["⚙️", "", "Ready"], running: ["⚙️", "spin", "Working"], queued: ["🌙", "bob", "Tonight"],
+  copied: ["📋", "pulse", "Paste it"], failed: ["⚠️", "", "Didn't start"], wrapped: ["🏁", "", "Done"] };
+const WHOICON = { lab: "🧪", screen: "🖥", night: "🌙", copy: "📋" };
+const SHORT = { lab: ["Lab model", "cheap · ✅ each change"], screen: ["Claude Code", "big changes · gandalf"],
+  night: ["Night Shift", "looks first · morning"], copy: ["Cowork", "paste anywhere"] };
+const STOPS = [["🗣", "ask"], ["🗺", "plan"], ["🔨", "build"], ["✅", "check"], ["🏁", "handoff"]];
+let cur = store.get("improve.cur", ""), timer = 0;
 const ASKDRAFT = "improve.draft";
 $("ask").value = store.get(ASKDRAFT, "");
 $("ask").oninput = () => store.set(ASKDRAFT, $("ask").value);
 
 function paintWho(who) {
   const pick = store.get("improve.who", "screen");
-  $("who").replaceChildren(...Object.entries(who).map(([k, [icon, name, why]]) => h("label", {},
+  $("who").replaceChildren(...Object.keys(who).map(k => h("label", { title: who[k][1] + " — " + who[k][2] },
     h("input", { type: "radio", name: "who", value: k, checked: k === pick, onchange: () => store.set("improve.who", k) }),
-    h("b", {}, icon + " " + name + (k === "screen" ? " ⭐" : "")), h("span", { class: "dim" }, why))));
+    h("span", { class: "ic", "aria-hidden": "true" }, WHOICON[k] || who[k][0]),
+    h("b", {}, (SHORT[k] || [who[k][1]])[0] + (k === "screen" ? " ⭐" : "")), h("small", {}, (SHORT[k] || ["", who[k][2]])[1]))));
 }
-function list(el, rows, icon) { el.replaceChildren(...(rows.length ? rows.map(x => h("li", {}, icon + " " + x)) : [h("li", { class: "dim" }, "—")])); }
-
+function phase(s, p, run) {         // which stop of 🗣 → 🗺 → 🔨 → ✅ → 🏁 the session is at
+  if (p.continue || s.status === "wrapped") return 5;
+  if (s.status === "failed") return 0;
+  if (s.who === "lab" && run) {
+    if (run.question && run.question.kind === "plan") return 1;
+    if (run.state === "running") return run.steps && run.steps.length ? 2 : 1;
+    return run.proved ? 4 : 3;
+  }
+  if (s.who === "night" || s.who === "copy") return 1;
+  return p.done.length ? 2 : 1;
+}
+function paintRoad(n) {
+  const road = $("road"), bar = $("bar");
+  road.querySelectorAll(".stop").forEach(x => x.remove());
+  STOPS.forEach(([ic, w], i) => road.append(h("div", { class: "stop " + (i < n ? "done" : i === n ? "now" : ""), title: w },
+    h("div", { class: "dot" }, h("span", {}, i < n ? (i === 4 ? "🏁" : "✔") : ic)), h("small", {}, w))));
+  bar.style.width = (Math.min(n, 4) / 4 * 80) + "%";
+}
 function paintNow(st) {
   const c = st.craft || {};
-  $("now").replaceChildren(
-    h("p", {}, "Latest handoff: ", h("b", {}, st.handoff_name || "none")),
-    st.handoff_continue ? h("pre", {}, st.handoff_continue) : "",
-    h("p", {}, `Uncommitted files: ${st.dirty_n} · Craft Book: ${c.live || 0} live, ${c.proposed || 0} waiting`),
-    h("pre", {}, (st.commits || []).join("\n") || "no commits read"));
+  const t = (ic, n, w, tip) => h("div", { class: "tile", title: tip }, h("span", { class: "ic", "aria-hidden": "true" }, ic), h("b", {}, String(n)), h("small", {}, w));
+  $("now").replaceChildren(t("📄", st.handoff_name ? "✔" : "—", "handoff", st.handoff_name || "no handoff"),
+    t("✏️", st.dirty_n, "unsaved", "uncommitted files"), t("📓", c.live || 0, "live", "Craft Book notes in use"),
+    t("⏳", c.proposed || 0, "waiting", "Craft Book notes waiting for you"));
+  $("commits").textContent = (st.commits || []).join("\n") || "—";
 }
 function paintPast(rows) {
-  $("past").replaceChildren(...(rows.length ? rows.map(s => h("button", { class: "sess", type: "button", onclick: () => open(s.id) },
-    `${new Date(s.created * 1000).toLocaleString()} · ${STATUS[s.status] || s.status} · ${(s.ask || "(Claude asks)").slice(0, 70)}`))
-    : [h("p", { class: "dim" }, "No sessions yet.")]));
+  $("past").replaceChildren(...(rows.length ? rows.map(s => h("button", { class: "sess", type: "button", onclick: () => open(s.id),
+    title: new Date(s.created * 1000).toLocaleString() }, h("span", { class: "ic" }, (WHOICON[s.who] || "") + (STATUS[s.status] || ["•"])[0]),
+    h("span", {}, (s.ask || "💬").slice(0, 70)))) : [h("p", { class: "dim" }, "—")]));
 }
 async function home() {
   const j = await api("/api/improve");
@@ -154,36 +216,40 @@ async function home() {
 async function open(id, quiet) {
   clearTimeout(timer);
   const j = await api("/api/improve?id=" + encodeURIComponent(id));
-  if (!j.ok) { if (!quiet) say("⚠️ " + (j.message || "No such session")); cur = ""; store.set("improve.cur", ""); $("sesscard").hidden = true; return; }
-  cur = id; store.set("improve.cur", id); last = j;
-  const s = j.session, p = j.progress, who = { lab: "🧪 The Lab's own model", screen: "🖥 Claude Code on gandalf's screen",
-    night: "🌙 Night Shift tonight", copy: "📋 Copy for Cowork" }[s.who] || s.who;
+  if (!j.ok) { if (!quiet) say("⚠️ " + (j.message || "No such session")); cur = ""; store.set("improve.cur", ""); $("sesscard").hidden = true; $("startcard").hidden = false; return; }
+  cur = id; store.set("improve.cur", id);
+  const s = j.session, p = j.progress, run = j.run;
+  const st = STATUS[s.status] || ["•", "", s.status], n = phase(s, p, run);
   $("sesscard").hidden = false; $("startcard").hidden = true;
-  $("stitle").textContent = (s.ask || "Claude asks what to improve").slice(0, 120);
-  $("sline").textContent = `${who} · ${STATUS[s.status] || s.status}${s.launch ? " — " + s.launch : ""}`;
-  $("sstage").textContent = p.stage || (s.who === "screen" && s.status === "running" ? "Talk to it in the terminal on gandalf. Commits show here as it goes." : "");
-  list($("ldone"), p.done, "✅"); list($("ldoing"), p.doing, "🔨"); list($("lleft"), p.left, "⏳");
+  $("sicon").textContent = n >= 5 ? "🏁" : st[0];
+  $("sicon").className = "big " + (n >= 5 ? "" : st[1]);
+  $("stitle").textContent = (s.ask || "💬 Claude asks you").slice(0, 120);
+  $("sline").textContent = `${WHOICON[s.who] || ""} ${(SHORT[s.who] || [s.who])[0]} · ${n >= 5 ? "Done" : st[2]}`;
+  paintRoad(n);
+  $("sstage").textContent = p.stage || s.launch || "";
+  const chip = (cls, ic) => x => h("span", { class: "chip " + cls }, ic + " " + x);
+  $("chips").replaceChildren(...p.done.map(chip("done", "✅")), ...p.doing.map(chip("doing", "🔨")), ...p.left.map(chip("left", "⏳")));
   $("slab").hidden = s.who !== "lab"; $("openlab").hidden = s.who !== "lab";
-  $("wrap").hidden = !(s.who === "lab" && s.run && s.status !== "wrapped" && !(j.run && j.run.state === "running"));
+  $("wrap").hidden = !(s.who === "lab" && s.run && s.status !== "wrapped" && !(run && run.state === "running"));
   $("contbox").hidden = !p.continue; $("cont").textContent = p.continue || "";
-  $("starter").textContent = s.prompt || ""; $("starterbox").open = s.who === "copy";
-  const live = s.status === "running" || (j.run && j.run.state === "running");
+  $("starter").textContent = s.prompt || ""; $("starterbox").open = s.who === "copy" && !p.continue;
+  const live = n < 5 && (s.status === "running" || s.status === "queued" || (run && run.state === "running"));
   if (live) timer = setTimeout(() => open(id, true), 5000);
 }
 $("go").onclick = async () => {
   const who = (document.querySelector('input[name=who]:checked') || {}).value || "screen";
   const prov = store.get("provider", ""), model = prov ? store.get("model." + prov, "") : "";
-  $("go").disabled = true; say("Starting…");
+  $("go").disabled = true; say("⏳");
   const j = await api("/api/improve/start", { ask: $("ask").value, who, provider: prov, model });
   $("go").disabled = false;
   say((j.icon || (j.ok ? "🛠" : "⚠️")) + " " + (j.message || (j.ok ? "Started" : "Didn't start")));
   if (j.session) { $("ask").value = ""; store.set(ASKDRAFT, ""); open(j.session.id); api("/api/improve").then(r => r.ok && paintPast(r.sessions || [])); }
-  if (j.ok && who === "copy" && j.session) copy(j.session.prompt, "📋 Starter copied — paste it into Cowork.");
+  if (j.ok && who === "copy" && j.session) copy(j.session.prompt, "📋 ✔");
 };
 $("wrap").onclick = async () => { const j = await api("/api/improve/wrap", { id: cur }); say((j.icon || "") + " " + (j.message || "")); if (j.ok) open(cur); };
 $("again").onclick = () => { clearTimeout(timer); cur = ""; store.set("improve.cur", ""); $("sesscard").hidden = true; $("startcard").hidden = false; $("ask").focus(); home(); };
-$("contcopy").onclick = () => copy($("cont").textContent, "📋 Continue line copied.");
-$("startcopy").onclick = () => copy($("starter").textContent, "📋 Starter copied.");
+$("contcopy").onclick = () => copy($("cont").textContent, "📋 ✔");
+$("startcopy").onclick = () => copy($("starter").textContent, "📋 ✔");
 home();
 </script>
 </body>
