@@ -804,6 +804,70 @@ class App:
                 pass
         return self._agents
 
+    # ── 💬 Lab chat (2026-11-26): work on the Lab from inside the Lab, like Cowork ─────────────────────────────────
+    def lchat_get(self, q: dict) -> tuple[int, dict]:
+        from . import labchat as LC
+        cid = (q.get("id") or [""])[0]
+        if cid:
+            return 200, {"ok": True, "chat": LC.view(self, LC.load(cid)), "pages": LC.PAGES}
+        return 200, {"ok": True, "chats": LC.listing(), "pages": LC.PAGES}
+
+    def brains_get(self, q: dict) -> tuple[int, dict]:
+        from . import brains as BR
+        return 200, {"ok": True, **BR.catalog(self.lab, refresh=(q.get("refresh") or [""])[0] == "1")}
+
+    def lchat_post(self, what: str, b: dict) -> tuple[int, dict]:
+        from . import brains as BR, improve as IM, labchat as LC
+        cid = str(b.get("id") or "")
+        if what == "new":
+            c = LC.new(BR.find(self.lab, str(b.get("brain") or "")), str(b.get("page") or "/"))
+            if str(b.get("text") or "").strip():
+                c = LC.send(self, c["id"], str(b["text"]))
+        elif what == "send":
+            c = LC.send(self, cid, str(b.get("text") or ""))
+        elif what == "stop":
+            c = LC.stop(cid)
+        elif what == "undo":
+            c = LC.undo(cid, int(b.get("n") or 0))
+        elif what == "allow":
+            LC.allow(cid, str(b.get("pattern") or ""))
+            c = LC.send(self, cid, f"✅ Allowed {b.get('pattern')} — go on.")
+        elif what == "brain":
+            c = LC.set_brain(cid, BR.find(self.lab, str(b.get("brain") or "")))
+        elif what == "page":
+            c = LC.set_page(cid, str(b.get("page") or "/"))
+        elif what == "restart":
+            return 200, {"ok": True, "icon": "🔄", "message": LC.restart_lab()}
+        elif what == "probe":
+            br = BR.find(self.lab, str(b.get("brain") or ""))
+            if br["engine"] == "cc":
+                return 200, {"ok": True, "icon": "✔", "message": "Claude Code is there.", "proof": {"ok": True}}
+            try:
+                r = self.lab.chat({"id": "improve", "name": IM.PROJECT_NAME}, br["provider"], br["model"],
+                                  [{"role": "user", "content": "Reply with exactly: OK"}], 16, task="lab:brain-probe")
+                ok = "ok" in (r.text or "").lower()
+                pr = BR.prove(br["id"] + ":talk", ok, (r.text or "")[:80])
+            except Exception as e:                                  # noqa: BLE001 — the probe reports, never crashes
+                pr = BR.prove(br["id"] + ":talk", False, f"{type(e).__name__}: {e}")
+            return 200, {"ok": pr["ok"], "icon": "✔" if pr["ok"] else "✖", "proof": pr,
+                         "message": "Answers ✔" if pr["ok"] else "Didn't answer: " + pr["note"]}
+        elif what == "build":
+            c = LC.load(cid)
+            if c["brain"]["engine"] != "lab":
+                raise LC.ChatError("Claude Code builds right in the chat — just say go.")
+            if LC.busy(c) or not c["turns"]:
+                raise LC.ChatError("Talk it through first, then 🔨 Build.")
+            task = IM.starter(c["turns"][0]["user"], "lab") + "\n\n## The chat that agreed the plan\n" + LC._transcript(c, len(c["turns"]))
+            code, r = self.agent_start({"project": IM.project_id(), "provider": c["brain"]["provider"],
+                                        "model": c["brain"]["model"], "task": task, "ask_first": False})
+            if not r.get("ok"):
+                return code, r
+            c["turns"][-1]["run"] = r["run"]["id"]
+            LC.save(c)
+        else:
+            return 404, {"ok": False, "code": "not_found"}
+        return 200, {"ok": True, "chat": LC.view(self, LC.load(c["id"]))}
+
     # ── 🛠 Improve the Lab (2026-11-26): start a build session on the Lab's own code ─────────────────────────────
     def improve_get(self, q: dict) -> tuple[int, dict]:
         from . import improve as IM
@@ -1580,6 +1644,17 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.shelf_get, q)
             if u.path == "/craft":                         # 📓 Craft Book page (2026-11-25)
                 return self._send(200, (WEB / "craft.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/api/lchat":                     # 💬 Lab chat (2026-11-26)
+                return self._run(app.lchat_get, q)
+            if u.path == "/api/brains":
+                return self._run(app.brains_get, q)
+            if u.path == "/api/lchat/shot":
+                from . import labchat as LCmod             # noqa: PLC0415
+                try:
+                    fp = LCmod.shot_file((q.get("id") or [""])[0], (q.get("name") or [""])[0])
+                except LCmod.ChatError:
+                    fp = None
+                return self._send(200, fp.read_bytes(), "image/png") if fp else self._send(404, b"No such picture.", "text/plain; charset=utf-8")
             if u.path == "/improve":                       # 🛠 Improve the Lab page (2026-11-26)
                 return self._send(200, (WEB / "improve.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/improve":
@@ -1759,6 +1834,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.prompt_post, p[len("/api/prompt/"):], b)
             if p.startswith("/api/memory/"):
                 return self._run(app.memory_post, p[len("/api/memory/"):], b)
+            if p.startswith("/api/lchat/"):                # 💬 Lab chat
+                return self._run(app.lchat_post, p[len("/api/lchat/"):], b)
             if p in ("/api/improve/start", "/api/improve/wrap"):     # 🛠 Improve the Lab
                 return self._run(app.improve_start if p.endswith("start") else app.improve_wrap, b)
             if p.startswith("/api/craft/"):

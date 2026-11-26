@@ -57,7 +57,7 @@ def _git(*a: str) -> str:
 
 
 def handoffs(since: float = 0.0) -> list[Path]:
-    hs = [p for p in (repo() / "docs").glob("HANDOFF_*.md") if p.stat().st_mtime >= since]
+    hs = [p for p in (repo() / "docs").glob("HANDOFF_*.md") if p.stat().st_mtime >= since - 2]   # 2 s slack: coarse file clocks
     return sorted(hs, key=lambda p: p.stat().st_mtime)
 
 
@@ -116,12 +116,14 @@ def starter(ask: str, who: str, st: dict | None = None, sid: str = "") -> str:
         "screen": "You are Claude Code in ~/ailab on gandalf. Edit the repo directly. Restart the Lab ONLY with "
                   "`~/hermes/scripts/safe_restart.sh ailab` (never bare systemctl).",
         "night": "You are a Night Shift run. Follow the night rules; this first module is an audit (no commits).",
+        "chat": "You run in the background from the Lab's 💬 chat (no terminal; Scott sees your replies on his phone). "
+                "Edit ~/ailab directly. Don't restart the Lab — say \"🔄 restart needed\" and Scott taps 🔄.",
         "copy": "You may be in Cowork with gandalf linked (device shell) or in Claude Code. The Lab lives in ~/ailab. "
                 "Restart it ONLY with `~/hermes/scripts/safe_restart.sh ailab` (from a gandalf terminal).",
     }[who]
     return f"""# 🛠 Improve the AI Lab — {day}{f' · session {sid}' if sid else ''}
 
-Started from the Lab's 🛠 Improve card. Who works: {WHO[who][1]}.
+Started from the Lab's 🛠 Improve card. Who works: {WHO.get(who, ('💬', 'the Lab 💬 chat', ''))[1]}.
 
 ## What Scott wants
 {want}

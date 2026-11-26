@@ -96,6 +96,48 @@
   .sess { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); text-align: left; width: 100%; display: flex; gap: 10px; align-items: center; min-height: 52px; cursor: pointer; }
   .sess .ic { font-size: 1.4rem; } .sess span:last-child { overflow-wrap: anywhere; min-width: 0; }
   .iconbtn { font-size: 1.2rem; }
+  /* 💬 Lab chat (2026-11-26) */
+  .steps2 { display: grid; gap: 10px; }
+  .pick { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .ptile { position: relative; border: 2px solid var(--line); border-radius: 16px; padding: 12px 8px; background: var(--bg); display: grid;
+    justify-items: center; gap: 4px; text-align: center; cursor: pointer; min-height: 110px; color: inherit; font: inherit; transition: transform .15s; }
+  .ptile:active { transform: scale(.97); }
+  .ptile .ic { font-size: 2.6rem; line-height: 1.1; }
+  .ptile b { font-size: .85rem; } .ptile small { font-size: .7rem; color: var(--dim); overflow-wrap: anywhere; }
+  .ptile.on { border-color: var(--accent); background: var(--panel2); animation: glow 2.4s ease-in-out infinite; }
+  .ptile.on .ic { animation: pulse 2.4s ease-in-out infinite; }
+  .ptile.on::after { content: "✔"; position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+    color: var(--accent-ink); display: grid; place-items: center; font-size: .75rem; animation: pop .25s ease-out; }
+  .ptile.off { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
+  .badges { display: flex; gap: 4px; justify-content: center; font-size: .75rem; flex-wrap: wrap; }
+  .badges span { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+  .mini { position: absolute; top: 4px; left: 4px; min-width: 40px; min-height: 40px; border: 0; background: none; font-size: .9rem; cursor: pointer; color: inherit; }
+  .pages { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pg { min-width: 48px; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 1.3rem; cursor: pointer; color: inherit; }
+  .pg.on { border-color: var(--accent); background: var(--panel2); }
+  .thread { display: grid; gap: 12px; }
+  .bub { border-radius: 16px; padding: 10px 12px; max-width: 92%; overflow-wrap: anywhere; animation: pop .25s ease-out; min-width: 0; }
+  .bub.me { justify-self: end; background: var(--calm); border: 1px solid var(--line); }
+  .bub.lab { justify-self: start; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 8px; width: 92%; }
+  .bub .who2 { font-size: .7rem; color: var(--dim); }
+  .md p, .md li { margin: 0; } .md ul, .md ol { margin: 0; padding-left: 1.2em; } .md { display: grid; gap: 6px; }
+  .md code { background: var(--panel2); border-radius: 6px; padding: 0 4px; font-size: .85em; }
+  .md pre { margin: 0; white-space: pre-wrap; background: var(--panel2); border-radius: 8px; padding: 8px; font-size: .75rem; overflow: auto; max-height: 40vh; }
+  .md h3 { margin: 0; font-size: 1rem; }
+  .choices { display: grid; gap: 6px; }
+  .choices .btn { text-align: left; }
+  .toolstrip { display: flex; gap: 4px; flex-wrap: wrap; }
+  .toolstrip span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .75rem; animation: pop .3s ease-out; max-width: 100%; overflow-wrap: anywhere; }
+  .dots span { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--accent); animation: bob 1s ease-in-out infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .shots a { display: grid; gap: 2px; text-align: center; text-decoration: none; color: inherit; font-size: .75rem; }
+  .shots img { width: 100%; border-radius: 8px; border: 1px solid var(--line); aspect-ratio: 412/700; object-fit: cover; object-position: top; }
+  .commit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .8rem; }
+  .composer { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 0 0; display: grid; gap: 6px; }
+  .composer .row > .btn { flex: 0 1 auto; }
+  .chatbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .chip2 { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--bg); cursor: pointer; min-height: 44px; color: inherit; font: inherit; font-size: .85rem; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -107,6 +149,33 @@
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
 <main>
+  <section class="card" id="chatcard">
+    <div id="picker" class="steps2">
+      <div class="pick" id="ptype" role="radiogroup" aria-label="Brain type"></div>
+      <div class="pick" id="pstr" role="radiogroup" aria-label="Brain strength"></div>
+      <div class="pages" id="ppages" aria-label="Page to watch"></div>
+    </div>
+    <div id="chatview" hidden>
+      <div class="chatbar"><button class="chip2" id="brainchip" type="button" title="Change brain"></button>
+        <span class="pages" id="cpages"></span><span style="flex:1"></span>
+        <button class="chip2" id="newchat" type="button" title="New chat">🆕</button></div>
+      <div class="road" id="croad" aria-label="Progress" hidden><div class="bar" id="cbar"></div></div>
+      <div class="thread" id="thread" aria-live="polite"></div>
+    </div>
+    <div class="composer">
+      <textarea id="msgin" rows="2" placeholder="💬 What should the Lab get better at?" aria-label="Message"></textarea>
+      <div class="row">
+        <button class="btn pri iconbtn" id="send" type="button" title="Send">▶</button>
+        <button class="btn iconbtn" id="stopc" type="button" title="Stop" hidden>🛑</button>
+        <button class="btn iconbtn" id="buildc" type="button" title="Build it (Lab agent → ✅ Review)" hidden>🔨</button>
+        <button class="btn iconbtn" id="wrapc" type="button" title="Wrap up: handoff + continue line" hidden>🏁</button>
+        <button class="btn iconbtn" id="restartc" type="button" title="Restart the Lab (waits until nothing is running)" hidden>🔄</button>
+      </div>
+    </div>
+    <details id="chatsbox"><summary>🗂 Chats</summary><div id="chats" style="display:grid;gap:6px"></div></details>
+  </section>
+
+  <details class="card" id="moreways"><summary><b>🚀 🖥 🌙 📋</b> <span class="dim">terminal · tonight · Cowork</span></summary>
   <section class="card" id="startcard">
     <div class="askrow"><textarea id="ask" rows="3" aria-label="What should the Lab get better at?" placeholder="💡 What should the Lab get better at?  (empty = Claude asks you)"></textarea><span class="hint" aria-hidden="true">🎙</span></div>
     <div class="who" id="who" role="radiogroup" aria-label="Who does the work"></div>
@@ -130,6 +199,8 @@
     <details class="copy" id="starterbox"><summary>📋 Starter</summary><pre id="starter"></pre>
       <button class="btn" type="button" id="startcopy">📋 Copy</button></details>
   </section>
+
+  </details>
 
   <section class="card">
     <div class="tiles" id="now" aria-label="The Lab right now"></div>
@@ -251,6 +322,156 @@ $("again").onclick = () => { clearTimeout(timer); cur = ""; store.set("improve.c
 $("contcopy").onclick = () => copy($("cont").textContent, "📋 ✔");
 $("startcopy").onclick = () => copy($("starter").textContent, "📋 ✔");
 home();
+
+/* ───────────── 💬 Lab chat ───────────── */
+const C = { cat: null, type: store.get("chat.type", "controlled"), str: store.get("chat.str", "strongest"), swap: store.get("chat.swap", {}),
+  page: store.get("chat.page", "/"), id: store.get("chat.id", ""), timer: 0, pages: { "/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁" }, last: null };
+const STOP2 = [["🗣", "ask"], ["🗺", "plan"], ["🔨", "build"], ["✅", "check"], ["🏁", "handoff"]];
+function slotBrains(ty, st) { const sl = C.cat && C.cat.slots[ty] && C.cat.slots[ty][st]; return sl ? [sl.pick, ...sl.swaps].filter(Boolean) : []; }
+function chosen() { const bs = slotBrains(C.type, C.str); const want = C.swap[C.type + "." + C.str]; return bs.find(b => b.id === want) || bs[0] || null; }
+function badges(b) { return h("span", { class: "badges" }, h("span", { title: b.where === "🏠" ? "runs on gandalf" : "hosted" }, b.where),
+  h("span", { title: "can build code: " + b.code }, "🔨" + b.code), h("span", { title: "cost" }, b.cost === "plan" ? "📅" : b.cost === "free" ? "🆓" : "💲")); }
+function paintPicker() {
+  if (!C.cat) return;
+  $("ptype").replaceChildren(...Object.entries(C.cat.types).map(([k, [ic, name]]) => h("button", { type: "button", class: "ptile" + (k === C.type ? " on" : ""),
+    role: "radio", "aria-checked": String(k === C.type), onclick: () => { C.type = k; store.set("chat.type", k); paintPicker(); } },
+    h("span", { class: "ic" }, ic), h("b", {}, name), h("small", {}, k === "controlled" ? "Claude · Grok · Llama" : "abliterated · Venice · Dolphin"))));
+  $("pstr").replaceChildren(...Object.entries(C.cat.strengths).map(([k, [ic, name]]) => {
+    const bs = slotBrains(C.type, k), want = C.swap[C.type + "." + k], b = bs.find(x => x.id === want) || bs[0];
+    const miss = (C.cat.slots[C.type][k].missing || []).map(m => "⚠️ " + m.name + ": " + m.why).join("\n");
+    const tile = h("button", { type: "button", class: "ptile" + (k === C.str && b ? " on" : "") + (b ? "" : " off"), role: "radio",
+      "aria-checked": String(k === C.str), title: b ? (b.name + " — " + b.model + (miss ? "\n" + miss : "")) : (miss || "nothing here yet"),
+      onclick: () => { if (!b) return say("⚠️ " + (miss || "Nothing available")); C.str = k; store.set("chat.str", k); paintPicker(); } },
+      h("span", { class: "ic" }, ic), h("b", {}, b ? b.name : name), b ? badges(b) : h("small", {}, "⚠️"));
+    if (bs.length > 1) tile.append(h("span", { class: "mini", role: "button", tabindex: "0", title: "Swap model (" + bs.length + ")", onclick: e => {
+      e.stopPropagation(); const i = bs.indexOf(b); C.swap[C.type + "." + k] = bs[(i + 1) % bs.length].id; store.set("chat.swap", C.swap); paintPicker(); } }, "🔄"));
+    if (b && b.engine === "lab" && b.code !== "✔") tile.append(h("span", { class: "mini", role: "button", tabindex: "0", style: "left:auto;right:4px;top:auto;bottom:4px",
+      title: "Test that it answers", onclick: async e => { e.stopPropagation(); say("🧪 ⏳"); const r = await api("/api/lchat/probe", { brain: b.id }); say((r.icon || "") + " " + (r.message || "")); } }, "🧪"));
+    return tile; }));
+  const pg = (el) => el.replaceChildren(h("span", { "aria-hidden": "true" }, "👀"), ...Object.entries(C.pages).map(([u, ic]) => h("button", { type: "button",
+    class: "pg" + (u === C.page ? " on" : ""), title: "Picture this page before and after: " + u, onclick: async () => { C.page = u; store.set("chat.page", u);
+      if (C.id) await api("/api/lchat/page", { id: C.id, page: u }); paintPicker(); } }, ic)));
+  pg($("ppages")); pg($("cpages"));
+}
+function md(text) {   // small, safe markdown → DOM
+  const box = h("div", { class: "md" }); const lines = String(text || "").split("\n"); let list = null, code = null;
+  const inline = (s) => { const out = []; const re = /(\*\*[^*]+\*\*|`[^`]+`)/g; let i = 0, m;
+    while ((m = re.exec(s))) { if (m.index > i) out.push(s.slice(i, m.index)); out.push(m[0][0] === "*" ? h("b", {}, m[0].slice(2, -2)) : h("code", {}, m[0].slice(1, -1))); i = m.index + m[0].length; }
+    if (i < s.length) out.push(s.slice(i)); return out; };
+  for (const ln of lines) {
+    if (/^```/.test(ln)) { if (code) { box.append(h("pre", {}, code.join("\n"))); code = null; } else { code = []; list = null; } continue; }
+    if (code) { code.push(ln); continue; }
+    const b = /^\s*[-*•]\s+(.*)/.exec(ln), n = /^\s*\d+[.)]\s+(.*)/.exec(ln), hd = /^#{1,4}\s+(.*)/.exec(ln);
+    if (b || n) { const tag = b ? "ul" : "ol"; if (!list || list.tagName.toLowerCase() !== tag) { list = h(tag, {}); box.append(list); } list.append(h("li", {}, inline((b || n)[1]))); continue; }
+    list = null;
+    if (hd) box.append(h("h3", {}, inline(hd[1]))); else if (ln.trim()) box.append(h("p", {}, inline(ln)));
+  }
+  if (code) box.append(h("pre", {}, code.join("\n")));
+  return box;
+}
+function choicesOf(text) {   // a numbered list at the very end = tap buttons
+  const lines = String(text || "").trim().split("\n"); const out = [];
+  for (let i = lines.length - 1; i >= 0; i--) { const m = /^\s*(\d)[.)]\s+(.*)/.exec(lines[i]); if (m) out.unshift([m[1], m[2]]); else if (lines[i].trim() === "" && !out.length) continue; else if (!/^\s{2,}\S/.test(lines[i])) break; }
+  return out.length >= 2 ? out : [];
+}
+function phase2(t) {
+  if (t.continue) return 5;
+  if (t.run_view) { const rv = t.run_view; return rv.state === "running" ? 2 : rv.proved ? 4 : 3; }
+  if (t.state === "running") { const ed = (t.tools || []).some(x => ["Edit", "Write", "MultiEdit"].includes(x.name));
+    const ts = (t.tools || []).some(x => x.name === "Bash" && /unittest|pytest|py_compile|node --check/.test(x.what)); return ts ? 3 : ed ? 2 : 1; }
+  if ((t.commits || []).length) return 4;
+  return 1;
+}
+function roadInto(el, bar, n) {
+  el.querySelectorAll(".stop").forEach(x => x.remove());
+  STOP2.forEach(([ic, w], i) => el.append(h("div", { class: "stop " + (i < n ? "done" : i === n ? "now" : ""), title: w },
+    h("div", { class: "dot" }, h("span", {}, i < n ? (i === 4 ? "🏁" : "✔") : ic)), h("small", {}, w))));
+  bar.style.width = (Math.min(n, 4) / 4 * 80) + "%";
+}
+function turnView(c, t, last) {
+  const out = [h("div", { class: "bub me" }, t.user)];
+  const lab = h("div", { class: "bub lab" }, h("span", { class: "who2" }, (t.engine === "cc" ? "🧠" : "🧪") + " " + (t.brain_name || "")));
+  if (t.todos && t.todos.length) lab.append(h("div", { class: "chips" }, ...t.todos.map(x => h("span", { class: "chip " + (x.status === "completed" ? "done" : x.status === "in_progress" ? "doing" : "left") },
+    (x.status === "completed" ? "✅ " : x.status === "in_progress" ? "🔨 " : "⏳ ") + x.text))));
+  if (t.state === "running") { const tl = (t.tools || []).slice(-10);
+    if (tl.length) lab.append(h("div", { class: "toolstrip" }, ...tl.map(x => h("span", { title: x.name }, x.icon + " " + (x.what || "")))));
+    if (t.text) lab.append(md(t.text)); lab.append(h("div", { class: "dots", "aria-label": "working" }, h("span"), h("span"), h("span"))); }
+  else {
+    if (t.text) lab.append(md(t.text));
+    if (t.error) lab.append(h("p", {}, (t.state === "stopped" ? "🛑 " : "⚠️ ") + t.error));
+    if (t.state === "stopped" && !t.error) lab.append(h("p", {}, "🛑"));
+    const ch = last ? choicesOf(t.text) : [];
+    if (ch.length) lab.append(h("div", { class: "choices" }, ...ch.map(([n, label]) => h("button", { type: "button",
+      class: "btn" + (/recommended|⭐/i.test(label) ? " pri" : ""), onclick: () => sendMsg(n) }, n + " · " + label.replace(/\*\*/g, "")))));
+    for (const d of t.denials || []) if (d.allow && last) lab.append(h("button", { type: "button", class: "btn", title: JSON.stringify(d.input).slice(0, 200),
+      onclick: async () => { const r = await api("/api/lchat/allow", { id: c.id, pattern: d.allow }); if (r.ok) paintChat(r.chat); else say("⚠️ " + (r.message || "")); } }, "🔓 Allow " + d.allow));
+  }
+  if ((t.commits || []).length) { const cm = h("div", { class: "commit" }, h("span", {}, t.undone ? "↩" : "💾"),
+    ...t.commits.slice(0, 6).map(x => h("span", { class: "chip " + (t.undone ? "left" : "done"), title: x.subject }, x.hash)));
+    if (!t.undone && t.state !== "running") cm.append(h("button", { type: "button", class: "btn", title: "Undo this message's changes",
+      onclick: async () => { const r = await api("/api/lchat/undo", { id: c.id, n: t.n }); say(r.ok ? "↩ ✔" : "⚠️ " + (r.message || "")); if (r.chat) paintChat(r.chat); } }, "↩ Undo"));
+    lab.append(cm); }
+  if (t.shots && (t.shots.before || t.shots.after)) lab.append(h("div", { class: "shots" }, ...["before", "after"].map(sd => t.shots[sd]
+    ? h("a", { href: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, target: "_blank", rel: "noopener" },
+        h("img", { src: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, alt: sd, loading: "lazy" }), sd === "before" ? "⬅ before" : "after ➡")
+    : h("span", { class: "dim" }, sd === "after" && t.state === "running" ? "⏳" : "—"))));
+  if (t.run_view) { const rv = t.run_view; lab.append(h("p", {}, "🔨 " + ((rv.stage && (rv.stage.icon + " " + rv.stage.text)) || rv.state)),
+    h("a", { class: "btn", href: "/", style: "display:inline-flex;justify-content:center;text-decoration:none" }, "✅ Review")); }
+  if (t.continue) lab.append(h("div", { class: "contbox" }, h("span", {}, "🏁 ➜ 📋"), h("code", {}, t.continue),
+    h("button", { type: "button", class: "btn pri", onclick: () => copy(t.continue, "📋 ✔") }, "📋 Copy")));
+  if (t.cost) lab.append(h("span", { class: "who2" }, "$" + Number(t.cost).toFixed(3)));
+  out.push(lab); return out;
+}
+function paintChat(c) {
+  C.last = c; C.id = c.id; store.set("chat.id", c.id);
+  $("picker").hidden = true; $("chatview").hidden = false;
+  const b = c.brain || {}; $("brainchip").textContent = `${b.type === "uncontrolled" ? "🔓" : "🔒"} ${({ quick: "⚡", strong: "💪", strongest: "🧠" })[b.strength] || ""} ${b.name || ""}`;
+  C.page = c.page || "/"; paintPicker();
+  const ts = c.turns || []; const th = $("thread"); const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
+  th.replaceChildren(...ts.flatMap((t, i) => turnView(c, t, i === ts.length - 1)));
+  const lt = ts[ts.length - 1]; $("croad").hidden = !lt; if (lt) roadInto($("croad"), $("cbar"), phase2(lt));
+  $("stopc").hidden = !c.busy; $("send").disabled = !!c.busy;
+  $("buildc").hidden = !(b.engine === "lab" && ts.length && !c.busy && !(lt && lt.run));
+  $("wrapc").hidden = !(ts.length && !c.busy); $("restartc").hidden = !(ts.some(t => (t.commits || []).length) && !c.busy);
+  if (atBottom && lt) window.scrollTo({ top: document.body.scrollHeight });
+  clearTimeout(C.timer); if (c.busy || (lt && lt.run_view && lt.run_view.state === "running")) C.timer = setTimeout(() => openChat(c.id, true), 2500);
+}
+async function openChat(id, quiet) {
+  const r = await api("/api/lchat?id=" + encodeURIComponent(id));
+  if (!r.ok) { if (!quiet) say("⚠️ " + (r.message || "")); C.id = ""; store.set("chat.id", ""); showPicker(); return; }
+  paintChat(r.chat);
+}
+function showPicker() { clearTimeout(C.timer); C.id = ""; store.set("chat.id", ""); $("picker").hidden = false; $("chatview").hidden = true;
+  ["stopc", "buildc", "wrapc", "restartc"].forEach(x => $(x).hidden = true); $("send").disabled = false; paintPicker(); loadChats(); }
+async function sendMsg(text) {
+  text = String(text || "").trim(); if (!text) return say("💬 ?");
+  $("send").disabled = true; say("⏳");
+  const r = C.id ? await api("/api/lchat/send", { id: C.id, text }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
+    return api("/api/lchat/new", { brain: b.id, page: C.page, text }); })();
+  $("send").disabled = false;
+  if (!r.ok) return say("⚠️ " + (r.message || "Didn't send"));
+  say(""); $("msgin").value = ""; store.set("chat.draft", ""); paintChat(r.chat); window.scrollTo({ top: document.body.scrollHeight });
+}
+async function loadChats() {
+  const r = await api("/api/lchat"); if (!r.ok) return;
+  $("chats").replaceChildren(...(r.chats.length ? r.chats.map(x => h("button", { type: "button", class: "sess", onclick: () => openChat(x.id) },
+    h("span", { class: "ic" }, (x.brain && x.brain.type === "uncontrolled" ? "🔓" : "🔒") + "💬"), h("span", {}, (x.title || "—").slice(0, 70) + " · " + x.turns))) : [h("p", { class: "dim" }, "—")]));
+}
+$("msgin").value = store.get("chat.draft", ""); $("msgin").oninput = () => store.set("chat.draft", $("msgin").value);
+$("msgin").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMsg($("msgin").value); } };
+$("send").onclick = () => sendMsg($("msgin").value);
+$("stopc").onclick = async () => { const r = await api("/api/lchat/stop", { id: C.id }); if (r.chat) paintChat(r.chat); };
+$("wrapc").onclick = () => sendMsg("Wrap up: write the handoff with the night + craft blocks and give me the continue line.");
+$("buildc").onclick = async () => { say("🔨 ⏳"); const r = await api("/api/lchat/build", { id: C.id }); say(r.ok ? "🔨 ✔" : "⚠️ " + (r.message || "")); if (r.chat) paintChat(r.chat); };
+$("restartc").onclick = async () => { const r = await api("/api/lchat/restart", {}); say((r.icon || "") + " " + (r.message || ""));
+  const back = async (n) => { try { const x = await api("/api/lchat"); if (x.ok && n < 58) { if (C.id) openChat(C.id, true); return; } } catch (e) {} if (n < 60) setTimeout(() => back(n + 1), 3000); };
+  setTimeout(() => back(0), 6000); };
+$("newchat").onclick = () => showPicker();
+$("brainchip").onclick = async () => {   // switch brain mid-chat: cycles through what the picker would choose, type by type
+  const order = []; for (const ty of ["controlled", "uncontrolled"]) for (const st of ["quick", "strong", "strongest"]) { const b = slotBrains(ty, st)[0]; if (b) order.push(b); }
+  const cur = order.findIndex(b => C.last && b.id === C.last.brain.id); const nx = order[(cur + 1) % order.length]; if (!nx) return;
+  const r = await api("/api/lchat/brain", { id: C.id, brain: nx.id }); if (r.ok) { paintChat(r.chat); say("🧠 ➜ " + nx.name); } else say("⚠️ " + (r.message || "")); };
+api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else loadChats(); });
 </script>
 </body>
 </html>

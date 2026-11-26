@@ -1,0 +1,242 @@
+"""💬 Lab chat + 🧠 brains (Scott 2026-11-26): work on the Lab from inside the Lab; pick type, then strength."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from ailab import brains as BR, improve as IM, labchat as LC
+from ailab.providers.base import ChatResult
+
+
+class FakeLab:
+    def __init__(self, lists=None, reply="OK"):
+        self.lists = lists if lists is not None else {
+            "ollama": ["dolphin3:8b", "llama3.1:8b", "qwen3.5:9b"],
+            "venice": ["qwen-3-6-plus", "deepseek-v4-1-flash-uncensored", "venice-uncensored-1-2"],
+            "openrouter": ["x-ai/grok-4-fast", "meta-llama/llama-3.3-70b-instruct"]}
+        self.reply, self.calls = reply, []
+
+    def list_models(self, prov, project=None):
+        if prov not in self.lists:
+            raise KeyError(prov)
+        return {"models": [{"id": m} for m in self.lists[prov]]}
+
+    def chat(self, project, prov, model, msgs, max_tokens=1024, task=""):
+        self.calls.append((prov, model, msgs))
+        return ChatResult(self.reply, prov, model, 5, 5, 0.001, True)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name) / "home"
+        self.repo = Path(self.tmp.name) / "repo"
+        (self.repo / "docs").mkdir(parents=True)
+        g = lambda *a: subprocess.run(["git", *a], cwd=self.repo, capture_output=True, check=True)   # noqa: E731
+        g("init", "-q")
+        g("config", "user.email", "t@t")
+        g("config", "user.name", "t")
+        (self.repo / "a.txt").write_text("one\n")
+        g("add", "a.txt")
+        g("commit", "-qm", "first")
+        self.g = g
+        self.p = [mock.patch.dict(os.environ, {"AILAB_HOME": str(self.home)}),
+                  mock.patch.object(IM, "repo", lambda: self.repo),
+                  mock.patch.object(BR, "claude_bin", lambda: "/usr/bin/claude")]
+        for x in self.p:
+            x.start()
+        BR._cache["at"] = 0
+        self.app = SimpleNamespace(lab=FakeLab(), cfg={"port": 1}, bind_port=1, agents=None)
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+        self.tmp.cleanup()
+
+
+class Brains(Base):
+    def test_type_then_strength_with_live_ids(self):
+        cat = BR.catalog(self.app.lab, refresh=True)
+        s = cat["slots"]
+        self.assertEqual(s["controlled"]["strongest"]["pick"]["engine"], "cc")
+        self.assertEqual(s["controlled"]["strong"]["pick"]["model"], "x-ai/grok-4-fast")
+        self.assertEqual(s["controlled"]["quick"]["pick"]["model"], "llama3.1:8b")
+        self.assertEqual(s["uncontrolled"]["quick"]["pick"]["model"], "dolphin3:8b")
+        self.assertEqual(s["uncontrolled"]["strongest"]["pick"]["model"], "qwen-3-6-plus")
+        self.assertEqual(s["uncontrolled"]["strong"]["pick"]["model"], "deepseek-v4-1-flash-uncensored")
+        self.assertTrue(any("abliterated" in m["name"].lower() for m in s["uncontrolled"]["strong"]["missing"]))
+
+    def test_badges(self):
+        s = BR.catalog(self.app.lab, refresh=True)["slots"]
+        cc, dol, ven = s["controlled"]["strongest"]["pick"], s["uncontrolled"]["quick"]["pick"], s["uncontrolled"]["strongest"]["pick"]
+        self.assertEqual((cc["code"], cc["cost"]), ("✔", "plan"))
+        self.assertEqual((dol["where"], dol["cost"], dol["code"]), ("🏠", "free", "❔"))
+        self.assertEqual((ven["where"], ven["cost"]), ("🌐", "$"))
+
+    def test_no_claude_and_dead_provider_fall_through(self):
+        with mock.patch.object(BR, "claude_bin", lambda: ""):
+            self.app.lab.lists.pop("openrouter")
+            s = BR.catalog(self.app.lab, refresh=True)["slots"]
+            self.assertIsNone(s["controlled"]["strongest"]["pick"])
+            self.assertIsNone(s["controlled"]["strong"]["pick"])
+
+    def test_find_and_proofs(self):
+        b = BR.find(self.app.lab, "venice:qwen-3-6-plus")
+        self.assertEqual((b["type"], b["strength"]), ("uncontrolled", "strongest"))
+        with self.assertRaises(ValueError):
+            BR.find(self.app.lab, "nope:x")
+        BR.prove("ollama:dolphin3:8b", True)
+        BR._cache["at"] = 0
+        self.assertEqual(BR.catalog(self.app.lab)["slots"]["uncontrolled"]["quick"]["pick"]["code"], "✔")
+
+
+STREAM = "\n".join(json.dumps(x) for x in [
+    {"type": "system", "subtype": "init", "session_id": "s-1"},
+    {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "/x/ailab/web/index.html"}}]}},
+    {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "TodoWrite", "input": {"todos": [
+        {"content": "Make it calmer", "status": "completed"}, {"content": "Test", "status": "in_progress"}]}}]}},
+    {"type": "assistant", "message": {"content": [{"type": "text", "text": "Done.\n\n1. Keep going ⭐ (recommended)\n2. Stop"}]}},
+    {"type": "result", "subtype": "success", "session_id": "s-1", "total_cost_usd": 0.12, "result": "Done.",
+     "permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "npm run build"}}]}])
+
+
+class Stream(Base):
+    def test_parse(self):
+        s = LC.parse_stream(STREAM + "\nnot json")
+        self.assertEqual(s["session"], "s-1")
+        self.assertTrue(s["done"])
+        self.assertIn("Keep going", s["text"])
+        self.assertEqual([t["icon"] for t in s["tools"]], ["📖", "🗒"])
+        self.assertEqual(s["tools"][0]["what"], "index.html")
+        self.assertEqual(s["todos"][1]["status"], "in_progress")
+        self.assertEqual(s["denials"][0]["allow"], "Bash(npm run:*)")
+        self.assertAlmostEqual(s["cost"], 0.12)
+
+    def test_cmd_has_rules_allowlist_and_resume(self):
+        c = {"cc_session": "", "allow_extra": ["Bash(npm run:*)"]}
+        cmd = LC.cc_cmd(c, "hi", "/bin/claude")
+        self.assertIn("stream-json", cmd)
+        self.assertIn("acceptEdits", cmd)
+        allow = cmd[cmd.index("--allowedTools") + 1]
+        self.assertIn("Bash(git commit:*)", allow)
+        self.assertIn("Bash(npm run:*)", allow)
+        self.assertNotIn("safe_restart", allow)
+        self.assertNotIn("--resume", cmd)
+        c["cc_session"] = "s-1"
+        self.assertEqual(LC.cc_cmd(c, "hi", "/bin/claude")[-2:], ["--resume", "s-1"])
+
+    def test_allow_rejects_odd_patterns(self):
+        c = LC.new(BR.find(self.app.lab, "cc"))
+        with self.assertRaises(LC.ChatError):
+            LC.allow(c["id"], "Bash(rm -rf /); evil")
+        self.assertEqual(LC.allow(c["id"], "Bash(npm run:*)")["allow_extra"], ["Bash(npm run:*)"])
+
+
+class Turns(Base):
+    def launch(self, write=STREAM, commit=True):
+        test = self
+
+        class P:
+            pid = 999999
+
+            def __init__(self, cmd, stdout=None, **k):
+                test.cmd = cmd
+                stdout.write(write)
+                stdout.flush()
+                if commit:
+                    (test.repo / "a.txt").write_text("two\n")
+                    test.g("commit", "-qam", "calmer page")
+
+            def wait(self):
+                return 0
+        return P
+
+    def test_cc_turn_end_to_end_and_undo(self):
+        c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+        with mock.patch.object(LC, "_scoped", lambda cmd, unit: cmd), \
+                mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            c = LC.send(self.app, c["id"], "make it calmer", shooter=lambda *a: None, launcher=self.launch())
+        c = LC.load(c["id"])
+        t = c["turns"][0]
+        self.assertIn("## Module 0", self.cmd[self.cmd.index("-p") + 1])              # first turn carries the starter
+        self.assertEqual(t["state"], "done")
+        self.assertEqual(c["cc_session"], "s-1")
+        self.assertEqual(len(t["commits"]), 1)
+        v = LC.view(self.app, c)
+        self.assertFalse(v["busy"])
+        c = LC.undo(c["id"], 1)
+        self.assertTrue(c["turns"][0]["undone"])
+        self.assertEqual((self.repo / "a.txt").read_text(), "one\n")
+        with self.assertRaises(LC.ChatError):
+            LC.undo(c["id"], 1)
+
+    def test_busy_refuses_and_stop(self):
+        c = LC.new(BR.find(self.app.lab, "cc"))
+        c["turns"].append({"n": 1, "user": "x", "state": "running", "engine": "cc", "pid": 0, "start_head": ""})
+        LC.save(c)
+        with self.assertRaises(LC.ChatError):
+            LC.send(self.app, c["id"], "again", shooter=lambda *a: None)
+        self.assertTrue(LC.stop(c["id"])["turns"][0]["stopping"])
+
+    def test_lab_turn_talks_and_keeps_history(self):
+        c = LC.new(BR.find(self.app.lab, "ollama:dolphin3:8b"))
+        self.app.lab.reply = "Plan:\n1. Calmer ⭐ (recommended)\n2. Bigger"
+        with mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            LC.send(self.app, c["id"], "make it calmer", shooter=lambda *a: None)
+            LC.send(self.app, c["id"], "1", shooter=lambda *a: None)
+        c = LC.load(c["id"])
+        self.assertEqual([t["state"] for t in c["turns"]], ["done", "done"])
+        msgs = self.app.lab.calls[-1][2]
+        self.assertEqual(msgs[0]["role"], "system")
+        self.assertIn("🔨 Build", msgs[0]["content"])
+        self.assertEqual([m["content"] for m in msgs[1:]], ["make it calmer", self.app.lab.reply, "1"])
+
+    def test_empty_and_long_messages(self):
+        c = LC.new(BR.find(self.app.lab, "cc"))
+        with self.assertRaises(LC.ChatError):
+            LC.send(self.app, c["id"], "  ")
+        with self.assertRaises(LC.ChatError):
+            LC.send(self.app, c["id"], "x" * (LC.MAX_MSG + 1))
+
+    def test_shot_names_are_checked(self):
+        c = LC.new(BR.find(self.app.lab, "cc"))
+        self.assertIsNone(LC.shot_file(c["id"], "../chat.json"))
+        self.assertIsNone(LC.shot_file(c["id"], "turn-1-before.png"))
+        with self.assertRaises(LC.ChatError):
+            LC.load("../../x")
+
+
+class Api(unittest.TestCase):
+    def test_routes(self):
+        from tests.test_server import Srv
+
+        class S(Srv):
+            flags = {"agent": False}
+
+            def runTest(self):
+                with mock.patch.object(BR, "claude_bin", lambda: ""):
+                    code, html, _ = self.req("/improve")
+                    for must in ("/api/lchat/send", "/api/brains", 'id="msgin"', "🔒", "🔓"):
+                        self.assertIn(must, html)
+                    code, j, _ = self.req("/api/brains")
+                    self.assertTrue(j["ok"])
+                    self.assertEqual(set(j["types"]), {"controlled", "uncontrolled"})
+                    code, j, _ = self.req("/api/lchat")
+                    self.assertEqual(j["chats"], [])
+                    code, j, _ = self.req("/api/lchat/new", {"brain": "nope:x"})
+                    self.assertEqual(code, 400)
+                    code, j, _ = self.req("/api/lchat/shot?id=zz&name=x")
+                    self.assertEqual(code, 404)
+        r = unittest.TestResult()
+        S().run(r)
+        self.assertEqual((r.errors, r.failures), ([], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

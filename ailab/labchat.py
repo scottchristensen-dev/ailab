@@ -1,0 +1,458 @@
+"""💬 Lab chat (Scott 2026-11-26): edit and add features to the AI Lab from inside the Lab, the way he uses Cowork.
+
+One thread per chat, kept on disk (config.home()/chats/<id>/). Each message is a turn run by the chosen 🧠 brain:
+  cc  — Claude Code in the background (`claude -p … --output-format stream-json`, plan login), real edits + commits in
+        ~/ailab. Started in its own systemd scope so a Lab restart doesn't cut it off; output goes to a file the Lab reads.
+        Tools outside the allow-list come back as 🔓 Allow buttons — never silently allowed.
+  lab — a Lab model talks it through; 🔨 Build starts a Lab agent run whose changes wait for ✅ Review + 🛡 Guard.
+Every turn: 📸 before | after picture of the page Scott is watching, commits with ↩ Undo, the continue line when given.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from . import config, improve
+
+RULES = """You are working on Scott's AI Lab (~/ailab) from the Lab's 💬 chat — he reads on his phone.
+- Icons, symbols and short lines first; words are a bonus. Short paragraphs, bold key terms.
+- When Scott must choose, end the message with a numbered list (1–5, single digits), one marked ⭐ (recommended).
+- Brief understanding + outline first for anything bigger than a small fix, then ask:
+  "Would you like me to proceed with the final build based on this outline?"
+- Commit each finished change on its own (named paths, never `git add -A`) so Scott can ↩ Undo it from the chat.
+- Never restart the Lab yourself (it would cut this chat off). Say "🔄 restart needed" — Scott taps 🔄 in the chat.
+- Run the tests that cover what you changed (python3 -m unittest …). Never claim live what you only wrote.
+- When Scott says wrap up: write docs/HANDOFF_<date>_<topic>.md (commits, proven, left, `night` + `craft` blocks)
+  and end with the line: continue: continue <topic> from the <date> handoff"""
+
+ALLOW = ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep", "TodoWrite", "WebSearch", "WebFetch",
+         "Bash(python3 -m unittest:*)", "Bash(python3 -m pytest:*)", "Bash(python3 -m py_compile:*)", "Bash(python3 -m ailab:*)",
+         "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)",
+         "Bash(git commit:*)", "Bash(git revert:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(rg:*)",
+         "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sed -n:*)", "Bash(node --check:*)", "Bash(bash -n:*)"]
+TOOL_ICON = {"Read": "📖", "Edit": "✏️", "MultiEdit": "✏️", "Write": "✍️", "Bash": "🧪", "Grep": "🔎", "Glob": "🔎",
+             "TodoWrite": "🗒", "WebSearch": "🌐", "WebFetch": "🌐", "Task": "🤝"}
+PAGES = {"/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁"}
+MAX_MSG = 8000
+HISTORY = 12
+
+
+class ChatError(ValueError):
+    pass
+
+
+def root() -> Path:
+    d = config.home() / "chats"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _dir(cid: str) -> Path:
+    if not re.fullmatch(r"[a-f0-9]{10}", cid or ""):
+        raise ChatError("No such chat.")
+    return root() / cid
+
+
+def load(cid: str) -> dict:
+    f = _dir(cid) / "chat.json"
+    if not f.exists():
+        raise ChatError("No such chat.")
+    return json.loads(f.read_text())
+
+
+_save_lock = threading.Lock()
+
+
+def save(c: dict) -> dict:
+    d = _dir(c["id"])
+    d.mkdir(parents=True, exist_ok=True)
+    with _save_lock:
+        tmp = d / "chat.tmp"
+        tmp.write_text(json.dumps(c, indent=1))
+        tmp.replace(d / "chat.json")
+    return c
+
+
+def listing(limit: int = 30) -> list[dict]:
+    rows = []
+    for f in sorted(root().glob("*/chat.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:limit]:
+        try:
+            c = json.loads(f.read_text())
+        except ValueError:
+            continue
+        rows.append({"id": c["id"], "title": c.get("title", ""), "brain": c.get("brain", {}), "turns": len(c.get("turns", [])),
+                     "at": f.stat().st_mtime})
+    return rows
+
+
+def new(brain: dict, page: str = "/") -> dict:
+    c = {"id": uuid.uuid4().hex[:10], "created": time.time(), "title": "", "brain": _brain_row(brain),
+         "cc_session": "", "allow_extra": [], "page": page if page in PAGES else "/", "turns": []}
+    return save(c)
+
+
+def _brain_row(b: dict) -> dict:
+    return {k: b.get(k) for k in ("id", "engine", "provider", "model", "name", "type", "strength", "where", "code", "cost")}
+
+
+def _git(*a: str, check: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *a], cwd=improve.repo(), capture_output=True, text=True, timeout=60, check=check)
+
+
+def head() -> str:
+    try:
+        return _git("rev-parse", "HEAD").stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def busy(c: dict) -> bool:
+    return bool(c["turns"]) and c["turns"][-1].get("state") == "running"
+
+
+# ── reading a Claude Code stream ─────────────────────────────────────────────────────────────────────────────────────
+def parse_stream(raw: str) -> dict:
+    out = {"session": "", "text": "", "tools": [], "todos": [], "cost": 0.0, "denials": [], "done": False, "error": ""}
+    texts: list[str] = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        t = ev.get("type")
+        if ev.get("session_id"):
+            out["session"] = ev["session_id"]
+        if t == "assistant":
+            for b in (ev.get("message") or {}).get("content") or []:
+                if b.get("type") == "text" and b.get("text", "").strip():
+                    texts.append(b["text"].strip())
+                elif b.get("type") == "tool_use":
+                    name, inp = str(b.get("name") or ""), b.get("input") or {}
+                    if name == "TodoWrite" and isinstance(inp.get("todos"), list):
+                        out["todos"] = [{"text": str(x.get("content") or x.get("activeForm") or "")[:120],
+                                         "status": str(x.get("status") or "pending")} for x in inp["todos"]]
+                    out["tools"].append({"icon": TOOL_ICON.get(name, "🔧"), "name": name, "what": _what(name, inp)})
+        elif t == "result":
+            out["done"] = True
+            out["cost"] = float(ev.get("total_cost_usd") or 0)
+            if ev.get("is_error"):
+                out["error"] = str(ev.get("result") or ev.get("subtype") or "error")[:400]
+            elif ev.get("result") and not texts:
+                texts.append(str(ev["result"]).strip())
+            for d in ev.get("permission_denials") or []:
+                out["denials"].append({"tool": str(d.get("tool_name") or ""), "input": d.get("tool_input") or {},
+                                       "allow": allow_pattern(str(d.get("tool_name") or ""), d.get("tool_input") or {})})
+    out["text"] = texts[-1] if texts else ""
+    out["all_text"] = "\n\n".join(texts)
+    return out
+
+
+def _what(name: str, inp: dict) -> str:
+    if name in ("Read", "Edit", "Write", "MultiEdit"):
+        return Path(str(inp.get("file_path") or "")).name
+    if name == "Bash":
+        return str(inp.get("command") or "")[:70]
+    if name in ("Grep", "Glob"):
+        return str(inp.get("pattern") or "")[:50]
+    if name in ("WebSearch", "WebFetch"):
+        return str(inp.get("query") or inp.get("url") or "")[:60]
+    return ""
+
+
+def allow_pattern(tool: str, inp: dict) -> str:
+    if tool == "Bash":
+        words = str(inp.get("command") or "").split()
+        if not words:
+            return ""
+        return f"Bash({' '.join(words[:2]) if words[0] in ('git', 'python3', 'npm', 'node', 'systemctl') else words[0]}:*)"
+    return tool
+
+
+# ── one turn ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def _transcript(c: dict, upto: int) -> str:
+    rows = []
+    for t in c["turns"][max(0, upto - HISTORY):upto]:
+        rows.append(f"Scott: {t.get('user', '')}")
+        if t.get("text"):
+            rows.append(f"Lab ({t.get('brain_name', '')}): {t['text'][:1500]}")
+    return "\n".join(rows)
+
+
+def cc_prompt(c: dict, text: str) -> str:
+    if c.get("cc_session"):
+        return text
+    first = not c["turns"][:-1]
+    starter = improve.starter(text if first else "", "chat")
+    if first:
+        return starter
+    return starter + "\n\n## Conversation so far (another brain)\n" + _transcript(c, len(c["turns"]) - 1) + f"\n\n## Scott now\n{text}"
+
+
+def cc_cmd(c: dict, prompt: str, claude: str) -> list[str]:
+    cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
+           "--allowedTools", ",".join(ALLOW + [a for a in c.get("allow_extra", []) if a]), "--append-system-prompt", RULES]
+    if c.get("cc_session"):
+        cmd += ["--resume", c["cc_session"]]
+    return cmd
+
+
+def _scoped(cmd: list[str], unit: str) -> list[str]:
+    """Own systemd scope: restarting ailab.service doesn't kill the chat's Claude (or the restart helper)."""
+    sr = subprocess.run(["which", "systemd-run"], capture_output=True, text=True).stdout.strip()
+    return [sr, "--user", "--scope", "--quiet", "--collect", f"--unit={unit}", "--", *cmd] if sr else cmd
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen) -> dict:
+    from . import brains
+    text = (text or "").strip()
+    if not text:
+        raise ChatError("Type or say something first.")
+    if len(text) > MAX_MSG:
+        raise ChatError(f"That's over {MAX_MSG} letters — send it in parts.")
+    c = load(cid)
+    refresh(app, c)
+    if busy(c):
+        raise ChatError("⏳ Still working on the last message — wait, or 🛑 Stop it.")
+    b = c["brain"]
+    n = len(c["turns"]) + 1
+    t = {"n": n, "user": text, "at": time.time(), "brain_id": b["id"], "brain_name": b["name"], "engine": b["engine"],
+         "state": "running", "pid": 0, "start_head": head(), "text": "", "tools": [], "todos": [], "cost": 0.0,
+         "denials": [], "commits": [], "run": "", "error": "", "shots": {}, "page": c.get("page", "/")}
+    c["turns"].append(t)
+    if not c["title"]:
+        c["title"] = text[:80]
+    save(c)
+    d = _dir(cid)
+    shoot = shooter or _shoot
+    if b["engine"] == "cc":
+        claude = brains.claude_bin()
+        if not claude:
+            t.update(state="failed", error="Claude Code isn't installed where the Lab can find it.")
+            return save(c)
+        shoot(app, c, t, "before")
+        out, err = d / f"turn-{n}.jsonl", d / f"turn-{n}.err"
+        env = {**os.environ, "PATH": os.pathsep.join([str(Path.home() / ".npm-global/bin"), str(Path.home() / ".local/bin"),
+                                                       "/usr/local/bin", "/usr/bin", "/bin"])}
+        with open(out, "w") as fo, open(err, "w") as fe:
+            p = launcher(_scoped(cc_cmd(c, cc_prompt(c, text), claude), f"ailab-chat-{cid}-{n}"), cwd=str(improve.repo()),
+                         stdout=fo, stderr=fe, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+        t["pid"] = p.pid
+        save(c)
+        threading.Thread(target=_wait_cc, args=(app, cid, n, p), daemon=True).start()
+    else:
+        threading.Thread(target=_lab_turn, args=(app, cid, n, shoot), daemon=True).start()
+    return c
+
+
+def _wait_cc(app, cid: str, n: int, p) -> None:
+    try:
+        p.wait()
+    except Exception:                                          # noqa: BLE001
+        pass
+    try:
+        c = load(cid)
+        finish(app, c, n)
+    except Exception:                                          # noqa: BLE001 — refresh() picks it up later
+        pass
+
+
+def _lab_turn(app, cid: str, n: int, shoot) -> None:
+    c = load(cid)
+    t = c["turns"][n - 1]
+    b = c["brain"]
+    try:
+        shoot(app, c, t, "before")
+        sys_msg = RULES + "\n\nYou can't edit files yourself. Talk it through; when Scott agrees on a plan, tell him to tap " \
+                          "🔨 Build — a Lab agent run then makes the change and it waits for his ✅ in Review.\n\n" + \
+                  improve.starter("", "chat")
+        msgs = [{"role": "system", "content": sys_msg}]
+        for old in c["turns"][max(0, n - 1 - HISTORY):n - 1]:
+            msgs.append({"role": "user", "content": old["user"]})
+            if old.get("text"):
+                msgs.append({"role": "assistant", "content": old["text"]})
+        msgs.append({"role": "user", "content": t["user"]})
+        r = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, b["provider"], b["model"], msgs, 2048,
+                         task="lab:improve-chat")
+        c = load(cid)
+        c["turns"][n - 1].update(text=r.text, cost=round(float(r.usd or 0), 5), state="done")
+    except Exception as e:                                     # noqa: BLE001 — the turn shows the problem
+        c = load(cid)
+        c["turns"][n - 1].update(state="failed", error=f"{type(e).__name__}: {e}"[:400])
+    save(c)
+
+
+def finish(app, c: dict, n: int, shooter=None) -> dict:
+    t = c["turns"][n - 1]
+    if t["state"] != "running":
+        return c
+    d = _dir(c["id"])
+    s = parse_stream((d / f"turn-{n}.jsonl").read_text(errors="replace") if (d / f"turn-{n}.jsonl").exists() else "")
+    err = (d / f"turn-{n}.err").read_text(errors="replace")[-600:] if (d / f"turn-{n}.err").exists() else ""
+    if s["session"]:
+        c["cc_session"] = s["session"]
+    t.update(text=s["text"], tools=s["tools"][-60:], todos=s["todos"], cost=s["cost"], denials=s["denials"],
+             state="stopped" if t.get("stopping") else ("failed" if (s["error"] or not s["done"]) else "done"),
+             error=s["error"] or ("" if s["done"] else (err.strip() or "It stopped without an answer.")))
+    t["commits"] = commits_since(t.get("start_head", ""))
+    t["end_head"] = head()
+    save(c)
+    (shooter or _shoot)(app, c, t, "after")
+    return save(c)
+
+
+def commits_since(start: str) -> list[dict]:
+    if not start:
+        return []
+    try:
+        rows = _git("log", "--format=%h\x1f%s", f"{start}..HEAD").stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [{"hash": h, "subject": s[:140]} for h, s in (r.split("\x1f", 1) for r in rows if "\x1f" in r)]
+
+
+def refresh(app, c: dict) -> dict:
+    """Live view of a running Claude turn (reads its stream file); finishes a turn whose process is gone."""
+    if not busy(c):
+        return c
+    t = c["turns"][-1]
+    if t["engine"] != "cc":
+        return c
+    if t.get("pid") and not alive(t["pid"]):
+        return finish(app, c, t["n"])
+    f = _dir(c["id"]) / f"turn-{t['n']}.jsonl"
+    if f.exists():
+        s = parse_stream(f.read_text(errors="replace"))
+        t.update(text=s["text"], tools=s["tools"][-60:], todos=s["todos"])
+        if s["session"] and not c.get("cc_session"):
+            c["cc_session"] = s["session"]
+    t["commits"] = commits_since(t.get("start_head", ""))
+    return c
+
+
+def stop(cid: str) -> dict:
+    c = load(cid)
+    if not busy(c):
+        return c
+    t = c["turns"][-1]
+    t["stopping"] = True
+    if t.get("pid"):
+        try:
+            os.killpg(int(t["pid"]), signal.SIGTERM)
+        except (OSError, ValueError):
+            try:
+                os.kill(int(t["pid"]), signal.SIGTERM)
+            except (OSError, ValueError):
+                pass
+    if t["engine"] != "cc":
+        t["state"] = "stopped"
+    return save(c)
+
+
+def undo(cid: str, n: int) -> dict:
+    """↩ Undo a turn: revert its commits, newest first. Refuses when later commits sit on top of them."""
+    c = load(cid)
+    t = c["turns"][int(n) - 1]
+    hs = [x["hash"] for x in t.get("commits") or []]
+    if not hs:
+        raise ChatError("Nothing to undo — that message made no commits.")
+    if t.get("undone"):
+        raise ChatError("Already undone.")
+    cur = commits_since(t["start_head"])
+    if [x["hash"] for x in cur[:len(hs)]] != hs:
+        raise ChatError("Newer changes sit on top of these — undo those first (or ask the chat to undo it).")
+    r = _git("revert", "--no-edit", *hs)
+    if r.returncode:
+        _git("revert", "--abort")
+        raise ChatError("Couldn't undo cleanly — files changed since. Ask the chat to undo it. " + (r.stderr or "")[-200:])
+    t["undone"] = True
+    t["undo_commits"] = commits_since(cur[0]["hash"]) if cur else []
+    return save(c)
+
+
+def allow(cid: str, pattern: str) -> dict:
+    c = load(cid)
+    if not re.fullmatch(r"[A-Za-z]+(\([^()\n]{1,80}\))?", pattern or ""):
+        raise ChatError("That isn't a tool I can allow.")
+    if pattern not in c["allow_extra"]:
+        c["allow_extra"].append(pattern)
+    return save(c)
+
+
+def set_brain(cid: str, brain: dict) -> dict:
+    c = load(cid)
+    if busy(c):
+        raise ChatError("⏳ Wait for this message to finish first.")
+    c["brain"] = _brain_row(brain)
+    return save(c)
+
+
+def set_page(cid: str, page: str) -> dict:
+    c = load(cid)
+    if page not in PAGES:
+        raise ChatError("Pick one of the Lab pages.")
+    c["page"] = page
+    return save(c)
+
+
+def restart_lab(launcher=subprocess.Popen) -> str:
+    sh = Path.home() / "hermes" / "scripts" / "safe_restart.sh"
+    if not sh.exists():
+        raise ChatError("safe_restart.sh is missing.")
+    log = config.home() / "chat-restart.log"
+    with open(log, "a") as lf:
+        launcher(_scoped(["bash", str(sh), "ailab"], f"ailab-restart-{int(time.time())}"), stdout=lf, stderr=lf,
+                 stdin=subprocess.DEVNULL, start_new_session=True)
+    return "🔄 Restarting when nothing is running — this page comes back by itself."
+
+
+# ── 📸 before | after ────────────────────────────────────────────────────────────────────────────────────────────────
+def _shoot(app, c: dict, t: dict, side: str) -> None:
+    try:
+        from . import chatshots
+        port = getattr(app, "bind_port", 0) or app.cfg.get("port", 8850)
+        f = _dir(c["id"]) / "shots" / f"turn-{t['n']}-{side}.png"
+        ok = chatshots.take(f"http://127.0.0.1:{port}{t.get('page', '/')}", f, app.cfg)
+        if ok:
+            t.setdefault("shots", {})[side] = f.name
+    except Exception:                                          # noqa: BLE001 — a missing picture never stops a turn
+        pass
+
+
+def shot_file(cid: str, name: str) -> Path | None:
+    if not re.fullmatch(r"turn-\d{1,4}-(before|after)\.png", name or ""):
+        return None
+    f = _dir(cid) / "shots" / name
+    return f if f.is_file() else None
+
+
+def view(app, c: dict) -> dict:
+    c = refresh(app, c)
+    rows = []
+    for t in c["turns"]:
+        rv = None
+        if t.get("run"):
+            try:
+                rv = app.agents.get(t["run"]).view()
+            except Exception:                                  # noqa: BLE001
+                rv = None
+        rows.append({**{k: v for k, v in t.items() if k not in ("pid",)}, "continue": improve.continue_line(t.get("text", "")),
+                     "run_view": {k: rv.get(k) for k in ("state", "plan", "stage", "usd", "proved")} if rv else None})
+    return {**c, "turns": rows, "busy": busy(c)}
