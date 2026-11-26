@@ -38,6 +38,16 @@
 - Fix: the empty session panel was showing under the form, because `.card {display:grid}` beat `[hidden]`.
 - Checked live in Chrome: the start screen, plus a 📋 Cowork session (road, starter, copy ✔). Phone width not checked (the window wouldn't resize).
 
+## Round 3 — 💬 Lab chat (d9e1a23)
+Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI Lab; terminal only occasionally." Then: pick the model TYPE first (🔒 controlled: Claude/Grok/Llama · 🔓 uncontrolled: abliterated Qwen Coder/DeepSeek, Venice, Dolphin, abliterated Llama/Mistral), then the STRENGTH.
+- `ailab/brains.py` (`/api/brains`): 6 slots (type × ⚡/💪/🧠). Candidates are matched by pattern against the LIVE model lists, with first-found wins and the rest offered as 🔄 swaps. Badges: 🏠/🌐 · 🔨✔/❔/✖ · 🆓/💲/📅. 🧪 probe sets the proof. Perchance has no API, so it's left out.
+- `ailab/labchat.py` (`/api/lchat…`): a thread on disk at `~/.config/ailab/chats/<id>/`.
+  - 🧠 Claude Code runs `claude -p --output-format stream-json --resume` in its own systemd scope, in ~/ailab, with acceptEdits plus an allow-list. Anything denied becomes a 🔓 Allow button. It never restarts the Lab itself.
+  - Lab models talk the change through; 🔨 Build then starts an agent run, and its changes go to ✅ Review + 🛡 Guard.
+  - Every message gets 📸 before | after of the 👀 page, commits with ↩ Undo (git revert), 🔄 restart (safe_restart.sh in its own scope) and 🏁 wrap with the continue line.
+- `/improve` page: 🔒/🔓 tiles → ⚡💪🧠 tiles → 👀 page chips → 💬 thread (tap-choices, tool strip, todo chips, road). Terminal / tonight / Cowork moved under 🚀.
+- Not proven live: needs `~/hermes/scripts/safe_restart.sh ailab`. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
