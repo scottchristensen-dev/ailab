@@ -64,3 +64,8 @@ continue: continue lab-control from the 2026-11-26 handoff
 ## 09:25 usability fixes (not live)
 - hermes `needs_you.py` — ✋ desktop request pinned first in Needs You (**dashboard restart:** `~/hermes/dist/hermes-local/scripts/dashboard_restart.sh`). Not checked on screen: the Command Center Digest may order its cards its own way.
 - hermes `desk.py` — several matching windows → the front one (**`safe_restart.sh hermes-mcp`**).
+
+## Live 10:52 (reel with a made opening picture)
+- **Proven live:** 🎨 opening picture through the Lab's picture maker (venice/lustify-v8, $0.01) → title card → reel `~/hermes-data/captures/ai-lab/2026-11-26/105226-reel-epochron.mp4` (1920×1080, 5.4 s; frames looked at) · ailab `6e11e7a` (run stayed running until the ✋ inbox card).
+- The made picture carries garbled calendar lettering (asked for "no text"; a calendar draws its own). Pick subjects without lettering for opening pictures.
+- **Still not proven:** cold phone boot (the phone was up again), VM wake.
