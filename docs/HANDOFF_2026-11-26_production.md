@@ -30,6 +30,12 @@ focus", and the writer no longer sees the Extras line. Argus touch test NOT done
 restarted by someone else mid-run (09:20); after ▶ Resume the run waited 150 s+ on a 👁 props check of a 👤 Who photo another
 session had just added to test 3. Stopped by hand ($0.0002). Re-test in a project no other session is using, card idle.
 
+**Re-test 09:39 (project scratch, run 6072d9c35a, local SDXL, $0): extras fix works** — the lead is the subject, waist-up,
+low angle, market, drawn look, extras a blurred crowd. Two new findings, both fixed in code (needs a restart + re-test):
+(1) a tapped lead changed nothing — a plain picture never looked at the cast; now a 🎬 run sends the leads' cast pictures
+as the first references (`scene.leads`, `refs.for_run`). (2) the lead took a designed extra's colours (copper red / orange);
+extras now never share a lead's hair or outfit colour. No lantern in hand in that picture (not chased).
+
 **Note:** commit `b590269` also carries a parallel session's uncommitted `propsWalk` (`#yours=props`) block in
 `ailab/web/index.html` — swept in with the whole file; the code is theirs and unchanged.
 
