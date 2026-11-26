@@ -26,12 +26,15 @@ after 240 s" → fell to Venice lustify ($0.010) → **the extra ("street musici
 Fix made after it (needs a restart + re-test): extras moved behind the writer detail, worded "far behind … out of
 focus", and the writer no longer sees the Extras line. Argus touch test NOT done (this session can't drive the phone).
 
+**Note:** commit `b590269` also carries a parallel session's uncommitted `propsWalk` (`#yours=props`) block in
+`ailab/web/index.html` — swept in with the whole file; the code is theirs and unchanged.
+
 **Unverified:** (1) extras next to cast face references — the face pass may copy a lead's face onto an extra;
 (2) whether his video models act on the `Sound:` words; (3) 👁 Eyes does not yet score scene answers.
 
 Next:
-1. `~/hermes/scripts/safe_restart.sh ailab`
-2. Live walk in Chrome + Argus touch test of the 🎬 dialog; one picture with 2 extras + a lead.
+1. `~/hermes/scripts/safe_restart.sh ailab` (again — the extras fix is Python)
+2. Re-test one picture with a lead + 2 extras on the local card; Argus touch test of the 🎬 dialog.
 3. M3 🎞 Lens test wall — `docs/BUILD_PROMPT_2026-11-26_lens-wall.md` (needs a base picture picked first).
 
 ```night
