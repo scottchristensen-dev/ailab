@@ -69,3 +69,9 @@ continue: continue lab-control from the 2026-11-26 handoff
 - **Proven live:** 🎨 opening picture through the Lab's picture maker (venice/lustify-v8, $0.01) → title card → reel `~/hermes-data/captures/ai-lab/2026-11-26/105226-reel-epochron.mp4` (1920×1080, 5.4 s; frames looked at) · ailab `6e11e7a` (run stayed running until the ✋ inbox card).
 - The made picture carries garbled calendar lettering (asked for "no text"; a calendar draws its own). Pick subjects without lettering for opening pictures.
 - **Still not proven:** cold phone boot (the phone was up again), VM wake.
+
+## 11:10 leftovers (not live — needs `safe_restart.sh hermes-mcp ailab`)
+- hermes `6d0fcc4e` 🙈 keep-private words (default `erasmus`; list in `~/hermes-data/captures/private_words.json` `{"words": [...]}`): phone captures are marked from the phone's own screen text; reel refuses the piece unless allowed; portfolio inbox refuses it and any reel built on it. Phone only — desktop / browser / VM captures are not checked.
+- ailab `0599756` 🙈 one card per private capture (⭐ keep it out of the reel) · the 🧭 card's stray `null` gone.
+- hermes recipe tap paths: S3 Health · S4/S6 Month · S5 Day. **Still open:** S2 player (needs a book on Argus), S8 installer (no VM control), S5 may want the day *sheet* (tap a day cell) rather than the Day tab.
+- Cold phone boot still unproven.
