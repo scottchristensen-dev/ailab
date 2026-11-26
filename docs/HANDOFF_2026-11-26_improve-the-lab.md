@@ -49,7 +49,8 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - **Proven live (07:35):** 🧠 Claude Code ran in the background from the Lab service on the plan login and answered with 3 ideas ($0.34). 📸 before-picture worked. Tap-choices showed after the fix.
 - Fixed live (27bb4db): ↩ Undo lists only this chat's own commits (other sessions commit in the same repo), `--add-dir` ~/hermes + ~/hermes-forge, tap-choices, after-picture only on change, brains read the picker's list.
 - Live lists right now: ollama only has qwen3.5 (no llama3 / dolphin3 pulled). Hermes's OpenRouter list has no Grok or Llama. Venice has the uncensored set.
-- Was: needs `~/hermes/scripts/safe_restart.sh ailab`. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
+- 08:30: Scott pulled llama3.1:8b + dolphin3:8b (6d0522a: the ollama list is always read fresh). The chat's 🔄 restart button proved live (safe_restart in its own scope). The live picker is 🔒 ⚡ Llama 3.1 · 💪 Qwen Max (swap DeepSeek v4) · 🧠 Claude Code and 🔓 ⚡ Dolphin 3 · 💪 DeepSeek v4.1 uncensored · 🧠 Qwen 3.6 Plus uncensored. 🧪 probes: Dolphin ✔ and Llama ✔ answered.
+- Still not proven: a real code build through a 🔓 brain → 🔨 Build → ✅ Review, and ↩ Undo on a real chat commit. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
 
 ```craft
 kind: build
