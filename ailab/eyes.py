@@ -98,6 +98,13 @@ def points(task: str, look: list[str] | None = None, moving: bool = False) -> li
     pts = [p for p in pts if not (p["what"].lower() in seen_what or seen_what.add(p["what"].lower()))]
     names = [str(x) for x in (look or []) if str(x).strip()] or ([lines["Look"]] if lines.get("Look") else [])
     if names:
+        try:
+            from . import looks as _L                             # noqa: PLC0415
+            med = _L.drawn_medium(names)
+        except Exception:                                         # noqa: BLE001
+            med = ""
+        if med:                                                   # 🎨 live 2026-11-26: a photo-like "charcoal" picture passed the loose look question
+            pts.append({"q": f"Is this picture a {med}, and not a photograph?", "want": True, "what": f"a {med}, not a photo", "kind": "look"})
         what = " · ".join(names)
         pts.append({"q": f"Does the picture have this look or style: {what}?", "want": True, "what": f"the {what} look", "kind": "look"})
     pts = pts[:MAX_POINTS - 1]

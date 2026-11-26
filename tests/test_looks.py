@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import unittest
 import threading
 
 from ailab import agent, config, looks
@@ -258,3 +259,17 @@ def test_study_part_negatives_only_for_that_part():
     face = looks.negative(["Photo", "Male figure", "Face study"], "text")
     assert "eyes, nose" in neck and "eyes, nose" not in face
     assert "kinesiology tape" in looks.negative(["Anatomy atlas", "Knees study"], "text")
+
+
+class DrawnLook(unittest.TestCase):
+    """🎨 live 2026-11-26: Charcoal came out photo-like twice and the 👁 still said 100% (battery T5: the Look itself works)."""
+    def test_medium_and_strip(self):
+        from ailab import looks, eyes
+        self.assertEqual(looks.drawn_medium(["Charcoal", "God rays"]), "charcoal drawing")
+        self.assertEqual(looks.drawn_medium(["Photo"]), "")
+        self.assertEqual(looks.drawn_medium(["God rays"]), "")
+        self.assertEqual(looks.strip_photo_words("warm light, shot on 35mm film, bokeh, photorealistic"), "warm light")
+        self.assertEqual(looks.strip_photo_words("lanterns glow over wet stones"), "lanterns glow over wet stones")
+        qs = [p["q"] for p in eyes.points("a woman with a lantern\nLook: Charcoal", ["Charcoal"])]
+        self.assertIn("Is this picture a charcoal drawing, and not a photograph?", qs)
+        self.assertFalse(any("not a photograph" in q for q in [p["q"] for p in eyes.points("a cat\nLook: Photo", ["Photo"])]))

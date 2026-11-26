@@ -113,6 +113,18 @@ class Refs(Base):
             self.assertEqual(a["prompt"].startswith(refs.WHO_WORDS), want, a["prompt"][:120])
             self.assertTrue(any("🕶" in st.get("why", "") for st in r.steps), "props warning on the Steps line")
 
+    def test_drawn_look_leads_with_the_medium_when_a_photo_rides(self):
+        """🎨 live 2026-11-26: a 👤 Who photo + Charcoal came out photo-like → the medium goes first."""
+        self._local_up()
+        for task in ("her holding a lantern\nLook: Charcoal", "portrait of her\nLook: Charcoal"):
+            mcp = RefMCP()
+            r = self._run(mcp, task=task)
+            refs.pin(r.root, self._copy_pic(r.root), role="who")
+            r.loop()
+            self.assertEqual(r.state, "done", r.why)
+            a = mcp.args[mcp.calls.index("image_make")]
+            self.assertTrue(a["prompt"].startswith("A charcoal drawing — the whole picture is a charcoal drawing, not a photograph. "), a["prompt"][:160])
+
     def _copy_pic(self, root) -> str:
         (Path(root) / "pictures").mkdir(parents=True, exist_ok=True)
         (Path(root) / "pictures/ref.png").write_bytes(png())

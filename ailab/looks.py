@@ -214,6 +214,32 @@ def has_look_style(names: list[str], cat: dict | None = None) -> bool:
     return any(idx.get(n.lower(), ("",))[0] in ("medium", "style") for n in names)
 
 
+def drawn_medium(names: list[str], cat: dict | None = None) -> str:
+    """The Look's drawn/painted medium words ("charcoal drawing") — "" for a photo Look or none (2026-11-26)."""
+    if not names or photo(names) or not has_look_style(names, cat):
+        return ""
+    head = parts(names, cat)[0]
+    return head[0].split(",")[0].strip() if head else ""
+
+
+PHOTO_WORDS = re.compile(r"\b(photo-?realistic|hyper-?realistic|ultra-?realistic|photorealism|realistic photo(?:graph)?|photograph(?:y|ic)?|"
+                         r"photo|dslr|35 ?mm|50 ?mm|85 ?mm|f/ ?\d+(?:\.\d+)?|bokeh|shot on [\w\- ]+?(?=[,.;]|$)|"
+                         r"cinematic still|film still|raw photo|8k uhd|canon|nikon|sony a\d+|lens)\b", re.I)
+
+
+def strip_photo_words(text: str) -> str:
+    """A drawn Look: the writer's photo phrases ("shot on 35mm, bokeh, photorealistic") fought the medium — live 2026-11-26,
+    Charcoal came out photo-like twice. Whole phrases with a photo word are dropped from the writer's detail only, never
+    from his words."""
+    out = []
+    for sent in re.split(r"(?<=[.;])\s+", (text or "").strip()):
+        end = sent[-1] if sent[-1:] in ".;" else ""
+        keep = [ph.strip() for ph in re.split(r",", sent.rstrip(".;")) if ph.strip() and not PHOTO_WORDS.search(ph)]
+        if keep:
+            out.append(", ".join(keep) + end)
+    return " ".join(out).strip()
+
+
 # ---------- saved Looks + last Look ----------
 def _file() -> Path:
     return config.home() / "saved_looks.json"

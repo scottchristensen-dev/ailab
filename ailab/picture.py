@@ -346,6 +346,12 @@ def run(run) -> None:
     if look:                                                 # 🎨 words → medium/style → detail → mood/light/colour/camera
         mine = own_words(words)
         add = prompt[len(mine):].lstrip(" .") if prompt.startswith(mine) else ""
+        if looks.drawn_medium(look) and add:                  # 🎨 a drawn Look: the writer's photo words fought it (live 2026-11-26)
+            add2 = looks.strip_photo_words(add)
+            if add2 != add:
+                run._record({"action": "look", "why": f"🎨 took the writer's photo words out — your Look is a {looks.drawn_medium(look)}",
+                             "result": {"before": add, "after": add2}, "usd": 0.0})
+            add = add2
         names = look + ([style] if style and not looks.has_look_style(look) else [])
         prompt = looks.assemble(mine, names, add)
         looks.remember_last(look)
@@ -434,8 +440,13 @@ def run(run) -> None:
             if R.REF_MODELS[0] not in queue:                 # 🗂 Venice's edit model takes ≤ 3 (Hermes VENICE_REF_MAX)
                 ref_paths = ref_paths[:3]
             roles = getattr(run, "src_roles", None) or {}
+            if not edit_src and looks.drawn_medium(look) and not R.who_words_needed(own_words(words)) and ref_paths:
+                med = looks.drawn_medium(look)                 # 🎨 a photo reference pulls toward a photo: say the medium first
+                args["prompt"] = base_prompt = f"A {med} — the whole picture is a {med}, not a photograph. " + base_prompt
             if not edit_src and any(roles.get(_rel(run, x)) == "who" for x in ref_paths) and R.who_words_needed(own_words(words)):
-                args["prompt"] = base_prompt = R.WHO_WORDS + base_prompt
+                med = looks.drawn_medium(look)
+                lead = f"A {med} — the whole picture is a {med}, not a photograph. " if med else ""   # 🎨 battery T5: style first
+                args["prompt"] = base_prompt = lead + R.WHO_WORDS + base_prompt
                 run._record({"action": "refs", "why": "👤 face + hair only from the 👤 Who pictures — your words set the clothes and what they're doing",
                              "result": {"who_words": True}, "usd": 0.0})
             named = [f"{R.ROLE_NAME.get(roles.get(_rel(run, x), ''), '📌').split(' ')[0]} {Path(x).name}" for x in ref_paths]
