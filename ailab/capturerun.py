@@ -444,14 +444,15 @@ def _loop(run, steps: list[dict], words: str, done: set[int]) -> None:
     run.capture_tips = tips
     shots = sum(1 for g in got if g["kind"] == "shot")
     clips = len(got) - shots
-    run.state = "done" if got else "failed"
-    run.why = (f"🎥 {shots} shot{'s' if shots != 1 else ''} + {clips} clip{'s' if clips != 1 else ''} in captures/"
-               + (f" · {failed} step{'s' if failed != 1 else ''} didn't make it" if failed else "")
-               + " · also in Hermes's picture / Media library ($0, on gandalf).")
+    why = (f"🎥 {shots} shot{'s' if shots != 1 else ''} + {clips} clip{'s' if clips != 1 else ''} in captures/"
+           + (f" · {failed} step{'s' if failed != 1 else ''} didn't make it" if failed else "")
+           + " · also in Hermes's picture / Media library ($0, on gandalf).")
     reel = getattr(run, "capture_reel", None)
     pieces = [g for g in got if g.get("hermes")]
-    if reel and pieces:
-        run.why += make_reel(run, pieces, reel)
+    if reel and pieces:                    # the run stays "running" while the reel is joined and ✋ is asked — live
+        why += make_reel(run, pieces, reel)   # 2026-11-26: "done" was set first, so the Lab showed a finished run with no reel
+    run.state = "done" if got else "failed"
+    run.why = why
     picture.stage(run, "✅" if got else "⚠️", "Done" if got else "Nothing came out")
 
 
