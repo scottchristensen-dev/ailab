@@ -150,8 +150,15 @@ class Turns(Base):
                 stdout.write(write)
                 stdout.flush()
                 if commit:
+                    (test.repo / "b.txt").write_text("other session\n")      # someone else's commit in the same minutes
+                    test.g("add", "b.txt")
+                    test.g("commit", "-qm", "other session")
                     (test.repo / "a.txt").write_text("two\n")
                     test.g("commit", "-qam", "calmer page")
+                    h = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=test.repo, capture_output=True, text=True).stdout.strip()
+                    stdout.write("\n" + json.dumps({"type": "user", "message": {"content": [{"type": "tool_result",
+                                 "content": f"[master {h}] calmer page\n 1 file changed"}]}}) + "\n")
+                    stdout.write(write.splitlines()[-1] + "\n")
 
             def wait(self):
                 return 0
@@ -167,12 +174,14 @@ class Turns(Base):
         self.assertIn("## Module 0", self.cmd[self.cmd.index("-p") + 1])              # first turn carries the starter
         self.assertEqual(t["state"], "done")
         self.assertEqual(c["cc_session"], "s-1")
-        self.assertEqual(len(t["commits"]), 1)
+        self.assertEqual([x["subject"] for x in t["commits"]], ["calmer page"])     # never the other session's
+        self.assertIn("--add-dir", self.cmd)
         v = LC.view(self.app, c)
         self.assertFalse(v["busy"])
         c = LC.undo(c["id"], 1)
         self.assertTrue(c["turns"][0]["undone"])
         self.assertEqual((self.repo / "a.txt").read_text(), "one\n")
+        self.assertTrue((self.repo / "b.txt").exists())                             # the other session's work stays
         with self.assertRaises(LC.ChatError):
             LC.undo(c["id"], 1)
 

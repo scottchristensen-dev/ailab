@@ -369,10 +369,15 @@ function md(text) {   // small, safe markdown → DOM
   if (code) box.append(h("pre", {}, code.join("\n")));
   return box;
 }
-function choicesOf(text) {   // a numbered list at the very end = tap buttons
-  const lines = String(text || "").trim().split("\n"); const out = [];
-  for (let i = lines.length - 1; i >= 0; i--) { const m = /^\s*(\d)[.)]\s+(.*)/.exec(lines[i]); if (m) out.unshift([m[1], m[2]]); else if (lines[i].trim() === "" && !out.length) continue; else if (!/^\s{2,}\S/.test(lines[i])) break; }
-  return out.length >= 2 ? out : [];
+function choicesOf(text) {   // the last numbered list near the end (a line or two after it is fine) = tap buttons
+  const lines = String(text || "").trim().split("\n"); const out = []; let skipped = 0;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /^\s*(\d)[.)]\s+(.*)/.exec(lines[i]);
+    if (m) { out.unshift([m[1], m[2]]); continue; }
+    if (out.length) { if (/^\s{2,}\S/.test(lines[i]) || !lines[i].trim()) continue; break; }
+    if (++skipped > 4) break;
+  }
+  return out.length >= 2 && out.length <= 9 ? out : [];
 }
 function phase2(t) {
   if (t.continue) return 5;
@@ -411,7 +416,7 @@ function turnView(c, t, last) {
     if (!t.undone && t.state !== "running") cm.append(h("button", { type: "button", class: "btn", title: "Undo this message's changes",
       onclick: async () => { const r = await api("/api/lchat/undo", { id: c.id, n: t.n }); say(r.ok ? "↩ ✔" : "⚠️ " + (r.message || "")); if (r.chat) paintChat(r.chat); } }, "↩ Undo"));
     lab.append(cm); }
-  if (t.shots && (t.shots.before || t.shots.after)) lab.append(h("div", { class: "shots" }, ...["before", "after"].map(sd => t.shots[sd]
+  if (t.shots && (t.shots.after || (t.state === "running" && t.shots.before))) lab.append(h("div", { class: "shots" }, ...["before", "after"].map(sd => t.shots[sd]
     ? h("a", { href: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, target: "_blank", rel: "noopener" },
         h("img", { src: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, alt: sd, loading: "lazy" }), sd === "before" ? "⬅ before" : "after ➡")
     : h("span", { class: "dim" }, sd === "after" && t.state === "running" ? "⏳" : "—"))));

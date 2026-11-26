@@ -31,11 +31,14 @@ SLOTS: dict[tuple[str, str], list[dict]] = {
         {"engine": "lab", "provider": "ollama", "match": r"^llama3(\.\d)?:", "name": "Llama 3 (gandalf)"},
         {"engine": "lab", "provider": "openrouter", "match": r"^meta-llama/llama-3\.3-70b-instruct$", "name": "Llama 3.3 70B"},
         {"engine": "lab", "provider": "openrouter", "match": r"^meta-llama/llama-4", "name": "Llama 4"},
+        {"engine": "lab", "provider": "ollama", "match": r"^qwen3(\.\d)?:\d+b", "name": "Qwen 3.5 (gandalf)"},
     ],
     ("controlled", "strong"): [
         {"engine": "lab", "provider": "openrouter", "match": r"^x-ai/grok-code", "name": "Grok Code"},
         {"engine": "lab", "provider": "openrouter", "match": r"^x-ai/grok-4", "name": "Grok 4"},
         {"engine": "lab", "provider": "openrouter", "match": r"^x-ai/grok-", "name": "Grok"},
+        {"engine": "lab", "provider": "openrouter", "match": r"^qwen/qwen3\.\d+-max", "name": "Qwen Max"},
+        {"engine": "lab", "provider": "openrouter", "match": r"^deepseek/deepseek-v4", "name": "DeepSeek v4"},
     ],
     ("controlled", "strongest"): [
         {"engine": "cc", "provider": "claude-code", "match": "", "name": "Claude Code"},
@@ -92,8 +95,12 @@ def _ids(lab, provider: str, lists: dict) -> list[str] | None:
     if provider in lists:
         return lists[provider]
     try:
+        from . import roster
         r = lab.list_models(provider, {})
-        ids = [str(m.get("id")) for m in r.get("models", []) if m.get("id")]
+        raw = [str(m.get("id")) for m in r.get("models", []) if m.get("id")]
+        # the same list the Lab's model picker offers (live ids + the roster's checked ones + config extras)
+        ids = roster.arrange(provider, raw, r.get("source") != "hermes",
+                             ((getattr(lab, "cfg", None) or {}).get("extra_models") or {}).get(provider))[0]
         if r.get("has_key") is False:
             ids = None
     except Exception:                                         # noqa: BLE001 — a dead provider = that slot falls through

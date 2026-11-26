@@ -36,7 +36,8 @@ ALLOW = ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep", "TodoWrite", "Web
          "Bash(python3 -m unittest:*)", "Bash(python3 -m pytest:*)", "Bash(python3 -m py_compile:*)", "Bash(python3 -m ailab:*)",
          "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)",
          "Bash(git commit:*)", "Bash(git revert:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(rg:*)",
-         "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sed -n:*)", "Bash(node --check:*)", "Bash(bash -n:*)"]
+         "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sed -n:*)", "Bash(node --check:*)", "Bash(bash -n:*)",
+         "Bash(find:*)", "Bash(git --no-optional-locks:*)", "Bash(GIT_OPTIONAL_LOCKS=0 git:*)"]
 TOOL_ICON = {"Read": "📖", "Edit": "✏️", "MultiEdit": "✏️", "Write": "✍️", "Bash": "🧪", "Grep": "🔎", "Glob": "🔎",
              "TodoWrite": "🗒", "WebSearch": "🌐", "WebFetch": "🌐", "Task": "🤝"}
 PAGES = {"/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁"}
@@ -201,6 +202,9 @@ def cc_prompt(c: dict, text: str) -> str:
 def cc_cmd(c: dict, prompt: str, claude: str) -> list[str]:
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
            "--allowedTools", ",".join(ALLOW + [a for a in c.get("allow_extra", []) if a]), "--append-system-prompt", RULES]
+    for d in (Path.home() / "hermes", Path.home() / "hermes-forge"):
+        if d.is_dir():
+            cmd += ["--add-dir", str(d)]
     if c.get("cc_session"):
         cmd += ["--resume", c["cc_session"]]
     return cmd
@@ -299,23 +303,44 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
     save(c)
 
 
+_finish_lock = threading.Lock()
+
+
 def finish(app, c: dict, n: int, shooter=None) -> dict:
+    with _finish_lock:
+        c = load(c["id"])
+        if c["turns"][n - 1]["state"] != "running":
+            return c
+        return _finish(app, c, n, shooter)
+
+
+def _finish(app, c: dict, n: int, shooter=None) -> dict:
     t = c["turns"][n - 1]
-    if t["state"] != "running":
-        return c
     d = _dir(c["id"])
-    s = parse_stream((d / f"turn-{n}.jsonl").read_text(errors="replace") if (d / f"turn-{n}.jsonl").exists() else "")
+    raw = (d / f"turn-{n}.jsonl").read_text(errors="replace") if (d / f"turn-{n}.jsonl").exists() else ""
+    s = parse_stream(raw)
     err = (d / f"turn-{n}.err").read_text(errors="replace")[-600:] if (d / f"turn-{n}.err").exists() else ""
     if s["session"]:
         c["cc_session"] = s["session"]
     t.update(text=s["text"], tools=s["tools"][-60:], todos=s["todos"], cost=s["cost"], denials=s["denials"],
              state="stopped" if t.get("stopping") else ("failed" if (s["error"] or not s["done"]) else "done"),
              error=s["error"] or ("" if s["done"] else (err.strip() or "It stopped without an answer.")))
-    t["commits"] = commits_since(t.get("start_head", ""))
+    t["commits"] = own_commits(t.get("start_head", ""), raw)
     t["end_head"] = head()
     save(c)
-    (shooter or _shoot)(app, c, t, "after")
+    if t["commits"]:                                         # 📸 after only when something changed
+        (shooter or _shoot)(app, c, t, "after")
     return save(c)
+
+
+COMMIT_RX = re.compile(r"\[[\w./-]+(?: \(root-commit\))? ([0-9a-f]{7,40})\]")
+
+
+def own_commits(start: str, raw: str) -> list[dict]:
+    """Commits made by THIS turn — `git commit` prints "[branch abc1234] …" into the stream. Other sessions' commits
+    in the same minutes are never listed (↩ Undo must not revert someone else's work)."""
+    mine = set(COMMIT_RX.findall(raw or ""))
+    return [x for x in commits_since(start) if any(x["hash"].startswith(m[:7]) or m.startswith(x["hash"]) for m in mine)]
 
 
 def commits_since(start: str) -> list[dict]:
@@ -338,12 +363,13 @@ def refresh(app, c: dict) -> dict:
     if t.get("pid") and not alive(t["pid"]):
         return finish(app, c, t["n"])
     f = _dir(c["id"]) / f"turn-{t['n']}.jsonl"
-    if f.exists():
-        s = parse_stream(f.read_text(errors="replace"))
+    raw = f.read_text(errors="replace") if f.exists() else ""
+    if raw:
+        s = parse_stream(raw)
         t.update(text=s["text"], tools=s["tools"][-60:], todos=s["todos"])
         if s["session"] and not c.get("cc_session"):
             c["cc_session"] = s["session"]
-    t["commits"] = commits_since(t.get("start_head", ""))
+    t["commits"] = own_commits(t.get("start_head", ""), raw)
     return c
 
 
@@ -376,8 +402,12 @@ def undo(cid: str, n: int) -> dict:
     if t.get("undone"):
         raise ChatError("Already undone.")
     cur = commits_since(t["start_head"])
-    if [x["hash"] for x in cur[:len(hs)]] != hs:
-        raise ChatError("Newer changes sit on top of these — undo those first (or ask the chat to undo it).")
+    newer = [x["hash"] for x in cur[:cur.index(next(x for x in cur if x["hash"] == hs[0]))]] if any(x["hash"] == hs[0] for x in cur) else None
+    if newer is None:
+        raise ChatError("Those commits aren't on this branch any more.")
+    touched = set(_git("diff", "--name-only", f"{hs[-1]}^", hs[0]).stdout.split())
+    if newer and touched & set(_git("diff", "--name-only", hs[0], "HEAD").stdout.split()):
+        raise ChatError("Newer changes touch the same files — ask the chat to undo it instead.")
     r = _git("revert", "--no-edit", *hs)
     if r.returncode:
         _git("revert", "--abort")
