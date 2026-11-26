@@ -227,3 +227,18 @@ class LiveFixes(Run):
         self.assertEqual(r.state, "done", r.why)
         self.assertEqual(len(r.view()["pictures"]), 1)
         self.assertIsInstance(http.client.IncompleteRead(b""), http.client.HTTPException)
+
+
+def test_argus_tap_by_words_reaches_hermes_as_steps_or_during():
+    """👆 Lab control M1 (2026-11-26): a phone step may tap by the words on a button; the plan keeps it."""
+    from ailab import capturerun as C
+    steps = C.norm([{"target": "argus", "app": "dev.scott.horae", "do": [{"tap": "text=Family"}, {"wait": 1.5}],
+                     "shot": True, "label": "family view"},
+                    {"target": "argus", "app": "dev.scott.horae", "do": [{"tap": "text=Family"}], "record": 10,
+                     "label": "family clip"}], {})
+    run = type("R", (), {"project": {"id": "p1"}})()
+    a = C._args(run, steps[0], 1, False)
+    assert a["steps"][0] == {"tap": "text=Family"} and a["app"] == "dev.scott.horae"
+    b = C._args(run, steps[1], 2, False)
+    assert b["during"] == [{"tap": "text=Family"}] and "steps" not in b
+    assert "tap" in C.PLAN_SYS and "never by position" in C.PLAN_SYS
