@@ -395,7 +395,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .looktab.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
   .lookchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .lookchips .tchip.more2 { background: none; border-style: dashed; }
-  .proddlg .prodbody { display: grid; gap: 10px; min-height: 220px; align-content: start; } .proddlg h4 { margin: 4px 0; font-size: 1.05rem; }
+  .proddlg .prodbody { display: grid; gap: 10px; flex: 1 1 auto; min-height: 140px; overflow-y: auto; align-content: start; }   /* the list scrolls; Back / Next stay in reach */ .proddlg h4 { margin: 4px 0; font-size: 1.05rem; }
   .proddlg .seg { margin-left: 0; align-self: start; } .proddlg .seg button { min-height: 44px; color: var(--text); font: inherit; cursor: pointer; }
   .prodcrew { display: flex; gap: 10px; align-items: center; } .prodface { font-size: 2rem; line-height: 1; }
   .prodlead img { height: 40px; border-radius: 6px; vertical-align: middle; margin-right: 6px; }
@@ -981,7 +981,43 @@ function labTestWalk(pid) {
     if (phase === "pass2") { phase = "done"; glow(null); say("🏁 Both tests passed — tell Claude: “lab live test passed”. Look at the clip on the 👀 Stage."); setTimeout(stop, 30000); }
   }, 600);
 }
+/* 👉 #yours=props[:project] (2026-11-26, Scott pick 1 + "make anything I need to do glow") — live check of the 🕶 props
+   warning: 📥 Source → pick the photo with sunglasses → set its job to 👤 Who → the card warns. One glow at a time; ✕ stops. */
+function propsWalk(pid) {
+  pid = pid || store.get("project", "");
+  if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
+  if (pid) store.set("project", pid);
+  trail = []; view = "start"; render();
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  bar.append(txt, x); document.body.append(bar);
+  let cur = null, tries = 0, done = false;
+  const seen = e => !!e && e.getClientRects().length > 0;
+  const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
+  const stop = () => { clearInterval(t); glow(null); bar.remove(); history.replaceState(history.state, "", location.pathname + location.search); };
+  x.onclick = stop;
+  const makeTab = () => [...document.querySelectorAll(".wbtabs button")].find(b => b.textContent.includes("Make") && seen(b));
+  const t = setInterval(() => {
+    if (done) return;
+    const cards = [...document.querySelectorAll(".srcrow .srccard")].filter(c => !c.closest("details:not([open])"));
+    const warn = cards.map(c => c.querySelector(".propwarn")).find(Boolean);
+    if (warn) { done = true; glow(warn); txt.textContent = "✅ The 👁 spotted it — that warning is the check. Done."; setTimeout(stop, 15000); return; }
+    const who = cards.find(c => { const s = c.querySelector("select"); return s && s.value === "who"; });
+    if (who) { glow(null);
+      txt.textContent = who.textContent.includes("checking for hats") ? "⏳ The 👁 is looking at the photo ($0, about 20 s)…"
+        : "⚠️ The 👁 found nothing on that photo. If it does show sunglasses or a hat, tell Claude: “props check found nothing”."; return; }
+    const sel = cards.length ? cards[0].querySelector("select") : null;      /* newest photo is first */
+    if (sel && seen(sel)) { glow(sel); txt.textContent = "👉 Step 2 of 2 — set this photo's job to 👤 Who in the glowing box"; return; }
+    const src = [...document.querySelectorAll("#main button")].find(b => b.textContent.trim().startsWith("📥 Source"));
+    if (src) { if (!seen(src)) { const mt = makeTab(); if (mt) { glow(mt); txt.textContent = "👉 Tap the glowing 🤖 Make tab first"; return; } }
+      glow(src); txt.textContent = "👉 Step 1 of 2 — tap 📥 Source and pick a photo with sunglasses or a hat (your who-test b.jpg has them)"; return; }
+    txt.textContent = "⏳ Opening the project…";
+    if (++tries > 120) { txt.textContent = "⚠️ Couldn't find 📥 Source — open a project and try the link again."; glow(null); }
+  }, 500);
+}
 async function openYours() {                 /* opens the row's project (past the 🚪 start screen), then the ✋ list */
+  const pw = /yours=props(?::([\w-]+))?/.exec(location.hash || "");
+  if (pw) { propsWalk(pw[1]); return; }
   const rt = /yours=ratings(?::([\w-]+))?/.exec(location.hash || "");
   if (rt) { ratingsWalk(rt[1]); return; }
   const lt = /yours=labtest(?::([\w-]+))?/.exec(location.hash || "");
@@ -3012,7 +3048,9 @@ function productionPicker(p, look, ctl) {
     }
     function qStep(q) {
       const c = crew[q.crew] || { icon: "🎬", label: "Crew" }, mine = of(q), t = q.look ? lookTab(q.look) : null;
-      const items = (t ? t.items : q.items) || [], few = innerWidth < 700 ? 6 : 9, list = all ? items : items.slice(0, few);
+      const items = (t ? t.items : q.items) || [], few = innerWidth < 700 ? 6 : 9;
+      const isOn = it => mine.some(v => v.toLowerCase() === it.n.toLowerCase());
+      const list = all ? items : [...items.slice(0, few), ...items.slice(few).filter(isOn)];   /* a pick is never hidden under Show all (live: God rays) */
       const max = t ? (t.max || 3) : (q.max || 1);
       const typed = mine.filter(v => !items.some(it => it.n.toLowerCase() === v.toLowerCase()));
       const own = h("input", { type: "text", maxlength: 120, placeholder: "✏️ Or say it your way", "aria-label": `Your own answer for ${q.label}` });

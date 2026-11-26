@@ -11,7 +11,7 @@ answers land in the Look line. Nothing here repeats a Look chip name (tested).
 It rides in the task like Look does, right after Scott's words:
     Scene: shot=Close-up shot · angle=Looking up at them · setting=an abandoned mall
     Extras: 3 · a tired courier · a street musician
-Prompt order: Scott's words → subject/action/setting + extras → (Look head → writer detail → Look tail) → scene tail.
+Prompt order: Scott's words → subject/action/setting → (Look head → writer detail → Look tail) → extras → scene tail.
 "Keep out" goes to the negative prompt; sound words only reach a video prompt.
 """
 from __future__ import annotations
@@ -129,8 +129,8 @@ def extras_words(n: int, descs: list[str], seed: int | None = None) -> tuple[str
             t = b["traits"]
             made.append(f"a {b.get('who', 'person')} with {t['hair_colour']} hair in a {t['outfit_colour']} outfit")
     who = "one extra" if n == 1 else f"{n} extras"
-    return (f"In the background, {who}: {'; '.join(made)} — "
-            f"{'a different person from the lead' if n == 1 else 'each a different person'}, smaller, behind the lead and not the focus"), made
+    return (f"Far behind the main subject, small and out of focus, {who}: {'; '.join(made)}"
+            f"{'' if n == 1 else ' — each a different person'}"), made
 
 
 def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int = PROMPT_MAX, seed: int | None = None) -> tuple[str, dict]:
@@ -143,18 +143,20 @@ def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int 
     p = parts(pairs, kind)
     ex, made = extras_words(n, descs, seed)
     low = prompt.lower()
-    front = [w for w in p["front"] if w.lower() not in low] + ([ex] if ex else [])
+    front = [w for w in p["front"] if w.lower() not in low]
     tail = [w for w in p["tail"] if w.lower() not in low]
     sound = p["sound"] if kind == "video" else []
     mine = (mine or "").strip().rstrip(".")
     body = prompt.strip().rstrip(".")
     if front:
-        f = ", ".join(front[:-1] + [front[-1]]) if not ex else ". ".join(x for x in (", ".join(front[:-1]), ex) if x)
+        f = ", ".join(front)
         if mine and body.startswith(mine):
             rest = body[len(mine):].lstrip(" .")
             body = ". ".join(x for x in (mine, f, rest) if x)
         else:
             body = f"{body}. {f}"
+    if ex:                                                   # live 2026-11-26: right after his words the extras became the subject
+        body = f"{body}. {ex}"                               # (a "street musician" extra replaced the lead) — they go after the detail
 
     def build(t: list[str]) -> str:
         return body + (". " + ", ".join(t) if t else "") + ("." if not sound else ". Sound: " + ", ".join(sound) + ".")
@@ -165,6 +167,12 @@ def apply(prompt: str, mine: str, words: str, kind: str = "picture", limit: int 
         out = build(tail)
     return out, {"scene": [list(x) for x in pairs], "front": p["front"], "tail": tail, "keep_out": p["neg"], "sound": sound,
                  "extras": made, "prompt_chars": len(out)}
+
+
+def for_writer(words: str) -> str:
+    """The task as the writer model sees it: no Extras line (live 2026-11-26: the writer gave an extra a whole sentence
+    and the picture model made him the subject). Scene answers stay — they are choices, like the Look."""
+    return EXTRAS_RX.sub("", words or "").replace("\n\n", "\n").strip()
 
 
 def tag_words(words: str, kind: str = "picture") -> list[str]:

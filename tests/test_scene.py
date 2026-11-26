@@ -52,7 +52,9 @@ class Lines(Base):
     def test_prompt_order_extras_negative_sound(self):
         mine = "a girl with a red umbrella"
         p, info = scene.apply(f"{mine}. Anime. rain falls. moody", mine, TASK, seed=1)
-        self.assertTrue(p.startswith(f"{mine}. setting: an abandoned mall. In the background, 3 extras: a tired courier; "), p)
+        self.assertTrue(p.startswith(f"{mine}. setting: an abandoned mall. Anime. rain falls. moody. Far behind the main subject, small and out of focus, 3 extras: a tired courier; "), p)
+        self.assertEqual(scene.for_writer(TASK).count("Extras"), 0)
+        self.assertIn("Scene: shot=", scene.for_writer(TASK))
         self.assertTrue(p.endswith("close-up shot, low-angle shot looking up, in the style of Moebius."), p)
         self.assertEqual(len(info["extras"]), 3)
         self.assertEqual(len(set(info["extras"])), 3)
@@ -90,7 +92,9 @@ class SceneRun(Base):
         r.loop()
         self.assertEqual(r.state, "done", r.why)
         args = mcp.args[mcp.calls.index("image_make")]
-        self.assertTrue(args["prompt"].startswith("a girl with a red umbrella. setting: an abandoned mall. In the background, 3 extras: a tired courier; "), args["prompt"])
+        self.assertTrue(args["prompt"].startswith("a girl with a red umbrella. setting: an abandoned mall. "), args["prompt"])
+        self.assertIn("moody atmosphere. Far behind the main subject, small and out of focus, 3 extras: a tired courier; ", args["prompt"])
+        self.assertNotIn("Extras:", b.calls[0])                                  # the writer never sees the extras
         self.assertIn("close-up shot, low-angle shot looking up, in the style of Moebius", args["prompt"])
         self.assertNotIn("Scene:", args["prompt"])
         self.assertNotIn("Extras:", args["prompt"])

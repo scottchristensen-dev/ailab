@@ -339,7 +339,7 @@ def run(run) -> None:
         run._record({"action": "prompt", "why": f"✍️ your words only — 🖼 editing your Start from picture ({Path(edit_src).name}), so no writer re-describes it",
                      "result": {"text": prompt, "yours": own_words(words), "edit": edit_src}, "usd": 0.0})
     else:
-        prompt = write_prompt(run, words + extra)
+        prompt = write_prompt(run, scene.for_writer(words) + extra)   # 🎬 extras never reach the writer
     run._check_stop()
     t_mine = own_words(words)                                # 🏷 kept for the anime models' tag prompt (M3 tags)
     t_add = prompt[len(t_mine):].lstrip(" .") if prompt.startswith(t_mine) else ""

@@ -300,7 +300,7 @@ def run(run) -> None:
     elif path["kind"] in ("picture_first", "local"):
         if not run.connected:
             return _fail(run, "🔌 Pictures are made by Hermes — switch the Lab to connected mode.")
-        p = picture.write_prompt(run, words + f"\nShape: {ch.get('shape', '')}")
+        p = picture.write_prompt(run, scene.for_writer(words) + f"\nShape: {ch.get('shape', '')}")
         p = with_look(p, picture.own_words(words), look)             # first frame: medium/style up front, mood/light at the end
         p, _si = scene.apply(p, picture.own_words(words), words)     # 🎬 the first frame is set by the crew answers too
         made = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
@@ -311,7 +311,7 @@ def run(run) -> None:
     run._check_stop()
     if not run.connected:                                    # only the free path works without Hermes
         return _free(run, pic, secs, aspect, words)
-    prompt = _prompt(run, words, MOTION_SYS if pic else VIDEO_SYS, f"\nLength: {secs} s\nShape: {aspect}")
+    prompt = _prompt(run, scene.for_writer(words), MOTION_SYS if pic else VIDEO_SYS, f"\nLength: {secs} s\nShape: {aspect}")
     prompt = with_look(prompt, picture.own_words(words), look)       # the clip itself carries the mood/theme too
     prompt, scene_info = scene.apply(prompt, picture.own_words(words), words, kind="video")   # 🎬 camera motion + sound ride here
     if scene_info:
