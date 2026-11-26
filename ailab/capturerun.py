@@ -437,6 +437,14 @@ def _loop(run, steps: list[dict], words: str, done: set[int]) -> None:
             run._record({"action": "capture", "why": f"⏭ {s['label']}", "result": {"skipped": True, "step": n}, "usd": 0.0})
             failed += 1
             continue
+        if res.get("private"):             # 🙈 a keep-private word is on this screen (Hermes read the phone's own text)
+            item["private"] = list(res["private"])
+            ch = makers.ask(run, f"capture-private-{n}", [{
+                "q": f"🙈 Step {n} ({s['label']}) shows a keep-private word: {', '.join(item['private'])}. "
+                     "It stays in captures/ either way.",
+                "choices": ["Keep it out of the reel", "Use it in the reel anyway"], "best": 0,
+                "why": "the portfolio inbox refuses it in both cases — capture another screen for the site"}], always=True)
+            item["private_ok"] = "anyway" in " ".join(ch.values()).lower()
         item["eyes"] = {k: e.get(k) for k in ("score", "missing", "caption")} if not e.get("error") else {}
         (run.pictures if item["kind"] == "shot" else run.videos).append(item)
         got.append(item)
@@ -451,7 +459,10 @@ def _loop(run, steps: list[dict], words: str, done: set[int]) -> None:
            + (f" · {failed} step{'s' if failed != 1 else ''} didn't make it" if failed else "")
            + " · also in Hermes's picture / Media library ($0, on gandalf).")
     reel = getattr(run, "capture_reel", None)
-    pieces = [g for g in got if g.get("hermes")]
+    pieces = [g for g in got if g.get("hermes") and (not g.get("private") or g.get("private_ok"))]
+    left_out = sum(1 for g in got if g.get("private") and not g.get("private_ok"))
+    if left_out:
+        why += f" · 🙈 {left_out} private piece{'s' if left_out != 1 else ''} left out of the reel"
     if reel and pieces:                    # the run stays "running" while the reel is joined and ✋ is asked — live
         why += make_reel(run, pieces, reel)   # 2026-11-26: "done" was set first, so the Lab showed a finished run with no reel
     run.state = "done" if got else "failed"
@@ -488,7 +499,8 @@ def _job(run, start: dict, icon: str, label: str, max_s: int = 1200) -> dict:
 
 def make_reel(run, pieces: list[dict], reel: dict) -> str:
     """Join what was captured into one reel through Hermes. → a sentence for the run's last line."""
-    args = {"items": [{"path": g["hermes"], "caption": g.get("caption", "")} for g in pieces][:12],
+    args = {"items": [{"path": g["hermes"], "caption": g.get("caption", ""),
+                       **({"allow_private": True} if g.get("private_ok") else {})} for g in pieces][:12],
             "title": reel.get("title", ""), "shape": reel.get("shape", "16:9"), "project": run.project["id"]}
     if reel.get("card"):                                     # 🎨 the Lab's own picture maker draws the opening picture
         picture.stage(run, "🎨", "Making the reel's opening picture")
@@ -518,6 +530,8 @@ def make_reel(run, pieces: list[dict], reel: dict) -> str:
     run.videos.append(item)
     run._record({"action": "video", "path": item["path"], "why": "🎞 the reel",
                  "result": {k: v for k, v in item.items() if k != "prompt"}, "usd": 0.0})
+    if any(g.get("private") for g in pieces):
+        return " · 🎞 one reel made (captures/) — it holds a keep-private word, so it can't go to the portfolio inbox."
     ch = makers.ask(run, "capture-reel-use", [{
         "q": "🎞 The reel is in captures/. Send it to your portfolio inbox? (Nothing is published — Website Studio "
              "only swaps it in after your OK.)",

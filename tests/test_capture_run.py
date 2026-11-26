@@ -363,3 +363,47 @@ class LiveTestWalk(Base):
         html = (Path(capturerun.__file__).parent / "web" / "index.html").read_text()
         self.assertIn("function labTestWalk", html); self.assertIn("yours=labtest", html)
         self.assertIn("/api/capture/selfcheck", html)
+
+
+class PrivMCP(ReelMCP):
+    """The first capture comes back marked private by Hermes."""
+    def call(self, tool, args=None):
+        out = super().call(tool, args)
+        if tool == "capture_shot":
+            self.last["private"] = ["erasmus"]
+        return out
+
+
+class Private(Base):
+    """🙈 keep-private words (2026-11-26): a marked shot asks once, stays out of the reel by default, never offers the inbox."""
+
+    def run_it(self, answer):
+        tmp = Path(tempfile.mkdtemp())
+        mcp = PrivMCP(tmp)
+        b = Brain([REEL_PLAN]); b.mcp = mcp
+        r = agent.Run(b, config.load({"mode": "connected"}), self.project, "openrouter", "m",
+                      "Epochron family view, then a reel for my portfolio", ctypes=["capture"])
+        t = threading.Thread(target=r.loop); t.start()
+        self.assertTrue(wait_for(lambda: r.question is not None))
+        r.answer("Go")
+        self.assertTrue(wait_for(lambda: (r.question or {}).get("kind") == "ask" and "keep-private" in r.question["text"]))
+        r.answer(answer)
+        if "out" in answer:
+            self.assertTrue(wait_for(lambda: (r.question or {}).get("kind") == "ask" and "portfolio inbox" in r.question["text"]))
+            r.answer("Keep it here for now")
+        t.join(10)
+        return r, mcp
+
+    def test_left_out_by_default(self):
+        r, mcp = self.run_it("Keep it out of the reel")
+        a = mcp.args[mcp.calls.index("capture_assemble")]
+        self.assertEqual(len(a["items"]), 1)
+        self.assertIn("1 private piece left out", r.why)
+
+    def test_used_anyway_never_offers_the_inbox(self):
+        r, mcp = self.run_it("Use it in the reel anyway")
+        a = mcp.args[mcp.calls.index("capture_assemble")]
+        self.assertEqual(len(a["items"]), 2)
+        self.assertTrue(a["items"][0].get("allow_private"))
+        self.assertNotIn("capture_use", mcp.calls)
+        self.assertIn("can't go to the portfolio inbox", r.why)

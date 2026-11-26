@@ -3534,7 +3534,7 @@ function recipesBox() {
           onclick: () => { demoApp = a; paint(); } }, `📱 ${a.split(".").length > 3 ? a.split(".").slice(-2).join(" ") : a.split(".").pop()}`))) : h("div", { class: "note" }, `📱 ${data.apps_note || "No apps found on the test phone."}`),
         h("div", { class: "runbar" }, h("button", { class: "btn pri", type: "button", disabled: !!running || !demoApp, onclick: () => go("demo", { app: demoApp, title: demoApp.split(".").pop() }) },
           running === "demo" ? "🎬 Recording…" : "▶ Make the demo clip"))),
-      msg ? h("div", { class: "note", role: "status" }, msg) : null, out);
+      ...(msg ? [h("div", { class: "note", role: "status" }, msg)] : []), out);   /* a bare null here printed the word "null" */
   }
   const out = h("div", { class: "captools" });
   async function go(rid, extra) {
