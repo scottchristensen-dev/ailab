@@ -376,6 +376,13 @@ class Motion(Base):
         _, v3 = app.motion_scene_set({"project": "scratch", "add": {"preset": lift, "who": {"A": "Tess", "B": "Jun"}}})
         self.assertEqual(len(v3["resolved"]), 3)
         self.assertEqual(v3["plan"]["pictures"], 3)
+        five = next(k for k, p in v2["presets"].items() if p["name"] == "High five")
+        sc = v3["scene"]
+        sc["blocks"].append({"preset": five, "who": {"A": "Kai", "B": "Lee"}, "start": 0, "dur": 2})
+        _, v4 = app.motion_scene_set({"project": "scratch", "scene": sc})
+        _, v5 = app.motion_scene_set({"project": "scratch", "add": {"preset": five, "who": {"A": "Tess", "B": "Jun"}}})
+        new, last_tj = v5["scene"]["blocks"][-1], v5["scene"]["blocks"][2]
+        self.assertEqual(new["after"], last_tj["id"], "Argus 2026-11-26: chained after Tess + Jun's own last motion, not Kai + Lee's")
 
 
 class UI(unittest.TestCase):

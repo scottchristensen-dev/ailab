@@ -375,13 +375,13 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .motprev { width: 96px; height: 120px; object-fit: cover; border-radius: 8px; background: var(--calm); display: grid; place-items: center; }
   .motprev.big { width: min(320px, 80vw); height: auto; max-height: 40vh; }
   .motrole { display: flex; gap: 8px; align-items: center; min-height: 44px; } .motrole > span { min-width: 7em; color: var(--dim); }
-  .tl { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
-  .tlrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 6px; align-items: center; min-height: 48px; }
+  .tl { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; flex: none; }   /* Argus 2026-11-26: shrank to 112 px in the dialog → 4 rows hid in a tiny inner scroll */
+  .tlrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 6px; align-items: center; min-height: 54px; }
   .tlname { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tllane { position: relative; height: 44px; background: var(--calm); border-radius: 8px; min-width: 240px; }
+  .tllane { position: relative; height: 50px; background: var(--calm); border-radius: 8px; min-width: 240px; }
   .tlruler .tllane { height: 22px; background: none; } .tltick { position: absolute; font-size: .8rem; color: var(--dim); transform: translateX(-50%); }
   .tlblk { position: absolute; top: 3px; bottom: 3px; background: var(--me); border: 1px solid var(--accent); border-radius: 8px; color: var(--text);
-    display: flex; align-items: center; padding: 0 14px 0 6px; overflow: hidden; white-space: nowrap; font-size: .9rem; touch-action: none; cursor: grab; min-width: 28px; }
+    display: flex; align-items: center; padding: 0 14px 0 6px; overflow: hidden; white-space: nowrap; font-size: .9rem; touch-action: pan-y; cursor: grab; min-width: 28px; }   /* Argus 2026-11-26: a vertical swipe on a block scrolls the sheet (was: opened its menu) */
   .tlblk.cam { border-style: dashed; background: var(--panel2); }
   .tlgrip { position: absolute; right: 0; top: 0; bottom: 0; width: 14px; cursor: ew-resize; background: var(--accent); opacity: .5; border-radius: 0 7px 7px 0; }
   dialog.tldlg { width: min(900px, 98vw); }
@@ -391,7 +391,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .lookhead { display: flex; justify-content: space-between; align-items: center; } .lookhead h3 { margin: 0; }
   .lookdlg input[type=search], .lookdlg input[type=text], .lookdlg select { min-height: 44px; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg, var(--panel)); color: var(--text); }
   .looktabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-  .looktab { flex: none; min-height: 40px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: .92rem; cursor: pointer; white-space: nowrap; }
+  .looktab { flex: none; min-height: 44px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: .92rem; cursor: pointer; white-space: nowrap; }
   .looktab.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
   .lookchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .lookchips .tchip.more2 { background: none; border-style: dashed; }
@@ -3330,12 +3330,15 @@ function motionPicker(p, ctl) {
           const blk = h("div", { class: "tlblk", style: `left:${pct(b.t0)};width:${pct(b.dur)}`, tabindex: 0, role: "button",
             "aria-label": `${c.name} from ${b.t0} to ${b.t1} seconds — drag to move, drag the right edge to stretch, tap for options` },
             h("span", {}, `${c.name}${b.after ? " ⛓" : b.start != null ? " 📌" : ""}`), h("span", { class: "tlgrip", "aria-hidden": "true" }));
-          let sx = 0, mode = "", moved = false;
-          blk.addEventListener("pointerdown", e => { sx = e.clientX; moved = false; mode = e.target.classList.contains("tlgrip") ? "dur" : "move"; blk.setPointerCapture(e.pointerId); });
-          blk.addEventListener("pointermove", e => { if (!mode) return; const dx = e.clientX - sx; if (Math.abs(dx) > 4) moved = true;
+          let sx = 0, sy = 0, mode = "", moved = false;
+          blk.addEventListener("pointercancel", () => { mode = ""; blk.style.left = pct(b.t0); blk.style.width = pct(b.dur); });   /* the page took the swipe (scroll) */
+          blk.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; moved = false; mode = e.target.classList.contains("tlgrip") ? "dur" : "move"; blk.setPointerCapture(e.pointerId); });
+          blk.addEventListener("pointermove", e => { if (!mode) return; const dx = e.clientX - sx;
+            if (!moved && Math.abs(e.clientY - sy) > 10 && Math.abs(dx) < 8) { mode = ""; return; }   /* up/down = not a drag, not a tap */
+            if (Math.abs(dx) > 4) moved = true;
             if (!moved) return; const w = lane.getBoundingClientRect().width || 1, dt = dx / w * L;
             if (mode === "move") blk.style.left = pct(Math.max(0, b.t0 + dt)); else blk.style.width = pct(Math.max(0.5, b.dur + dt)); });
-          blk.addEventListener("pointerup", e => { const m = mode; mode = ""; if (!moved) return blockMenu(b, c);
+          blk.addEventListener("pointerup", e => { const m = mode; mode = ""; if (!m) return; if (!moved) return blockMenu(b, c);
             const w = lane.getBoundingClientRect().width || 1, dt = Math.round((e.clientX - sx) / w * L * 2) / 2;
             if (m === "move") setBlock(b.id, { start: Math.max(0, b.t0 + dt), after: null }); else setBlock(b.id, { dur: Math.max(0.5, b.dur + dt) }); });
           blk.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); blockMenu(b, c); }

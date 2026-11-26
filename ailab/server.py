@@ -651,7 +651,11 @@ class App:
         if isinstance(b.get("add"), dict) and MO.get(str(b["add"].get("preset") or "")):
             p = MO.get(str(b["add"]["preset"]))
             scene = TL.clean(scene)
-            prev = scene["blocks"][-1]["id"] if scene["blocks"] and b["add"].get("then", True) else None
+            prev = None
+            if scene["blocks"] and b["add"].get("then", True):  # Argus 2026-11-26: chain after THEIR last motion, not the last one added
+                mine = set((b["add"].get("who") or {}).values())
+                prev = next((x["id"] for x in reversed(scene["blocks"]) if mine & set((x.get("who") or {}).values())),
+                            scene["blocks"][-1]["id"])
             scene["blocks"].append({"preset": p["id"], "who": b["add"].get("who") or {}, "after": prev, "dur": p["seconds"],
                                     "feel": p["feel"], "moment": ""})
         if b.get("split"):
