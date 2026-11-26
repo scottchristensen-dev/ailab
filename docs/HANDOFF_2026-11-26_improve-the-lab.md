@@ -1,0 +1,40 @@
+# Handoff — 🛠 Improve the Lab (2026-11-26)
+
+**Ask:** an easy way to start a session that edits and builds the AI Lab itself, like a Cowork session. Scott picked option 1.
+
+## Built (commits)
+- ailab `98f8d3e`: `ailab/improve.py`, `/improve` page (`web/improve.html`), `/api/improve`, `/api/improve/start`, `/api/improve/wrap`,
+  🛠 icon in the Lab header, `python3 -m ailab improve-prompt`, `tools/ailab-session.sh`, `tools/ai-lab-improve.desktop`, `tests/test_improve.py` (15).
+- hermes `75f722df`: 🛠 Improve the Lab on the Hermes Remote tile and in Iris ☰ More (`openLab('improve')`).
+
+## How it works
+- **Who does the work:** 🧪 the Lab's own model (agent run in project "🛠 Improve the Lab"; code changes go to ✅ Review + 🛡 Guard) ·
+  🖥 Claude Code on gandalf's screen (terminal in ~/ailab, starter typed in) · 🌙 Night Shift tonight (Module 0 audit order) · 📋 copy for Cowork.
+- Starter prompt carries: the latest handoff and its continue line, the last 8 commits, uncommitted files, Craft Book counts and live build notes, and the house rules
+  (outline + permission gate, `safe_restart.sh ailab`, named-path commits, finish with handoff + night + craft tails + `continue:` line).
+- The live view shows done / doing / left. A Lab run uses its own plan. Claude / Night / Cowork sessions show the commits made since the start. A new `docs/HANDOFF_*` → continue line with a 📋 Copy button.
+- Lab-model sessions: 🏁 Wrap up writes the handoff itself.
+
+## Tests
+- ailab full suite **753 OK** (unittest). hermes `dist/hermes-local/tests/test_remote_tab.py` **12 passed**.
+
+## Not proven live
+- The Lab wasn't restarted, so `/improve` is not served yet.
+- The terminal launch from the Lab service hasn't run. It borrows DISPLAY from `systemctl --user show-environment`, falling back to `:0`. If 🖥 says "No desktop", that's why.
+- Whether `claude` is on the helper's PATH (`~/.npm-global/bin`, `~/.local/bin`).
+- Iris tile: needs an APK build + touch test on Argus.
+
+## Gandalf steps (one line at a time)
+1. `~/hermes/scripts/safe_restart.sh ailab hermes-local`
+2. `cp ~/ailab/tools/ai-lab-improve.desktop ~/Desktop/ && chmod +x ~/Desktop/ai-lab-improve.desktop`
+3. Tap the 🛠 icon in the Lab → pick 🖥 → ▶ Start. A terminal with Claude Code should open.
+4. Iris: `cd ~/hermes/companion-app && bash build-apk.sh`, install, then ☰ More ▸ 🛠 Improve Lab. Touch test.
+
+```craft
+kind: build
+when: improve the lab, lab session
+do: Start Lab self-improvement sessions from /improve so the starter carries the latest handoff, commits and finish rules.
+why: 2026-11-26 Scott asked for a Cowork-like way into Lab self-builds; the starter prompt is generated from live repo state.
+```
+
+continue: continue improve-the-lab from the 2026-11-26 handoff
