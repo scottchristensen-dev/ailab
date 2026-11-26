@@ -216,7 +216,81 @@ def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, l
     return pic
 
 
-def _one(run, words: str, refs: list[str], pose: str, shape: str) -> dict | None:
+SIDES = {2: ("left", "right"), 3: ("left", "middle", "right")}
+
+
+def main_box(people: list | None, k: int, pad: float = 0.04) -> list[float] | None:
+    """The 0–1 box around the k biggest skeletons (the motion's own people, not the background) — so a side-by-side
+    column gets them full size (live 11:30: the whole frame in a narrow column drew tiny people)."""
+    bs = [p["box"] for p in (people or []) if isinstance(p, dict) and isinstance(p.get("box"), list) and len(p["box"]) == 4]
+    if not bs or k < 1:
+        return None
+    bs = sorted(bs, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]), reverse=True)[:k]
+    x0, y0 = min(b[0] for b in bs) - pad, min(b[1] for b in bs) - pad
+    x1, y1 = max(b[2] for b in bs) + pad, max(b[3] for b in bs) + pad
+    return [round(max(0.0, x0), 3), round(max(0.0, y0), 3), round(min(1.0, x1), 3), round(min(1.0, y1), 3)]
+
+
+def side_face_words(side: str, pairs: list[tuple[str, str]], cast: dict) -> str:
+    """Face pass for ONE side of a side-by-side still: only those people change; the faces are matched by woman / man
+    from the cast briefs when that tells them apart, else by number."""
+    sx = [sex((cast.get(n.lower()) or {}).get("brief", "")) for n, _ in pairs]
+    br = {n: short_brief((cast.get(n.lower()) or {}).get("brief", "")) for n, _ in pairs}
+    show = "; ".join(f"picture {i + 2} shows {n}" + (f" ({br[n]})" if br[n] else "") for i, (n, _) in enumerate(pairs))
+    if all(sx) and len(set(sx)) == len(sx):
+        who = "; ".join(f"the {x} becomes {n} (picture {i + 2})" for i, ((n, _), x) in enumerate(zip(pairs, sx)))
+    else:
+        who = "each takes the face, hair and clothes of one of the other pictures, a different person each"
+    k = len(pairs)
+    return (f"Edit picture 1: keep everything exactly — every body pose, position, the camera, the background and every "
+            f"person who is not on the {side}. Change only the {k} {'person' if k == 1 else 'people'} on the {side} side: "
+            f"{show[0].upper() + show[1:]}; {who}. Do not add anyone. ")
+
+
+def _group_still(run, s: dict, cast: dict, P: dict, idea: str, shape: str) -> dict | None:
+    """Two or three motions at once (proof 3, 2026-11-26): pass 1 = one SDXL layout with each motion's skeleton in its
+    own column (left → right); then one face pass per side, each with only that side's people (≤ 3 references)."""
+    grp = s["group"][:3]
+    sides = SIDES[len(grp)]
+    poses = [pose_abs(P.get(g["preset"]) or {}, g.get("pose", "")) for g in grp]
+    who_all = [n for g in grp for n in g["who"]]
+    words = ((f"{idea}. " if idea else "") + "Side by side in one picture — " +
+             "; ".join(f"on the {side}: {g['words']}" for side, g in zip(sides, grp)) + ". " + (s.get("bg") or ""))
+    run._record({"action": "pose", "why": "🏃 " + " + ".join(g["name"] for g in grp) + " at the same time — one picture, "
+                 + ", ".join(f"{g['name']} on the {side}" for side, g in zip(sides, grp)), "result": {}, "usd": 0.0})
+    if any(poses):
+        run.batch["pose_boxes"] = [main_box(g.get("people"), len(g["who"])) if p else None for g, p in zip(grp, poses)]
+        try:
+            cur = _one(run, who_words(cast, who_all) + words, [], poses, shape)
+        finally:
+            run.batch.pop("pose_boxes", None)
+    else:
+        cur = _one(run, who_words(cast, who_all) + words, [], "", shape)
+    if not cur or not cur.get("path"):
+        return None
+    layout = cur["path"]
+    for side, g in zip(sides, grp):
+        pairs = cast_pairs(cast, g["who"])[:3]
+        if not pairs:
+            continue
+        prev = cur
+        run.pictures.remove(prev)                             # each step is a step; only the last picture is the result
+        run.batch["local_only"] = True
+        try:
+            nxt = _one(run, side_face_words(side, pairs, cast) + words, [str(Path(run.root) / prev["path"])] + [a for _, a in pairs], "", shape)
+        finally:
+            run.batch.pop("local_only", None)
+        if not nxt:
+            run.pictures.append(prev)
+            run._record({"action": "pose", "why": f"🎭 the {side} side's faces didn't come out — kept the picture before it",
+                         "result": {}, "usd": 0.0})
+            break
+        cur = nxt
+    cur["layout"] = layout
+    return cur
+
+
+def _one(run, words: str, refs: list[str], pose, shape: str) -> dict | None:
     """One picture via the normal picture run (references + pose ride on run.batch). → the picture dict or None."""
     from . import picture
     b = run.batch
@@ -281,7 +355,10 @@ def run(run) -> None:
             pose = pose_abs(p, s.get("pose", ""))
             words = (f"{idea}. " if idea else "") + s["words"] + (f". Camera: {s['camera']}" if s["camera"] not in ("", "still") else "")
             mom = next((m for m in p.get("moments") or [] if m.get("name") == s.get("moment")), {})
-            pic = _still(run, words, s["who"], cast, pose, mk["shape"], s["name"], mom.get("people"))
+            if s.get("group"):                                   # 🏃 proof 3: two or three motions at once
+                pic = _group_still(run, s, cast, P, idea, mk["shape"])
+            else:
+                pic = _still(run, words, s["who"], cast, pose, mk["shape"], s["name"], mom.get("people"))
             b["items"].append({"path": (pic or {}).get("path", ""), "k": i, "kind": "picture", "usd": (pic or {}).get("usd", 0),
                                "variation": f"🏃 {s['name']} · {s['moment']}" + ("" if pic else " ❌")})
             run.save()

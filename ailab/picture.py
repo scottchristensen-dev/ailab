@@ -495,9 +495,16 @@ def run(run) -> None:
             args.pop("speed", None)
         pose = (getattr(run, "batch", None) or {}).get("pose_abs") or ""     # 🏃 Motion Presets: a key moment's skeleton
         if pose and pmodel.startswith("local/") and "flux" not in pmodel and not args.get("reference_images"):
-            args["pose_image"] = pose
+            if isinstance(pose, list):                       # 🏃 proof 3: several motions side by side, '' = empty column
+                args["pose_image"], args["pose_images"] = next((x for x in pose if x), ""), pose
+                if (getattr(run, "batch", None) or {}).get("pose_boxes"):
+                    args["pose_boxes"] = run.batch["pose_boxes"]
+            else:
+                args["pose_image"] = pose
         else:
             args.pop("pose_image", None)
+            args.pop("pose_images", None)
+            args.pop("pose_boxes", None)
         if tag_prompt.wants(pmodel, run):                    # 🏷 Illustrious / Pony read comma tags (Hermes prompt_style)
             if tagged is None:                               # same tags for Pony when Illustrious falls through
                 t_names = look + ([style] if style and not (look and looks.has_look_style(look)) else [])

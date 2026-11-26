@@ -307,9 +307,21 @@ def stills(scene: dict, presets: dict[str, dict]) -> list[dict]:
         others = [x for x in resolve(scene) if x["id"] != b["id"] and x["t0"] <= b["t0"] < x["t1"]]
         words = "; ".join([block_words(b, presets, still=True)] + [block_words(x, presets) for x in others])
         bg = background(scene, [b] + others, presets)
+        if any(b["id"] in o.get("covers", ()) for o in out):
+            continue                                     # proof 3 (2026-11-26): already in a side-by-side still
+        group = []
+        for x in [b] + [x for x in others if x["t0"] == b["t0"]][:2]:   # motions that START together share one still
+            px = presets.get(x["preset"])
+            if not px:
+                continue
+            mx = mom if x is b else next((m for m in px["moments"] if m["name"] == x.get("moment")), None) or \
+                next((m for m in px["moments"] if m["star"]), {})
+            group.append({"block": x["id"], "preset": px["id"], "name": px["name"], "pose": mx.get("pose", ""),
+                          "people": mx.get("people"), "who": list(x["who"].values()), "words": block_words(x, presets, still=True)})
         out.append({"block": b["id"], "preset": p["id"], "name": p["name"], "moment": mom.get("name", ""), "pose": mom.get("pose", ""),
                     "who": list(b["who"].values()) + [n for x in others for n in x["who"].values()],
-                    "words": words + (f". {bg}" if bg else ""), "camera": camera_at(scene, b["t0"], b["t1"], presets, [b])})
+                    "words": words + (f". {bg}" if bg else ""), "camera": camera_at(scene, b["t0"], b["t1"], presets, [b]),
+                    "group": group if len(group) > 1 else [], "covers": [g["block"] for g in group], "bg": bg})
     return out
 
 

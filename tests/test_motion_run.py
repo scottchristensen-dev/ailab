@@ -182,6 +182,38 @@ class Motion(Base):
                        {"preset": five["id"], "who": {"A": "Mara", "B": "Jun"}, "dur": 2}]
         TL.save(root, s)
 
+    def test_two_motions_at_once_make_one_side_by_side_still(self):
+        """Proof 3 live 2026-11-26 10:59: crouch + high five at 0 s → Klein blended them. Now: one layout with the lift's
+        skeleton in the left column (right column empty — the high five has no pose), then one face pass per side."""
+        from ailab import picture_route
+        orig = picture_route.ready
+        picture_route.ready = lambda run: {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        self.addCleanup(lambda: setattr(picture_route, "ready", orig))
+        m = MotionMCP(briefs={"Mara": "Mara: a woman", "Jun": "Jun: a man", "Tess": "Tess: a woman", "Kai": "Kai: a man"})
+        r = self.run_(m, {"motion": {"make": "picture"}})
+        self.scene(r.root)
+        s = TL.load(r.root)
+        s["people"] = ["Mara", "Jun", "Tess", "Kai"]
+        s["blocks"][1].update(who={"A": "Tess", "B": "Kai"}, start=0)
+        TL.save(r.root, s)
+        from ailab import cast
+        cast.choose(r.root, "four", ["c-mara-000001", "c-jun-000002", "c-tess-000003", "c-kai-000004"])
+        r.loop()
+        self.assertEqual(r.state, "done", r.why)
+        imgs = [a for c, a in zip(m.calls, m.args) if c == "image_make"]
+        self.assertEqual(len(imgs), 3, "one layout + a face pass per side — not one still per block")
+        self.assertEqual(len(imgs[0]["pose_images"]), 2)
+        self.assertTrue(imgs[0]["pose_images"][0].endswith("pose00.png") and imgs[0]["pose_images"][1] == "", "left = lift, right empty")
+        self.assertIn("on the left:", imgs[0]["prompt"])
+        self.assertIn("on the right:", imgs[0]["prompt"])
+        self.assertIn("on the left side", imgs[1]["prompt"])
+        self.assertEqual(len(imgs[1]["reference_images"]), 3, "the layout + the left pair only")
+        self.assertIn("the woman becomes Mara", imgs[1]["prompt"])
+        self.assertIn("on the right side", imgs[2]["prompt"])
+        self.assertIn("/pictures/", imgs[2]["reference_images"][0], "pass 3 edits pass 2's picture")
+        self.assertIn("the woman becomes Tess", imgs[2]["prompt"])
+        self.assertEqual(len(r.pictures), 1, "steps aren't results")
+
     def test_pictures_send_pose_and_cast(self):
         from ailab import picture_route
         orig = picture_route.ready
@@ -380,3 +412,11 @@ class SexTest(unittest.TestCase):
         self.assertEqual(MM.sex("Aria: a 38-year-old woman, short"), "woman")
         self.assertEqual(MM.sex("Ben: a 42-year-old man, lanky"), "man")
         self.assertEqual(MM.sex("Kit: a person"), "")
+
+
+class MainBoxTest(unittest.TestCase):
+    def test_box_around_the_biggest_people(self):
+        from ailab import motion_make as MM
+        ppl = [{"box": [0.2, 0.25, 0.47, 0.95]}, {"box": [0.47, 0.2, 0.8, 0.95]}, {"box": [0.95, 0.0, 1.0, 0.4]}]
+        self.assertEqual(MM.main_box(ppl, 2), [0.16, 0.16, 0.84, 0.99], "the tiny background person is left out")
+        self.assertIsNone(MM.main_box([], 2))
