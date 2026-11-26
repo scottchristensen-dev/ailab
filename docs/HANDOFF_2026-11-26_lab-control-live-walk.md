@@ -47,3 +47,10 @@ continue: continue lab-control from the 2026-11-26 handoff
 - **Fixed after it:** ailab `bbc14e0` (🎥 never asks "who writes the code?") · `462c288` (walk: running/finished from the live-runs list, ⏹ stops old runs, no loops) · `6e11e7a` (run stays running until the reel is joined + ✋ answered — **needs `safe_restart.sh ailab`**).
 - **Not yet live:** phone self-start (phone was already up) · test 2 desktop control · 🎨 made opening picture · VM wake.
 - The month view shows an "ERASMU…" event on the 12th — don't put this reel on the site as is.
+
+## Live 09:12–09:15 (test 2, Claude drove it; Scott tapped ✋ Allow)
+- **Proven live:** ✋ gate (refused → Needs You card → approved → allowed) · xdotool from the hermes-mcp service · HIL desktop clip `~/hermes-data/captures/ai-lab/2026-11-26/091409-desktop-scroll-desktop.mp4` (1920×1080, 10.0 s) · two Page_Down presses landed while recording (the focused window scrolled).
+- **Bug fixed, not yet live:** hermes `65ce2c83` — window search by title never matched a name with a space. **Needs `safe_restart.sh hermes-mcp`.** Until then only whole-screen desktop clips work.
+- The whole-screen clip shows everything on the desktop (a VLC video, a terminal) — not portfolio material; name a window.
+- ✋ card was hard to find among 130 Needs You rows — pin ✋ desktop requests to the top (open).
+- A 👁 check sat at "225 s" for minutes at ~09:05, then finished by itself (a second reel landed 09:13). Cause not found.
