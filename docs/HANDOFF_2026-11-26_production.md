@@ -17,6 +17,15 @@
 - Tests: `tests/test_scene.py` (9) + 251 in touched areas pass. Other failures in the device VM (workflow, preview,
   agent, compare, made, improve: 15 F / 5 E) are identical on a clean copy of HEAD — not from this change.
 
+**Live walk 2026-11-26 09:05 (Chrome, desktop, project test 3):** restart done by Scott; `/api/scene` 200; row, dialog,
+lead tap (Mara), extras stepper + description, write-in, Look hand-off (Rim light landed in the Look), call sheet, Quick 9
+steps / Full 21, state kept across reload, empty idea box filled from the Director's answers — all work. Fixed live:
+call-sheet list now scrolls with Back/Next pinned; a picked chip is never hidden under "Show all".
+One test picture (run 0a6ef38517): the `scene` step ran and the prompt order was right, but local SDXL gave "no picture
+after 240 s" → fell to Venice lustify ($0.010) → **the extra ("street musician") became the subject, no Mara, no charcoal**.
+Fix made after it (needs a restart + re-test): extras moved behind the writer detail, worded "far behind … out of
+focus", and the writer no longer sees the Extras line. Argus touch test NOT done (this session can't drive the phone).
+
 **Unverified:** (1) extras next to cast face references — the face pass may copy a lead's face onto an extra;
 (2) whether his video models act on the `Sound:` words; (3) 👁 Eyes does not yet score scene answers.
 
