@@ -432,6 +432,10 @@ def run(run) -> None:
             if R.REF_MODELS[0] not in queue:                 # 🗂 Venice's edit model takes ≤ 3 (Hermes VENICE_REF_MAX)
                 ref_paths = ref_paths[:3]
             roles = getattr(run, "src_roles", None) or {}
+            if not edit_src and any(roles.get(_rel(run, x)) == "who" for x in ref_paths) and R.who_words_needed(own_words(words)):
+                args["prompt"] = base_prompt = R.WHO_WORDS + base_prompt
+                run._record({"action": "refs", "why": "👤 face + hair only from the 👤 Who pictures — your words set the clothes and what they're doing",
+                             "result": {"who_words": True}, "usd": 0.0})
             named = [f"{R.ROLE_NAME.get(roles.get(_rel(run, x), ''), '📌').split(' ')[0]} {Path(x).name}" for x in ref_paths]
             run._record({"action": "refs", "why": f"🎭 {len(ref_paths)} source picture{'s' if len(ref_paths) > 1 else ''} sent: " + ", ".join(named),
                          "result": {"refs": [Path(x).name for x in ref_paths], "paths": [_rel(run, x) for x in ref_paths],

@@ -131,3 +131,17 @@ class RoleGuess(unittest.TestCase):
         self.assertEqual(refs.role_from_eyes({"place": True, "look": True}), "scene")
         refs.set_role(root, "pictures/orig.png", "scene")
         self.assertNotIn("why", refs._load(root)["pool"]["pictures/orig.png"])
+
+
+class WhoWords(unittest.TestCase):
+    """👤 who_stack 2026-11-26: Who photos give face + hair only when his words name clothes or an action."""
+    def test_trigger(self):
+        self.assertTrue(refs.who_words_needed("the same woman reading in a cafe, waist-up"))
+        self.assertTrue(refs.who_words_needed("her in a red dress"))
+        self.assertFalse(refs.who_words_needed("portrait of her"))
+        self.assertFalse(refs.who_words_needed("a king in the evening light, painting style"))
+
+    def test_picture_run_adds_line_only_with_who(self):
+        src = (Path(refs.__file__).parent / "picture.py").read_text()
+        self.assertIn('not edit_src and any(roles.get(_rel(run, x)) == "who"', src)
+        self.assertTrue(refs.WHO_WORDS.endswith(": "))

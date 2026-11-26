@@ -100,6 +100,18 @@ class Refs(Base):
         self.assertTrue(Path(a["reference_images"][0]).is_absolute())
         self.assertIn("refs", [s["action"] for s in r.steps])
 
+    def test_who_photo_gives_face_only_when_words_name_clothes(self):
+        """👤 who_stack 2026-11-26: Who photos carried their outfits — words with clothes/action → face + hair only."""
+        self._local_up()
+        for task, want in (("her reading in a cafe, in a red dress", True), ("portrait of her", False)):
+            mcp = RefMCP()
+            r = self._run(mcp, task=task)
+            refs.pin(r.root, self._copy_pic(r.root), role="who")
+            r.loop()
+            self.assertEqual(r.state, "done", r.why)
+            a = mcp.args[mcp.calls.index("image_make")]
+            self.assertEqual(a["prompt"].startswith(refs.WHO_WORDS), want, a["prompt"][:120])
+
     def _copy_pic(self, root) -> str:
         (Path(root) / "pictures").mkdir(parents=True, exist_ok=True)
         (Path(root) / "pictures/ref.png").write_bytes(png())

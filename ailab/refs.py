@@ -203,6 +203,22 @@ EDIT_WORDS = ("Edit the given picture: keep the same subject, its shape, details
               "Change only this: ")
 
 
+WHO_WORDS = ("Use the reference pictures only for the person's face and hair. Their clothes, accessories, pose and what "
+             "they are doing come from these words: ")
+_CLOTHES = ("dress", "shirt", "t-shirt", "top", "blouse", "sweater", "hoodie", "jacket", "coat", "cardigan", "jeans", "pants",
+            "trousers", "shorts", "skirt", "suit", "uniform", "kimono", "bikini", "swimsuit", "lingerie", "robe", "gown", "hat",
+            "cap", "scarf", "glasses", "sunglasses", "boots", "shoes", "heels", "wearing", "dressed", "outfit", "costume", "naked", "nude")
+_NOT_ACTION = {"something", "nothing", "anything", "everything", "evening", "morning", "building", "ceiling", "clothing",
+               "wedding", "king", "ring", "string", "thing", "spring", "wing", "lighting", "painting", "drawing", "sing"}
+
+
+def who_words_needed(words: str) -> bool:
+    """👤 who_stack 2026-11-26: Who photos carry their outfit, props and pose into the picture, and "reading" lost to the
+    photos' coffee cup. When his words name clothes or an action, the Who photos are told to give the face + hair only."""
+    w = re.findall(r"[a-z][a-z-]+", str(words or "").lower())
+    return any(x in _CLOTHES for x in w) or any(x.endswith("ing") and len(x) > 4 and x not in _NOT_ACTION for x in w)
+
+
 def note_made(root, rel: str, sources: list[str]) -> None:
     """🗂 Which sources made this picture — so a ⭐ from 📚 Library (no run on screen) still credits them."""
     f = Path(root) / ".shelf" / "made_from.json"
