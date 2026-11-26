@@ -330,7 +330,7 @@ const STOP2 = [["🗣", "ask"], ["🗺", "plan"], ["🔨", "build"], ["✅", "ch
 function slotBrains(ty, st) { const sl = C.cat && C.cat.slots[ty] && C.cat.slots[ty][st]; return sl ? [sl.pick, ...sl.swaps].filter(Boolean) : []; }
 function chosen() { const bs = slotBrains(C.type, C.str); const want = C.swap[C.type + "." + C.str]; return bs.find(b => b.id === want) || bs[0] || null; }
 function badges(b) { return h("span", { class: "badges" }, h("span", { title: b.where === "🏠" ? "runs on gandalf" : "hosted" }, b.where),
-  h("span", { title: "can build code: " + b.code }, "🔨" + b.code), h("span", { title: "cost" }, b.cost === "plan" ? "📅" : b.cost === "free" ? "🆓" : "💲")); }
+  h("span", { title: "can build code: " + b.code }, "🔨" + b.code), b.talk && b.talk !== "❔" ? h("span", { title: "answers: " + b.talk + (b.talk_proof ? " (" + b.talk_proof.at + ")" : "") }, "🗣" + b.talk) : "", h("span", { title: "cost" }, b.cost === "plan" ? "📅" : b.cost === "free" ? "🆓" : "💲")); }
 function paintPicker() {
   if (!C.cat) return;
   $("ptype").replaceChildren(...Object.entries(C.cat.types).map(([k, [ic, name]]) => h("button", { type: "button", class: "ptile" + (k === C.type ? " on" : ""),
@@ -345,8 +345,9 @@ function paintPicker() {
       h("span", { class: "ic" }, ic), h("b", {}, b ? b.name : name), b ? badges(b) : h("small", {}, "⚠️"));
     if (bs.length > 1) tile.append(h("span", { class: "mini", role: "button", tabindex: "0", title: "Swap model (" + bs.length + ")", onclick: e => {
       e.stopPropagation(); const i = bs.indexOf(b); C.swap[C.type + "." + k] = bs[(i + 1) % bs.length].id; store.set("chat.swap", C.swap); paintPicker(); } }, "🔄"));
-    if (b && b.engine === "lab" && b.code !== "✔") tile.append(h("span", { class: "mini", role: "button", tabindex: "0", style: "left:auto;right:4px;top:auto;bottom:4px",
-      title: "Test that it answers", onclick: async e => { e.stopPropagation(); say("🧪 ⏳"); const r = await api("/api/lchat/probe", { brain: b.id }); say((r.icon || "") + " " + (r.message || "")); } }, "🧪"));
+    if (b && b.engine === "lab" && b.talk !== "✔") tile.append(h("span", { class: "mini", role: "button", tabindex: "0", style: "left:auto;right:4px;top:auto;bottom:4px",
+      title: "Test that it answers", onclick: async e => { e.stopPropagation(); say("🧪 ⏳"); const r = await api("/api/lchat/probe", { brain: b.id }); say((r.icon || "") + " " + (r.message || ""));
+        try { C.cat = await api("/api/brains"); paintPicker(); } catch (_) {} } }, "🧪"));
     return tile; }));
   const pg = (el) => el.replaceChildren(h("span", { "aria-hidden": "true" }, "👀"), ...Object.entries(C.pages).map(([u, ic]) => h("button", { type: "button",
     class: "pg" + (u === C.page ? " on" : ""), title: "Picture this page before and after: " + u, onclick: async () => { C.page = u; store.set("chat.page", u);

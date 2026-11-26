@@ -115,7 +115,10 @@ def _ids(lab, provider: str, lists: dict) -> list[str] | None:
 def _badges(c: dict, mid: str) -> dict:
     local = c["provider"] in ("ollama", "claude-code")
     key = f"{c['provider']}:{mid}"
-    pr = proofs().get(key)
+    pf = proofs()
+    pr = pf.get(key)                                  # 🔨 build proof (a real code change landed)
+    tk = pf.get(key + ":talk")                         # 🧪 probe proof — the server writes "<id>:talk" (fix 2026-11-26)
+    talk = "✔" if c["engine"] == "cc" else ("✔" if tk["ok"] else "✖") if tk else "❔"
     if c["engine"] == "cc":
         code = "✔"
     elif NO_TOOLS_RX.search(mid):
@@ -125,7 +128,7 @@ def _badges(c: dict, mid: str) -> dict:
     else:
         code = "❔"
     cost = "plan" if c["provider"] == "claude-code" else "free" if c["provider"] == "ollama" else "$"
-    return {"where": "🏠" if local else "🌐", "code": code, "cost": cost, "proof": pr}
+    return {"where": "🏠" if local else "🌐", "code": code, "cost": cost, "proof": pr, "talk": talk, "talk_proof": tk}
 
 
 def catalog(lab, refresh: bool = False) -> dict:

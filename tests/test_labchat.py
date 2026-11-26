@@ -95,6 +95,15 @@ class Brains(Base):
         BR._cache["at"] = 0
         self.assertEqual(BR.catalog(self.app.lab)["slots"]["uncontrolled"]["quick"]["pick"]["code"], "✔")
 
+    def test_probe_proof_shows(self):
+        # the server's 🧪 probe writes "<id>:talk" — it must show as 🗣✔, not leave the tile at ❔ (bug 2026-11-26)
+        BR._cache["at"] = 0
+        self.assertEqual(BR.catalog(self.app.lab, refresh=True)["slots"]["controlled"]["quick"]["pick"]["talk"], "❔")
+        BR.prove("ollama:llama3.1:8b:talk", True, "OK")
+        BR._cache["at"] = 0
+        pk = BR.catalog(self.app.lab)["slots"]["controlled"]["quick"]["pick"]
+        self.assertEqual((pk["talk"], pk["code"]), ("✔", "❔"))
+
 
 STREAM = "\n".join(json.dumps(x) for x in [
     {"type": "system", "subtype": "init", "session_id": "s-1"},
