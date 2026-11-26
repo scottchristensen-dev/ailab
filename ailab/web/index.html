@@ -937,6 +937,8 @@ function labTestWalk(pid) {
     if (phase === "t2") { startStep(2, T2, "the Lab works a window on your real desktop"); return; }
     if (phase === "run1" || phase === "run2") {
       const n = phase === "run1" ? 1 : 2, age = Date.now() - since;
+      const cen = $("#agcensor"), cenBtn = cen && !cen.hidden && cen.querySelector("button.pri");
+      if (cenBtn) { since = Date.now(); glow(cenBtn); say("👉 Tap the glowing 🔓 Stay uncensored ⭐ — then the test starts"); return; }
       if (d && dt.includes("Shot plan")) { glow(null); say(n === 1 ? "👉 The plan — its last line must start with 🎞. Tap the glowing ▶ Start ⭐" : "👉 The plan — one 🖥 desktop step. Tap the glowing ▶ Start ⭐"); return; }
       if (d && dt.includes("portfolio inbox")) { asked = true; glow(null); say("👉 The reel is made. Tap “Keep it here for now” (or ✋ Send it to the portfolio inbox — nothing is published)"); return; }
       if (d && dt.includes("real desktop")) { glow(null); say("👉 Tap “I'll tap ✋ Allow in Hermes Needs You — go on”"); return; }
@@ -3966,7 +3968,7 @@ function agentView(wb) {
   /* 🔓→🔒 remodel M2b (Scott: "fully uncensored as default. i will have to choose censorship"): a build on a 🔓 model
      stops at one card — 🔓 Stay uncensored ⭐ · 🔒 a filtered coder for this run only · ✖. Never switched silently. */
   const cenCard = h("div", { class: "impcard", id: "agcensor", hidden: true });
-  const ART_IDS = ["image", "video", "text"];
+  const ART_IDS = ["image", "video", "text", "capture"];   /* 🎥 a capture run writes no code — never ask who codes (live 2026-11-26) */
   function censorChoice() {                               /* null = no card; else the 🔒 coders on this provider, best first */
     if (!loaded || !loaded.ok || !store.get("artonly", true) || store.get("censorstay." + p.id, false)) return null;
     const tg = loaded.tags || {}, picks = loaded.picks || {}, unc = m => (tg[m] || {}).limits === UNC;
