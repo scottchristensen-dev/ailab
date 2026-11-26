@@ -64,3 +64,12 @@ why: the Lab's CSP is img-src 'self' data: — blob: pictures never load, so eve
 - **Findings fixed (`8cc80df`):** (1) a vertical swipe that started on the slider jumped it 0.4→0.7 → the finger now moves it only after a clear sideways drag; (2) the wrapped top bar's 2nd row (💲 chip, y 52–96) covered the sticky 🤖/👀 tabs (top 52) — a real tap on 👀 Stage hit the 💲 chip → tabs now sit at the bar's real height (--hdrh, 100 px here); real tap on 👀 Stage switched.
 - **Left:** the header box is still 48 px tall with its 2nd row overflowing (page content scrolls behind the 💲 row, under the tabs). Cosmetic.
 - test-3 restored: whale source 🎨 Style on; the accepted lighthouse is in the 🗂 Pool (off); the lighthouse keeps its 4★ + 🎨 Style off test rating.
+
+## Round 5 (20:40) — Scott "all 5"
+1. **Header:** not reproducible on current code. Headless Chrome at 393 px with ✋ chip + spend shown: header 103 px, both rows inside it, --hdrh 107 px. No change. Recheck on the phone after the restart.
+2. **👤 Who stacking:** Hermes `65e0c0c8` `forge/projects/who_stack.py`: 1 vs 2 vs 3 Who pictures, local FLUX.2 Klein, same seeds, $0, scored by gandalf's vision model against a holdout picture. Not run yet (needs gandalf + 3–4 photos of one person).
+3. **🎬 Video from it:** it was NOT using the Start from (it drew a new first picture or took the newest picture). `2acc394`: a 🖼 Start from in use = the first frame on every path except ⛓ last frame. No new picture is made, the Steps line says so, and a ⭐ on the video credits the Start from. Test added.
+4. **❔ job guess:** `808d08d`: an older version of the Start from (made_from chain) → 👤 Who with no 👁 call; the 👁 asks subject / place / look; 🎨 Style only when the look is the point; unclear → stays ❔ (sent last). A demoted Start from is re-guessed. The card shows why (UI hunk landed inside `c9d87c3`, another session's commit). Tests added.
+- 735 unit tests pass (run in 4 chunks).
+
+**Owed on gandalf:** restart the Lab + Hermes → run who_stack → phone check of the header + ✅ Accept → 🎬 Video from it.
