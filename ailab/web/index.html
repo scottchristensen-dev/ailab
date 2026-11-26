@@ -897,7 +897,7 @@ function labTestWalk(pid) {
   const txt = h("span", {}), act = h("button", { type: "button", hidden: true, style: bst }, ""),
     x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: bst + ";min-width:44px;font-size:20px" }, "✕");
   bar.append(txt, act, x); document.body.append(bar);
-  let cur = null, phase = "check", busy = false, since = Date.now(), filled = "", asked = false, lastCheck = 0;
+  let cur = null, phase = "check", busy = false, since = Date.now(), filled = "", asked = false, lastCheck = 0, live = [], liveAt = 0, endWhy = "";
   const seen = e => !!e && e.getClientRects().length > 0;
   const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
   const say = (t, btn, fn) => { txt.textContent = t; if (btn) { act.hidden = false; act.textContent = btn; act.onclick = fn; if (!cur || cur === act) glow(act); } else { act.hidden = true; if (cur === act) glow(null); } };
@@ -933,28 +933,50 @@ function labTestWalk(pid) {
           if (!r || !r.ok) say("⚠️ " + ((r && r.message) || "The restart didn't go through") + (r && r.fix ? " 👉 " + r.fix : "") + " — checking again in a moment."); }); return; }
       glow(null); phase = "t1"; return;
     }
-    if (phase === "t1") { startStep(1, T1, "phone shots → one reel (the Lab starts the test phone itself)"); return; }
-    if (phase === "t2") { startStep(2, T2, "the Lab works a window on your real desktop"); return; }
+    /* live 2026-11-26 (Scott: "I get ran in loops"): ▶ Start stays on during art runs, so "Start shows ▶" never meant
+       "finished" — the walk called a running test failed and had him start a 2nd and 3rd run that fought over the
+       phone. Now the Lab's own list of working runs decides: old runs are stopped first, one test run at a time. */
+    if (Date.now() - liveAt > 1800) { liveAt = Date.now(); busy = true;
+      try { const r = await api(`/api/agent/live?project=${encodeURIComponent(pid)}`); live = r.ok ? (r.runs || []) : []; } catch (e) {}
+      busy = false; }
+    if (phase === "t1" || phase === "t2") {
+      const n = phase === "t1" ? 1 : 2;
+      if (live.length) { say(`👉 ${live.length} earlier run${live.length > 1 ? "s are" : " is"} still going here and would fight over the phone. Tap the glowing button:`,
+        `⏹ Stop ${live.length > 1 ? "them" : "it"} for me`, async () => { busy = true; glow(null); say("⏳ Stopping…");
+          for (const x of live) { try { await api("/api/agent/stop", { id: x.id }); } catch (e) {} }
+          live = []; liveAt = 0; busy = false; }); return; }
+      if (cur === act) glow(null); act.hidden = true;
+      startStep(n, n === 1 ? T1 : T2, n === 1 ? "phone shots → one reel (the Lab starts the test phone itself)" : "the Lab works a window on your real desktop"); return;
+    }
     if (phase === "run1" || phase === "run2") {
       const n = phase === "run1" ? 1 : 2, age = Date.now() - since;
       const cen = $("#agcensor"), cenBtn = cen && !cen.hidden && cen.querySelector("button.pri");
       if (cenBtn) { since = Date.now(); glow(cenBtn); say("👉 Tap the glowing 🔓 Stay uncensored ⭐ — then the test starts"); return; }
-      if (d && dt.includes("Shot plan")) { glow(null); say(n === 1 ? "👉 The plan — its last line must start with 🎞. Tap the glowing ▶ Start ⭐" : "👉 The plan — one 🖥 desktop step. Tap the glowing ▶ Start ⭐"); return; }
-      if (d && dt.includes("portfolio inbox")) { asked = true; glow(null); say("👉 The reel is made. Tap “Keep it here for now” (or ✋ Send it to the portfolio inbox — nothing is published)"); return; }
+      if (d && dt.includes("Shot plan")) { glow(null); say(n === 1 ? "👉 The plan — its last line must start with 🎞. Tap the glowing ▶ Start ⭐ (once)" : "👉 The plan — one 🖥 desktop step. Tap the glowing ▶ Start ⭐ (once)"); return; }
+      if (d && dt.includes("portfolio inbox")) { glow(null); say("👉 The reel is made. Tap “Keep it here for now” (or ✋ Send it to the portfolio inbox — nothing is published)"); return; }
       if (d && dt.includes("real desktop")) { glow(null); say("👉 Tap “I'll tap ✋ Allow in Hermes Needs You — go on”"); return; }
       if (d) { glow(null); say("👉 Answer the glowing card — ⭐ is the safe pick"); return; }
-      const st = $("#agstart"), idle = st && st.textContent.trim().startsWith("▶") && age > 6000;
-      if (n === 1 && text.includes("one reel made")) { phase = "pass1"; return; }
-      if (n === 2 && /needs Scott's ✋|✋ card is waiting/.test(text) && idle) {
-        say("👉 Hermes is asking for your ✋. Open Hermes → ✋ Needs You → tap ✋ Allow (2 h). Then tap this:", "▶ I allowed it — run again", () => { glow(null); phase = "t2"; filled = ""; }); return; }
-      if (n === 2 && /🎥 \d+ shots? \+ [1-9]\d* clips? in captures/.test(text) && idle) { phase = "pass2"; return; }
-      if (idle && age > 15000) { glow(null);
-        say(`⚠️ Test ${n} ended without ${n === 1 ? "a reel" : "a clip"}. The 🤖 Make steps say why — copy the red line to Claude. Then:`, n === 1 ? "▶ Try test 1 again" : "▶ Try test 2 again", () => { glow(null); phase = "t" + n; filled = ""; });
+      const wait = [...document.querySelectorAll("#main button.pri")].find(b => /tap to look|tap to answer/.test(b.textContent) && seen(b));
+      if (wait) { glow(wait); say("👉 The Lab is waiting for you — tap the glowing gold bar to open its card"); return; }
+      if (live.length || age < 8000) {                         /* still working — nothing for him to tap */
+        if (cur && cur !== act) glow(null);
+        const stg = (live[0] && live[0].stage) || "starting";
+        say(n === 1 ? `⏳ Test 1 running — ${stg}. Nothing to tap. (The phone can take 1–3 min to start the first time.)`
+                    : `⏳ Test 2 running — ${stg}. Hands off the mouse while the Lab works the window.`);
         return; }
-      const mt = makeTab(); if (mt && !seen(st)) glow(mt); else if (cur === mt) glow(null);
-      say(n === 1 ? "⏳ Test 1 running — watch the line: “📱 starting the test phone” (1–3 min the first time) → shots → 👁 → 🎞 joining" : "⏳ Test 2 running — the Lab brings the window forward, presses Page Down twice while HIL records. Hands off the mouse.");
-      return;
+      /* no run working any more → read how it ended, once */
+      busy = true; let run = null;
+      try { const id = store.get("agrun." + pid, null); const r = id ? await api(`/api/agent/run?id=${encodeURIComponent(id)}`) : null; run = r && r.ok ? r.run : null; } catch (e) {}
+      busy = false;
+      const why = (run && run.why) || "", all = run ? JSON.stringify(run.steps || []) : "";
+      if (n === 1 && why.includes("one reel made")) { phase = "pass1"; return; }
+      if (n === 2 && /needs Scott's ✋|✋ card is waiting/.test(all + why)) { phase = "hand"; return; }
+      if (n === 2 && /[1-9]\d* clips? in captures/.test(why)) { phase = "pass2"; return; }
+      endWhy = (why || "no reason given").slice(0, 220); phase = "fail" + n; return;
     }
+    if (phase === "hand") { say("👉 Hermes is asking for your ✋. Open Hermes → ✋ Needs You → tap ✋ Allow (2 h). Then tap this:", "▶ I allowed it — run again", () => { glow(null); phase = "t2"; filled = ""; }); return; }
+    if (phase === "fail1" || phase === "fail2") { const n = phase === "fail1" ? 1 : 2;
+      say(`⚠️ Test ${n} finished without ${n === 1 ? "a reel" : "a clip"}: ${endWhy} — send Claude a screenshot of this bar. Or:`, `▶ Try test ${n} again`, () => { glow(null); phase = "t" + n; filled = ""; }); return; }
     if (phase === "pass1") { say("✅ Test 1 passed — the reel is in captures/ (👀 Stage shows it). Next: the desktop.", "▶ Next: test 2", () => { glow(null); phase = "t2"; filled = ""; }); return; }
     if (phase === "pass2") { phase = "done"; glow(null); say("🏁 Both tests passed — tell Claude: “lab live test passed”. Look at the clip on the 👀 Stage."); setTimeout(stop, 30000); }
   }, 600);
