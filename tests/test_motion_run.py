@@ -29,9 +29,10 @@ class Brain:
 
 
 class MotionMCP(RefMCP):
-    def __init__(self, frames=None, refuse_pose=False, pose_down=False, face_drop=0, **kw):
+    def __init__(self, frames=None, refuse_pose=False, pose_down=False, face_drop=0, briefs=None, vis=None, **kw):
         super().__init__(**kw)
         self.frames, self.refuse_pose, self.pose_down, self.face_drop = frames or [], refuse_pose, pose_down, face_drop
+        self.briefs, self.vis = briefs or {}, vis
 
     def call(self, tool, args=None):
         args = args or {}
@@ -65,7 +66,10 @@ class MotionMCP(RefMCP):
             name = args["id"].split("-")[1].title()
             p = Path(self.anchor_dir) / f"{name}.png"
             p.write_bytes(png())
-            return {"id": args["id"], "name": name, "brief": "", "anchor_path": str(p)}
+            return {"id": args["id"], "name": name, "brief": self.briefs.get(name, ""), "anchor_path": str(p)}
+        if tool == "job_wait" and args.get("key") == "vis:1" and self.vis is not None:
+            return {"state": "done", "finished": True, "result": {"caption": "two people", "answers": [
+                {"n": i + 1, "q": q, "yes": self.vis[i] if i < len(self.vis) else None} for i, q in enumerate(self.points)]}}
         return super().call(tool, args)
 
 
@@ -222,6 +226,35 @@ class Motion(Base):
         r.loop()
         return m, r, [a for c, a in zip(m.calls, m.args) if c == "image_make"]
 
+    def _eyes_run(self, vis):
+        from ailab import picture_route
+        orig = picture_route.ready
+        picture_route.ready = lambda run: {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        self.addCleanup(lambda: setattr(picture_route, "ready", orig))
+        m = MotionMCP(briefs={"Mara": "Mara: a 30-year-old woman, red curls", "Jun": "Jun: a 40-year-old man, grey beard"}, vis=vis)
+        r = self.run_(m, {"motion": {"make": "picture"}})
+        self.scene(r.root)
+        from ailab import cast
+        cast.choose(r.root, "duo", ["c-mara-000001", "c-jun-000002"])
+        r.loop()
+        face = [a for c, a in zip(m.calls, m.args) if c == "image_make" and "/pictures/" in str((a.get("reference_images") or [""])[0])]
+        return r, face[0]
+
+    def test_eyes_place_the_woman_where_the_layout_has_her(self):
+        """Live 2026-11-26 05:43: role order put the man's clothes on the woman. 👁 says man left, woman right."""
+        r, face = self._eyes_run([False, True])
+        self.assertIn("from left to right, become Jun, Mara", face["prompt"])
+        self.assertTrue(face["reference_images"][1].endswith("Jun.png"), "picture 2 = the one on the left")
+        self.assertIn("grey beard", face["prompt"], "each reference described from its brief")
+        lay = [a for a in r.lab.mcp.args if a.get("pose_image")][0]
+        self.assertIn("The main people: a woman and a man.", lay["prompt"], "the pose pass knows who is who")
+        self.assertTrue(any(s["action"] == "eyes" and "Jun left" in s["why"] for s in r.steps))
+
+    def test_eyes_unsure_gives_no_places(self):
+        r, face = self._eyes_run([True, True])
+        self.assertNotIn("left to right", face["prompt"])
+        self.assertTrue(any(s["action"] == "eyes" and "couldn't tell" in s["why"] for s in r.steps))
+
     def test_face_pass_dropped_retries_once_locally(self):
         m, r, imgs = self._face_drop_run(1)
         face = [a for a in imgs if "/pictures/" in str((a.get("reference_images") or [""])[0])]
@@ -339,3 +372,11 @@ class FaceWordsTest(unittest.TestCase):
         self.assertIn("a different person each", w2)
         self.assertEqual(MM.face_words([], True), "")
 
+
+
+class SexTest(unittest.TestCase):
+    def test_reads_the_brief(self):
+        from ailab import motion_make as MM
+        self.assertEqual(MM.sex("Aria: a 38-year-old woman, short"), "woman")
+        self.assertEqual(MM.sex("Ben: a 42-year-old man, lanky"), "man")
+        self.assertEqual(MM.sex("Kit: a person"), "")

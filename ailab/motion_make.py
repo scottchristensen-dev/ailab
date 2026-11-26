@@ -70,11 +70,67 @@ def main_left_to_right(people: list | None, n: int) -> bool:
     return n >= 2 and len(ps) >= n
 
 
-def face_words(pairs: list[tuple[str, str]], lr: bool) -> str:
+def sex(brief: str) -> str:
+    """'woman' / 'man' / '' from a cast brief ("Aria: a 38-year-old woman, …")."""
+    import re                                                    # noqa: PLC0415
+    b = " " + str(brief or "").lower() + " "
+    w = re.search(r"\b(woman|girl|lady|female)\b", b)
+    m = re.search(r"\b(man|boy|guy|male)\b", b)
+    return "woman" if w and not m else "man" if m and not w else ""
+
+
+def short_brief(brief: str, n: int = 110) -> str:
+    b = str(brief or "").split(":", 1)[-1].strip()
+    return b if len(b) <= n else b[:n].rsplit(" ", 1)[0]
+
+
+def who_words(cast: dict, who: list[str]) -> str:
+    """'The main people: a woman and a man. ' from the cast briefs, for the pose pass (it sees no faces)."""
+    sx = [sex((cast.get(str(n).lower()) or {}).get("brief", "")) for n in who]
+    sx = [x for x in sx if x][:4]
+    if not sx:
+        return ""
+    return "The main people: " + " and ".join(f"a {x}" for x in sx) + ". "
+
+
+def eyes_order(run, lay_abs: str, pairs: list[tuple[str, str]], cast: dict) -> list[tuple[str, str]] | None:
+    """👁 reads the layout: which front person is the woman → the cast in left-to-right order. Only for a
+    woman + man pair (live 2026-11-26 05:43: role order put Ben's clothes on the woman). None = unsure."""
+    if len(pairs) != 2:
+        return None
+    sx = [sex((cast.get(n.lower()) or {}).get("brief", "")) for n, _ in pairs]
+    if sorted(sx) != ["man", "woman"]:
+        return None
+    from . import eyes                                           # noqa: PLC0415
+    try:
+        raw = Path(lay_abs).read_bytes()
+    except OSError:
+        return None
+    pts = [{"q": f"Of the two main people in front, is the one on the {side} a woman?", "want": True,
+            "what": f"{side} is a woman", "kind": "who"} for side in ("LEFT", "RIGHT")]
+    e = eyes.ask(run, raw, pts, "the pose layout")
+    if e.get("error"):
+        run._record({"action": "eyes", "why": f"👁 couldn't read who is where in the layout: {e['error']}", "result": {}, "usd": 0.0})
+        return None
+    left, right = [p.get("ok") for p in e.get("points") or [{}, {}]][:2]
+    if left is None or right is None or left == right:
+        run._record({"action": "eyes", "why": "👁 couldn't tell who is the woman in the layout — faces given without places",
+                     "result": {"left_woman": left, "right_woman": right}, "usd": 0.0})
+        return None
+    woman, man = (pairs[0], pairs[1]) if sx[0] == "woman" else (pairs[1], pairs[0])
+    order = [woman, man] if left else [man, woman]
+    run._record({"action": "eyes", "why": f"👁 layout: {'woman' if left else 'man'} on the left → {order[0][0]} left, {order[1][0]} right",
+                 "result": {"left_woman": left, "right_woman": right}, "usd": 0.0})
+    return order
+
+
+def face_words(pairs: list[tuple[str, str]], lr: bool, briefs: dict[str, str] | None = None) -> str:
     """Pass-2 words naming each reference by number (live 2026-11-25: unnamed 'other references' → 1 of 2 faces applied)."""
     if not pairs:
         return ""
-    show = "; ".join(f"picture {i + 2} shows {nm}" for i, (nm, _) in enumerate(pairs))
+    br = briefs or {}
+    show = "; ".join(f"picture {i + 2} shows {nm}" + (f" ({short_brief(br[nm])})" if br.get(nm) else "")
+                     for i, (nm, _) in enumerate(pairs))
     if lr and len(pairs) >= 2:
         side = ", ".join(nm for nm, _ in pairs)
         place = f"In picture 1 the main people, from left to right, become {side} — each takes the face, hair and clothes from their own picture. "
@@ -134,7 +190,7 @@ def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, l
     refs = anchors(cast, who)
     if not (pose and refs):
         return _one(run, words, refs, pose, shape)
-    lay = _one(run, words, [], pose, shape)
+    lay = _one(run, who_words(cast, who) + words, [], pose, shape)      # live 09:25: no sexes → SDXL drew two women for Aria + Ben
     if not lay or not lay.get("path"):
         run._record({"action": "pose", "why": "🦴 the pose layout didn't come out — made with the faces and words only",
                      "result": {}, "usd": 0.0})
@@ -145,11 +201,14 @@ def _still(run, words: str, who: list[str], cast: dict, pose: str, shape: str, l
                  "result": {"layout": lay["path"]}, "usd": 0.0})
     # FLUX.2 Klein edits the FIRST reference (live 2026-11-25: layout last → faces won, everyone stood up again)
     pairs = cast_pairs(cast, who)[:3]                        # refs.MAX_REFS = 4: the layout always rides
-    lr = False      # live 2026-11-26 05:43: role order ≠ the layout's left-to-right (Ben's clothes went on the woman) — off until 👁 reads the layout
-    _ = people
+    _ = people      # role order ≠ the layout's left-to-right (live 05:43) — 👁 reads the layout instead
+    seen = eyes_order(run, lay_abs, pairs, cast)
+    lr = bool(seen)
+    pairs = seen or pairs
+    briefs = {n: (cast.get(n.lower()) or {}).get("brief", "") for n, _ in pairs}
     run.batch["local_only"] = True                           # live M6 21:30/21:41: ComfyUI dropped → qwen-edit ($) ignored the faces, added a person
     try:
-        pic = _one(run, (face_words(pairs, lr) or LAYOUT_WORDS) + words, [lay_abs] + [a for _, a in pairs], "", shape)
+        pic = _one(run, (face_words(pairs, lr, briefs) or LAYOUT_WORDS) + words, [lay_abs] + [a for _, a in pairs], "", shape)
     finally:
         run.batch.pop("local_only", None)
     if pic:
