@@ -66,6 +66,12 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - Scott: ✅ the improve.html item (test change) or ✖ it; ✖ the handoff doc.
 - Still left: ↩ Undo on a real 🧠 Claude Code chat commit · write the 🔨 proof when a Build's change is accepted · the restart script counts a run waiting on ✋ (62c8fb89f2) and the card hold as busy.
 
+## Round 6 — ↩ Undo proven live (09:27)
+- Chat 6196b9c7e9 (🧠 Claude Code): made + committed `docs/_undo_test.md` as 880d233 ($0.28). ↩ Undo → `7e2281d Revert`, file gone. Another session's commit (cc1544d) landed in between — Undo still picked only this chat's commit.
+- Seen: 2 denials became 🔓 Allow offers (`Bash(test:*)`, `Bash(git -C:*)`); Claude worked around both. A one-line commit costs ~$0.28 on the plan — the starter prompt is heavy for tiny jobs.
+- The 💬 Lab chat is now proven end to end: 🔒/🔓 picker, 🧪 probes, Lab-model 🔨 Build → ✅ Review, Claude Code commits, ↩ Undo, 🔄 restart.
+- Left: 🔨 proof written when a Build's change is accepted · restart script treats a ✋-waiting run (62c8fb89f2) and the card hold as busy · lighter starter for small jobs.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
