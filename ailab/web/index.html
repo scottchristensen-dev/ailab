@@ -3081,7 +3081,7 @@ function recipesBox() {
       h("section", { class: "verdict" }, h("h3", {}, "🎬 Demo clip of a build"),
         h("p", { class: "note" }, "Opens the app on the test phone, records ~10 s, frames it 9:16. Night Shift does this by itself after a green build."),
         apps.length ? h("div", { class: "opts" }, ...apps.slice(0, 12).map(a => h("button", { class: "opt", type: "button", "aria-pressed": demoApp === a ? "true" : "false",
-          onclick: () => { demoApp = a; paint(); } }, `📱 ${a.split(".").pop()}`))) : h("div", { class: "note" }, `📱 ${data.apps_note || "No apps found on the test phone."}`),
+          onclick: () => { demoApp = a; paint(); } }, `📱 ${a.split(".").length > 3 ? a.split(".").slice(-2).join(" ") : a.split(".").pop()}`))) : h("div", { class: "note" }, `📱 ${data.apps_note || "No apps found on the test phone."}`),
         h("div", { class: "runbar" }, h("button", { class: "btn pri", type: "button", disabled: !!running || !demoApp, onclick: () => go("demo", { app: demoApp, title: demoApp.split(".").pop() }) },
           running === "demo" ? "🎬 Recording…" : "▶ Make the demo clip"))),
       msg ? h("div", { class: "note", role: "status" }, msg) : null, out);
@@ -3247,7 +3247,7 @@ function sourcePicker(p, onAdd) {
       strong = h("label", { class: "srcstrength" }, lab, pad);
     }
     return h("span", { class: "srccard" + (on ? "" : " off") }, h("img", { src: pic(x.path), alt: x.path.split("/").pop(), loading: "lazy" }),
-      h("span", { class: "srcmeta" }, sel, h("span", { class: "note" }, `${x.from === "accept" ? "✅ accepted" : x.from === "upload" ? "📥 yours" : "📌"}${rec}`), strong),
+      h("span", { class: "srcmeta" }, sel, h("span", { class: "note" }, `${x.from === "accept" ? "✅ accepted" : x.from === "upload" ? "📥 yours" : "📌"}${rec}${x.why ? " · " + x.why : ""}`), strong),
       on ? h("button", { class: "btn", type: "button", "aria-label": `Stop using ${x.path.split("/").pop()}`, title: "Stop using it (stays in 🗂 Pool)", onclick: async () => {
           const r = await api("/api/refs/unpin", { project: p.id, path: x.path }); if (r.ok) { note.textContent = ""; rateNotify(p.id); load(); } } }, "✕")
         : h("button", { class: "btn", type: "button", title: "Use it again", onclick: async () => {
