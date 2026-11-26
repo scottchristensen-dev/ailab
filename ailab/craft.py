@@ -310,7 +310,7 @@ def for_run(run, kind: str, words: str, model: str = "") -> str:
 
 # ---------- learn: what Eyes saw, what Scott kept, what fixed it ----------
 def _key(words: str) -> str:
-    own = re.split(r"\n(?:Style|Shape|Look|Change|Variation):", str(words or ""), maxsplit=1)[0]
+    own = re.split(r"\n(?:Style|Shape|Look|Change|Variation|Scene|Extras):", str(words or ""), maxsplit=1)[0]
     return hashlib.sha1(norm(own).encode()).hexdigest()[:12]
 
 

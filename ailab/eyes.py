@@ -24,7 +24,7 @@ NUMS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven":
         "eleven": 11, "twelve": 12, "a pair of": 2, "a couple of": 2}
 _NUM = r"(?:\d{1,2}|" + "|".join(sorted(NUMS, key=len, reverse=True)) + r")"
 COUNT = re.compile(rf"\b({_NUM})\s+((?:[a-z'-]+\s+){{0,2}}?[a-z'-]+?s)\b", re.I)      # "three red foxes", "2 cats"
-LAB_LINE = re.compile(r"^(Style|Shape|Look|Change|Variation):\s*(.*)$", re.M)
+LAB_LINE = re.compile(r"^(Style|Shape|Look|Change|Variation|Scene|Extras):\s*(.*)$", re.M)
 NO_TEXT_Q = "Is there any written text, caption, logo or watermark anywhere on the picture?"
 NO_TEXT_WHAT = "no writing on the art"
 # a camera MOVE can't be seen in one still or one frame — live 2026-11-25 a story shot was marked "missing: slow push-in,
@@ -150,7 +150,7 @@ def fix_task(task: str, rows: list[dict]) -> str:
         return ""
     own, lines = split_task(task)
     change = "; ".join(x for x in (lines.get("Change", ""), fix) if x)
-    keep = "".join(f"\n{k}: {lines[k]}" for k in ("Variation", "Style", "Shape", "Look") if lines.get(k))
+    keep = "".join(f"\n{k}: {lines[k]}" for k in ("Scene", "Extras", "Variation", "Style", "Shape", "Look") if lines.get(k))
     return f"{own}\nChange: {change}{keep}"
 
 

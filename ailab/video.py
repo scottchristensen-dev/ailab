@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import config, eyes, looks, makers, picture
+from . import config, eyes, looks, makers, picture, scene
 from .mcp_client import HermesRefused
 
 VIDEO_SYS = ("You help write prompts for a text-to-video model. " + makers.KEEP_WORDS + " Reply ONLY with extra detail to "
@@ -302,6 +302,7 @@ def run(run) -> None:
             return _fail(run, "🔌 Pictures are made by Hermes — switch the Lab to connected mode.")
         p = picture.write_prompt(run, words + f"\nShape: {ch.get('shape', '')}")
         p = with_look(p, picture.own_words(words), look)             # first frame: medium/style up front, mood/light at the end
+        p, _si = scene.apply(p, picture.own_words(words), words)     # 🎬 the first frame is set by the crew answers too
         made = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
                                    "the first frame")
         if made.get("error"):
@@ -312,8 +313,11 @@ def run(run) -> None:
         return _free(run, pic, secs, aspect, words)
     prompt = _prompt(run, words, MOTION_SYS if pic else VIDEO_SYS, f"\nLength: {secs} s\nShape: {aspect}")
     prompt = with_look(prompt, picture.own_words(words), look)       # the clip itself carries the mood/theme too
+    prompt, scene_info = scene.apply(prompt, picture.own_words(words), words, kind="video")   # 🎬 camera motion + sound ride here
+    if scene_info:
+        run._record({"action": "scene", "why": f"🎬 Scene: {scene.summary(words)}", "result": scene_info, "usd": 0.0})
     args = {"prompt": prompt, "duration": f"{secs}s", "resolution": str(run.cfg.get("video_resolution") or "720p"),
-            "negative_prompt": NO_TEXT_VIDEO, "name": picture.own_words(words)[:40], "task": f"lab-video:{run.project['id']}"}
+            "negative_prompt": scene.negative(words, NO_TEXT_VIDEO), "name": picture.own_words(words)[:40], "task": f"lab-video:{run.project['id']}"}
     if path.get("model") or run.cfg.get("video_model"):
         args["model"] = str(path.get("model") or run.cfg["video_model"])
     if pic:

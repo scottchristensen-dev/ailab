@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, eyes, looks, memory, picture_route, tag_prompt
+from . import creation, eyes, looks, memory, picture_route, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -116,13 +116,13 @@ def picture_words(task: str) -> str:
     if not idea:
         h = re.search(r"^#\s+(.+?)(?:\s+[—-]\s+Build Prompt.*)?$", t, re.M)
         idea = h.group(1).strip() if h else ""
-    keep = "\n".join(re.findall(r"^(?:Style|Shape|Change|Look):.*$", t, re.M))
+    keep = "\n".join(re.findall(r"^(?:Style|Shape|Change|Look|Scene|Extras):.*$", t, re.M))
     return (idea + ("\n" + keep if keep else "")).strip() or t
 
 
 def own_words(words: str) -> str:
     """Scott's words without the Style:/Shape:/Look: lines the Lab adds (those go to the writer as choices) or markdown marks."""
-    w = re.sub(r"^(Style|Shape|Look):.*$\n?", "", words, flags=re.M)
+    w = re.sub(r"^(Style|Shape|Look|Scene|Extras):.*$\n?", "", words, flags=re.M)
     w = re.sub(r"[*`#]+", "", w)
     return re.sub(r"[ \t]+", " ", w).strip() or words.strip()
 
@@ -357,12 +357,17 @@ def run(run) -> None:
         prompt = (f"{m.rstrip('.')}. {style}. {prompt[len(m):].lstrip(' .')}" if prompt.startswith(m)
                   else f"{prompt.rstrip('.')}. {style}.").strip()
     lay = count_layout(words) if ((getattr(run, "cfg", None) or {}).get("count_fix") or {}).get("layout", True) is not False else ""
+    if scene.extras_from(words)[0]:                          # 🎬 extras are in the shot — "no other people anywhere" would fight them
+        lay = ""
     if lay and lay.lower() not in prompt.lower():            # 🔢 right after his words, where a picture model weighs most
         m = own_words(words)
         prompt = (f"{m.rstrip('.')}. {lay} {prompt[len(m):].lstrip(' .')}" if prompt.startswith(m)
                   else f"{prompt.rstrip('.')}. {lay}").strip()
         run._record({"action": "count", "why": "🔢 a number of things — told the picture model " + ("to lay them out in a row" if "in one row" in lay else "the exact number, none extra"),
                      "result": {"layout": lay}, "usd": 0.0})
+    prompt, scene_info = scene.apply(prompt, own_words(words), words)   # 🎬 Production: crew answers + extras (2026-11-26)
+    if scene_info:
+        run._record({"action": "scene", "why": f"🎬 Scene: {scene.summary(words)}", "result": scene_info, "usd": 0.0})
     vmodel, forced = picture_model(run, "photo" if looks.photo(look) else ("" if look and looks.has_look_style(look) else style))
     plan = picture_route.plan(run, look, style, vmodel, forced)
     if not plan["models"]:                                   # 🦴 Study with the local card off — never falls to Venice
@@ -385,7 +390,7 @@ def run(run) -> None:
                      + (" · ⚡ fast" if speed == "fast" else " · 🎨 full"),
                      "result": {"models": plan["models"], "first": plan["first"], "speed": speed}, "usd": 0.0})
     args = {"prompt": prompt, "name": own_words(words)[:40], "task": f"lab-picture:{run.project['id']}",
-            "negative_prompt": looks.negative(look, NO_TEXT)}
+            "negative_prompt": scene.negative(words, looks.negative(look, NO_TEXT))}
     asp = aspect_from(shape)
     if asp:
         args["aspect_ratio"] = asp
@@ -479,7 +484,7 @@ def run(run) -> None:
         if tag_prompt.wants(pmodel, run):                    # 🏷 Illustrious / Pony read comma tags (Hermes prompt_style)
             if tagged is None:                               # same tags for Pony when Illustrious falls through
                 t_names = look + ([style] if style and not (look and looks.has_look_style(look)) else [])
-                t_look = [w for part in looks.parts(t_names) for w in part]
+                t_look = [w for part in looks.parts(t_names) for w in part] + scene.tag_words(words)
                 tagged = (*tag_prompt.write(run, writers(run), pmodel, t_mine, t_look, t_add, stage), pmodel)
                 run._record({"action": "tags", "why": "🏷 tag prompt for the anime model — your words kept at the end"
                              + (" (simple rules — no writer helped)" if tagged[1] == "rules" else f" (tags by {tagged[1].split('/')[-1]})"),

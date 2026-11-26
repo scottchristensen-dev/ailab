@@ -395,6 +395,15 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .looktab.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
   .lookchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .lookchips .tchip.more2 { background: none; border-style: dashed; }
+  .proddlg .prodbody { display: grid; gap: 10px; min-height: 220px; align-content: start; } .proddlg h4 { margin: 4px 0; font-size: 1.05rem; }
+  .proddlg .seg { margin-left: 0; align-self: start; } .proddlg .seg button { min-height: 44px; color: var(--text); font: inherit; cursor: pointer; }
+  .prodcrew { display: flex; gap: 10px; align-items: center; } .prodface { font-size: 2rem; line-height: 1; }
+  .prodlead img { height: 40px; border-radius: 6px; vertical-align: middle; margin-right: 6px; }
+  .prodextras { display: grid; gap: 6px; } .prodcount { min-width: 2ch; text-align: center; font-size: 1.2rem; }
+  .prodsample { display: flex; gap: 8px; } .prodsample figure { margin: 0; flex: 1 1 0; min-width: 0; } .prodsample img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  .prodsheet { display: grid; gap: 4px; }
+  .prodline { display: flex; gap: 8px; align-items: baseline; text-align: left; min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
+  .prodline b { flex: none; } .prodline span { color: var(--dim); overflow-wrap: anywhere; }
   .lookpicked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; }
   .looksaved select { flex: 1 1 200px; min-width: 0; } .looksaved input[type=text] { flex: 1 1 140px; min-width: 0; }
   .typerow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -2792,6 +2801,203 @@ function lookPicker(pid) {
   };
 }
 
+/* ---------- 🎬 Production (2026-11-26, Scott: "organizing a cast for a hollywood film … interviewed by the crew …
+   setting the scene"). One line under the idea box: 🎬 Scene: [Close-up shot ✕] [+3 extras ✕] [🎬 Cast & crew].
+   The sheet walks: 🎭 Casting (leads from the global cast, 0–4 extras the Lab designs — a description is optional) →
+   one crew question at a time (ready answers · write-in · 🎲 Crew decides) → 📋 Call sheet (tap a line to change it,
+   save it as a Scene). Lighting / mood / medium / style / colour / texture questions show the 🎨 Look's own tabs and
+   land in the Look line — one list, never two. Scene answers ride in the task as `Scene: q=answer · …` and
+   `Extras: n · description` lines, before the Look line, so 🔁 Make another and ✏️ Change it carry them.
+   🎞 Lens wall: an answer with a sample picture shows base → sample side by side. Catalog: ailab/scene.json. */
+let SCENE = null;
+async function sceneLoad(force) { if (!SCENE || force) { const r = await api("/api/scene"); if (r.ok) SCENE = r; } return SCENE; }
+const sceneSlug = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+const sceneClean = v => String(v || "").replace(/[\r\n·|]+/g, " ").replace(/\s+/g, " ").replace(/^[ .;,]+|[ .;,]+$/g, "").slice(0, 120);
+function sceneFromText(t) {
+  const out = { scene: [], extras: { n: 0, descs: [] } };
+  (String(t || "").match(/^Scene:.*$/gm) || []).forEach(l => l.replace(/^Scene:\s*/, "").split(/\s*[·|]\s*/).forEach(piece => {
+    const i = piece.indexOf("="), q = i > 0 ? piece.slice(0, i).trim().toLowerCase() : "note", v = sceneClean(i > 0 ? piece.slice(i + 1) : piece);
+    if (v) out.scene.push([q, v]); }));
+  const m = String(t || "").match(/^Extras:\s*(.*)$/m);
+  if (m) { const b = m[1].split(/\s*[·|]\s*/); out.extras = { n: Math.max(0, Math.min(4, parseInt(b[0], 10) || 0)), descs: b.slice(1).map(sceneClean).filter(Boolean) }; }
+  return out;
+}
+function sceneStrip(t) { return String(t || "").replace(/^(?:Scene|Extras):.*(?:\n|$)/gm, "").replace(/\n+$/, ""); }
+/* Returns { row, show(on), text(task) → task with the Scene/Extras lines, fromText(task), get() } */
+function productionPicker(p, look, ctl) {
+  const key = "prod." + p.id;
+  let cur = store.get(key, null) || { scene: [], extras: { n: 0, descs: [] } }, shown = false;
+  const row = h("div", { class: "lookrow", id: "agprod", role: "group", "aria-label": "Cast and scene", hidden: true });
+  const save = () => store.set(key, cur);
+  const has = () => cur.scene.length || cur.extras.n;
+  function paint() {
+    row.hidden = !shown;
+    if (!shown) return;
+    lookFill(row, h("span", { class: "tlead" }, "🎬 Scene:"),
+      ...cur.scene.map(([q, v], i) => h("button", { class: "lchip", type: "button", title: `Take ${v} off`, "aria-label": `Take ${v} off`,
+        onclick: () => { cur.scene.splice(i, 1); save(); paint(); } }, v, h("span", { "aria-hidden": "true" }, " ✕"))),
+      cur.extras.n ? h("button", { class: "lchip", type: "button", title: "Take the extras off", "aria-label": "Take the extras off",
+        onclick: () => { cur.extras = { n: 0, descs: [] }; save(); paint(); } }, `+${cur.extras.n} extra${cur.extras.n === 1 ? "" : "s"}`, h("span", { "aria-hidden": "true" }, " ✕")) : null,
+      has() ? null : h("span", { class: "note" }, "not set"),
+      h("button", { class: "btn lookbtn", type: "button", id: "agprodbtn", onclick: open }, has() ? "🎬 Change" : "🎬 Cast & crew"));
+  }
+  async function open() {
+    await Promise.all([sceneLoad(true), looksLoad(true)]);
+    if (!SCENE) return;
+    const video = (ctl.kinds() || []).includes("video");
+    const crew = Object.fromEntries(SCENE.crew.map(c => [c.id, c])), maxX = SCENE.max_extras || 4;
+    const lookTab = id => ((LOOKS && LOOKS.tabs) || []).find(t => t.id === id);
+    const lix = LOOKS ? lookIndex() : {}, maxLook = (LOOKS && LOOKS.max_total) || 8;
+    let ans = cur.scene.map(x => [...x]), ex = { n: cur.extras.n, descs: [...cur.extras.descs] }, lk = look.get();
+    let quick = store.get("prodquick", true), step = 0, all = false;
+    const qs = () => SCENE.questions.filter(q => (!q.kinds || (video && q.kinds.includes("video"))) && (!q.look || lookTab(q.look)) && (!quick || q.quick));
+    const steps = () => ["cast", ...qs().map(q => q.id), "sheet"];
+    const dlg = h("dialog", { class: "lookdlg proddlg", "aria-label": "Cast and crew" });
+    const body = h("div", { class: "prodbody" }), note = h("div", { class: "note", role: "status" }), foot = h("div", { class: "runbar" }), prog = h("span", { class: "note" });
+    const of = q => q.look ? lk.filter(n => lix[n.toLowerCase()] && lix[n.toLowerCase()].tab.id === q.look) : ans.filter(a => a[0] === q.id).map(a => a[1]);
+    function pick(q, name) {
+      note.textContent = "";
+      const mine = of(q), on = mine.some(v => v.toLowerCase() === name.toLowerCase());
+      if (q.look) {
+        const t = lookTab(q.look), max = t.max || 3;
+        if (on) lk = lk.filter(n => n.toLowerCase() !== name.toLowerCase());
+        else { if (max === 1 || mine.length >= max) lk = lk.filter(n => n !== mine[0]);
+          if (lk.length >= maxLook) { note.textContent = `✋ The 🎨 Look holds ${maxLook} picks — take one off first.`; return paintStep(); }
+          lk.push(name); }
+      } else {
+        const max = q.max || 1;
+        if (on) ans = ans.filter(a => !(a[0] === q.id && a[1].toLowerCase() === name.toLowerCase()));
+        else { if (mine.length >= max) { const drop = mine[0]; ans = ans.filter(a => !(a[0] === q.id && a[1] === drop)); } ans.push([q.id, name]); }
+      }
+      paintStep();
+    }
+    function sample(q, name) {                              /* 🎞 lens wall: base → this answer, when a sample has been made */
+      const sm = SCENE.samples || {}, f = (sm.have || {})[`${sceneSlug(q.look ? "look-" + q.look : q.id)}__${sceneSlug(name)}`];
+      if (!f) return null;
+      const pic = (file, cap) => h("figure", {}, h("img", { src: `/api/scene/sample?f=${encodeURIComponent(file)}`, alt: cap, loading: "lazy" }), h("figcaption", { class: "note" }, cap));
+      return h("div", { class: "prodsample" }, sm.base ? pic(sm.base, "Before") : null, pic(f, name));
+    }
+    function castStep() {
+      const leads = h("div", { class: "lookchips" }, h("span", { class: "note" }, "Loading the cast…"));
+      (async () => {
+        const x = await api(`/api/cast?project=${encodeURIComponent(p.id)}`);
+        if (!x.ok) { leads.replaceChildren(h("span", { class: "note" }, `${x.icon || "⚠️"} ${x.message || "The global cast isn't reachable."} Your words decide who is in it.`)); return; }
+        const ids = new Set((x.chosen || {}).ids || []), chars = x.characters || [];
+        leads.replaceChildren(...(chars.length ? chars.slice(0, 40).map(c => h("button", { class: "tchip prodlead" + (ids.has(c.id) ? " on" : ""), type: "button", "aria-pressed": String(ids.has(c.id)), title: c.brief || c.name,
+          onclick: async e => { e.currentTarget.disabled = true;
+            const r = await api(ids.has(c.id) ? "/api/cast/leave" : "/api/cast/use", { project: p.id, id: c.id });
+            note.textContent = r.ok ? (ids.has(c.id) ? `✕ ${c.name} is off the cast.` : `🎭 ${c.name} is a lead.`) : `${r.icon || "⚠️"} ${r.message || "Didn't work."}`;
+            if (ctl.castChanged) ctl.castChanged(); paintStep(); } },
+          c.anchor_path ? h("img", { src: `/api/cast/pic?path=${encodeURIComponent(c.anchor_path)}`, alt: "" }) : null, (ids.has(c.id) ? "✓ " : "") + c.name))
+          : [h("span", { class: "note" }, "No characters saved yet — ⭐ Make a character on any picture, or skip: your words decide who is in it.")]));
+      })();
+      const descs = h("div", { class: "prodextras" });
+      const paintX = () => {
+        count.textContent = String(ex.n);
+        descs.replaceChildren(...Array.from({ length: ex.n }, (_, i) => h("input", { type: "text", maxlength: 120, value: ex.descs[i] || "", "aria-label": `Extra ${i + 1} description (optional)`,
+          placeholder: `Extra ${i + 1} — leave empty and the Lab designs them`, oninput: e => { ex.descs[i] = e.target.value; } })));
+      };
+      const count = h("b", { class: "prodcount", "aria-live": "polite" }, "0");
+      const stepBtn = (d, label, aria) => h("button", { class: "btn", type: "button", "aria-label": aria, onclick: () => { ex.n = Math.max(0, Math.min(maxX, ex.n + d)); paintX(); } }, label);
+      const box = h("div", {}, h("h4", {}, "🎭 Leads — tap who stars"), leads,
+        h("h4", {}, `🧑‍🤝‍🧑 Extras — background people the Lab makes (0–${maxX})`),
+        h("div", { class: "runbar" }, stepBtn(-1, "−", "One extra fewer"), count, stepBtn(1, "+", "One extra more"), h("span", { class: "note" }, "They stay behind the lead and each looks different.")), descs);
+      paintX();
+      return box;
+    }
+    function qStep(q) {
+      const c = crew[q.crew] || { icon: "🎬", label: "Crew" }, mine = of(q), t = q.look ? lookTab(q.look) : null;
+      const items = (t ? t.items : q.items) || [], few = innerWidth < 700 ? 6 : 9, list = all ? items : items.slice(0, few);
+      const max = t ? (t.max || 3) : (q.max || 1);
+      const typed = mine.filter(v => !items.some(it => it.n.toLowerCase() === v.toLowerCase()));
+      const own = h("input", { type: "text", maxlength: 120, placeholder: "✏️ Or say it your way", "aria-label": `Your own answer for ${q.label}` });
+      const add = () => { const v = sceneClean(own.value); if (v) { own.value = ""; pick(q, v); } };
+      own.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+      const last = mine[mine.length - 1];
+      return h("div", {}, h("div", { class: "prodcrew" }, h("span", { class: "prodface", "aria-hidden": "true" }, c.icon), h("div", {}, h("div", { class: "note" }, `${c.label} asks · ${q.label}`), h("h4", {}, q.ask))),
+        q.hint ? h("div", { class: "note" }, q.hint) : null,
+        t ? h("div", { class: "note" }, `🎨 These are your Look's ${t.label} picks — one list, shared.`) : null,
+        h("div", { class: "lookchips" }, ...list.map(it => { const on = mine.some(v => v.toLowerCase() === it.n.toLowerCase());
+            return h("button", { class: "tchip" + (on ? " on" : ""), type: "button", "aria-pressed": String(on), title: it.p || it.n, onclick: () => pick(q, it.n) }, (on ? "✓ " : "") + it.n); }),
+          ...typed.map(v => h("button", { class: "tchip on", type: "button", "aria-pressed": "true", title: "Your own words — tap to take off", onclick: () => pick(q, v) }, "✓ ✏️ " + v)),
+          items.length > few ? h("button", { class: "tchip more2", type: "button", onclick: () => { all = !all; paintStep(); } }, all ? "▴ Fewer" : `▾ Show all ${items.length}`) : null,
+          h("span", { class: "note looklimit" }, max === 1 ? "Pick 1" : `Up to ${max}`)),
+        h("div", { class: "runbar" }, own, h("button", { class: "btn", type: "button", onclick: add }, "➕ Add")),
+        last ? sample(q, last) : null);
+    }
+    function sheet() {
+      const line = (label, vals, i) => h("button", { class: "prodline", type: "button", title: "Tap to change", onclick: () => { step = i; all = false; paintStep(); } },
+        h("b", {}, label), h("span", {}, vals.length ? vals.join(LOOK_SEP) : "🎲 crew decides"));
+      const st = steps(), sv = SCENE.saved || [];
+      const savedSel = h("select", { "aria-label": "Saved scenes" }, h("option", { value: "" }, sv.length ? `⭐ Saved scenes (${sv.length})` : "No saved scenes yet"), ...sv.map(s => h("option", { value: s.name }, s.name)));
+      const nameIn = h("input", { type: "text", placeholder: "Name this scene", "aria-label": "Name for this scene", maxlength: 40 });
+      savedSel.onchange = () => { const s = sv.find(x => x.name === savedSel.value); if (!s) return;
+        ans = (s.scene || []).map(x => [...x]); ex = { n: (s.extras || {}).n || 0, descs: [...((s.extras || {}).descs || [])] }; if ((s.look || []).length) lk = [...s.look];
+        note.textContent = `⭐ Using “${s.name}”.`; paintStep(); };
+      const saveBtn = h("button", { class: "btn", type: "button", onclick: async () => {
+        const r = await api("/api/scene/save", { name: nameIn.value, scene: ans, extras: ex, look: lk });
+        if (!r.ok) { note.textContent = `${r.icon || "⚠️"} ${r.message || "Couldn't save."}`; return; }
+        SCENE.saved = r.saved; note.textContent = `💾 Saved “${nameIn.value.trim()}”.`; paintStep(); } }, "💾 Save");
+      const delBtn = h("button", { class: "btn", type: "button", title: "Delete the saved scene picked on the left", onclick: async () => {
+        if (!savedSel.value) { note.textContent = "Pick a saved scene first."; return; }
+        const r = await api("/api/scene/delete", { name: savedSel.value }); if (r.ok) { SCENE.saved = r.saved; note.textContent = "🗑 Deleted."; paintStep(); } } }, "🗑");
+      const other = ans.filter(a => !SCENE.questions.some(q => q.id === a[0])).map(a => a[1]);
+      return h("div", {}, h("h4", {}, "📋 Call sheet"),
+        h("div", { class: "prodsheet" }, line("🧑‍🤝‍🧑 Extras", ex.n ? [`${ex.n}`, ...ex.descs.slice(0, ex.n).map(sceneClean).filter(Boolean)] : ["none"], 0),
+          ...qs().map(q => line(`${(crew[q.crew] || {}).icon || ""} ${q.label}`, of(q), st.indexOf(q.id))),
+          other.length ? h("div", { class: "note" }, `Also kept: ${other.join(LOOK_SEP)}`) : null),
+        quick ? h("div", { class: "note" }, "Quick interview — switch to Full for lens, depth of field, composition, weather and more.") : null,
+        h("div", { class: "runbar looksaved" }, savedSel, delBtn, nameIn, saveBtn));
+    }
+    const done = () => {
+      ex.descs = ex.descs.slice(0, ex.n).map(sceneClean);
+      while (ex.descs.length && !ex.descs[ex.descs.length - 1]) ex.descs.pop();
+      const box = ctl.task();
+      if (box && !box.value.trim()) {                      /* empty idea box: the Director's answers become his words */
+        const lead = ans.filter(a => ["subject", "action", "setting"].includes(a[0]));
+        if (lead.length) { box.value = lead.map(a => a[1]).join(", "); if (box.oninput) box.oninput(); ans = ans.filter(a => !lead.includes(a)); }
+      }
+      cur = { scene: ans, extras: ex }; save(); look.set(lk); paint(); dlg.close();
+    };
+    function paintStep() {
+      const st = steps(); step = Math.max(0, Math.min(st.length - 1, step));
+      const id = st[step], q = SCENE.questions.find(x => x.id === id);
+      prog.textContent = `${step + 1} of ${st.length}`;
+      lookFill(body, id === "cast" ? castStep() : id === "sheet" ? sheet() : qStep(q));
+      const go = d => () => { step += d; all = false; note.textContent = ""; paintStep(); };
+      lookFill(foot, step > 0 ? h("button", { class: "btn", type: "button", onclick: go(-1) }, "◀ Back") : null,
+        q ? h("button", { class: "btn", type: "button", title: "Skip this one — the crew (the writer model) decides", onclick: () => {
+          if (q.look) lk = lk.filter(n => !(lix[n.toLowerCase()] && lix[n.toLowerCase()].tab.id === q.look)); else ans = ans.filter(a => a[0] !== q.id);
+          go(1)(); } }, "🎲 Crew decides") : null,
+        id !== "sheet" ? h("button", { class: "btn pri", type: "button", onclick: go(1) }, "Next ▶") : h("button", { class: "btn pri", type: "submit" }, "✅ Use this scene ⭐"),
+        id !== "sheet" ? h("button", { class: "btn", type: "button", title: "Stop here — the crew fills in the rest", onclick: () => { step = st.length - 1; paintStep(); } }, "📋 Call sheet")
+          : h("button", { class: "btn", type: "button", onclick: () => { ans = []; ex = { n: 0, descs: [] }; note.textContent = "Cleared — your 🎨 Look is untouched."; paintStep(); } }, "Clear all"));
+    }
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "Interview length" });
+    const paintSeg = () => lookFill(seg, ...[[true, "⚡ Quick ⭐"], [false, "🎬 Full"]].map(([v, label]) => h("button", { type: "button", "aria-pressed": String(quick === v),
+      onclick: () => { const id = steps()[step]; quick = v; store.set("prodquick", v); const i = steps().indexOf(id); step = i < 0 ? (id === "sheet" ? steps().length - 1 : 0) : i; paintSeg(); paintStep(); } }, label)));
+    dlg.append(h("form", { method: "dialog", onsubmit: e => { e.preventDefault(); done(); } },
+      h("div", { class: "lookhead" }, h("h3", {}, "🎬 Cast & crew"), prog, h("button", { class: "btn", type: "button", "aria-label": "Close without changes", onclick: () => dlg.close() }, "✕")),
+      seg, body, note, foot));
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+    document.body.append(dlg); paintSeg(); paintStep(); dlg.showModal();
+  }
+  paint();
+  return {
+    row,
+    get: () => ({ scene: cur.scene.map(x => [...x]), extras: { n: cur.extras.n, descs: [...cur.extras.descs] } }),
+    show(on) { if (shown !== !!on) { shown = !!on; paint(); } },
+    fromText(t) { const x = sceneFromText(t); if (x.scene.length || x.extras.n) { cur = x; save(); paint(); } },
+    text(t) {
+      if (!shown || !has() || /^(Scene|Extras):/m.test(t)) return t;
+      const sc = cur.scene.length ? `\nScene: ${cur.scene.map(([q, v]) => `${q}=${v}`).join(LOOK_SEP)}` : "";
+      const xt = cur.extras.n ? `\nExtras: ${[cur.extras.n, ...cur.extras.descs.filter(Boolean)].join(LOOK_SEP)}` : "";
+      return `${String(t).replace(/\s+$/, "")}${sc}${xt}`;
+    },
+  };
+}
+
 /* ---------- 🏃 Motion Presets (2026-11-25, Scott: "saved presets of motions, movements and interactions between 2–10
    participants … tap one and it goes into the prompt"). One line under the idea box, like 🎨 Look:
    🏃 Motion: [Bench spot · Mara + Jun ✕] [High five · Mara + Jun ✕] [🏃 Add] [⏱ Timeline] — Add opens the library sheet
@@ -3444,6 +3650,7 @@ function agentView(wb) {
   function typePicked() { const st = tstate(); return st.manual ? st.ids : ctypeGuess(task.value); }
   const typeRow = h("div", { class: "typerow", id: "agtypes", role: "group", "aria-label": "What are you making?" });
   const look = lookPicker(p.id);                         /* 🎨 shows only while 🖼 Image is picked */
+  const prod = productionPicker(p, look, { kinds: () => typePicked(), task: () => task });   /* 🎬 cast + crew interview (2026-11-26) */
   const motion = motionPicker(p, { start: (...a) => startWith(...a), idea: () => task.value });   /* 🏃 Motion Presets */
   const src = sourcePicker(p, () => { const on = typePicked(); if (!on.includes("image")) { store.set(tkey, { ids: on.concat("image"), manual: true }); paintTypes(); suggest(); } task.focus(); });
   let typesOpen = false;                                   /* phones: all chips shown only after ▾ All types */
@@ -3464,6 +3671,7 @@ function agentView(wb) {
     capGlow();
     look.show(on.includes("image") || on.includes("video"));   /* 🎬 2026-11-25 (Scott: "I need access to the mood/theme options") */
     motion.show(on.includes("image") || on.includes("video"));
+    prod.show(on.includes("image") || on.includes("video"));
   }
   /* 👉 🎥 Capture (Lab capture C2, Scott 2026-11-25 "make where I type glow"): with 🎥 on, the box glows until he has
      typed a sentence, then ▶ Start glows. Nothing glows while a run is going. */
@@ -3709,7 +3917,7 @@ function agentView(wb) {
   };
   async function doStart(model) {
     startBtn.disabled = true;
-    const r = await api("/api/agent/start", { project: p.id, provider: prov, model: model || modelSel.value, task: look.text(task.value), ask_first: askFirst.checked, ctypes: typePicked(), batch: batchReq() });
+    const r = await api("/api/agent/start", { project: p.id, provider: prov, model: model || modelSel.value, task: look.text(prod.text(task.value)), ask_first: askFirst.checked, ctypes: typePicked(), batch: batchReq() });
     if (!r.ok) { startBtn.disabled = false; status.textContent = `${r.icon || "⚠️"} ${r.message || "Didn't start."}`; return; }
     store.set("agrun." + p.id, r.run.id); paint(r.run); paintLive();
   };
@@ -3723,7 +3931,8 @@ function agentView(wb) {
     const cw = changeWords(text), pend = cw ? { parent: lastShown ? lastShown.id : "", before: chgHint || runFiles(lastShown), change: cw } : null;
     chgHint = null;
     const lk = lookFromText(text); if (lk.length) look.set(lk);      /* 🎨 the Look rides along; the box stays your words */
-    task.value = lookStrip(text); task.oninput();
+    prod.fromText(text);                                             /* 🎬 the Scene and extras ride along the same way */
+    task.value = sceneStrip(lookStrip(text)); task.oninput();
     if (ids) store.set(tkey, { ids, manual: true });
     paintTypes();
     const r = await api("/api/agent/start", { project: p.id, provider: prov, model: modelSel.value, task: text, ask_first: !!ask, ctypes: ids || typePicked(), batch: batch || null });
@@ -3731,9 +3940,9 @@ function agentView(wb) {
     if (pend) store.set("chg." + r.run.id, pend);                /* 🔁 the Stage asks "did the change work?" when it's done */
     store.set("agrun." + p.id, r.run.id); paint(r.run); return r;
   }
-  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, look.row, motion.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow };
+  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow };
   return [projectRow(), h("section", { class: "agent" },
-    typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, look.row, motion.row, hint, batchRow, repoRow, goals,
+    typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, prod.row, look.row, motion.row, hint, batchRow, repoRow, goals,
     h("div", { class: "runbar" }, startBtn, src.btn, stopBtn, newBtn, askRow, held,
       S.flags.preview ? h("button", { class: "btn", onclick: () => go("preview") }, "👁 Preview") : null),
     cenCard, liveRow, status, final, steps,

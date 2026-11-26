@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from . import (__version__, agent, compare, config, livepage, memory, notify, preview, promptbuilder, repos, review, ship, creation,
                robotcheck, roster, store, guardlink)
 from . import looks
+from . import scene
 from . import video as videomod             # 🛤 video paths (2026-11-24)
 from .keys import KeyMissing
 from .mcp_client import HermesRefused
@@ -1563,6 +1564,12 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(lambda: (200, {"ok": True, "types": creation.public()}))
             if u.path == "/api/looks":                     # 🎨 picture Looks catalog + saved + last (2026-11-24)
                 return self._run(lambda: (200, looks.public()))
+            if u.path == "/api/scene":                     # 🎬 Production: crew questions + saved Scenes + lens-wall samples
+                return self._run(lambda: (200, scene.public()))
+            if u.path == "/api/scene/sample":              # 🎞 one lens-wall picture — only inside the samples folder
+                fp = scene.sample_file(str((q.get("f") or [""])[0]))
+                ct = {".png": "image/png", ".webp": "image/webp"}.get(fp.suffix.lower(), "image/jpeg") if fp else ""
+                return self._send(200, fp.read_bytes(), ct) if fp else self._send(404, b"No sample yet.", "text/plain; charset=utf-8")
             if u.path == "/api/roster":
                 return self._run(app.roster, q)
             if u.path == "/api/where":                     # 📍 where a project's files really are (2026-11-24)
@@ -1799,6 +1806,10 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, "styles_" + p.rsplit("/", 1)[1]), b)
             if p == "/api/looks/save":
                 return self._run(lambda: (200, looks.save(b.get("name"), b.get("look") if isinstance(b.get("look"), list) else [])))
+            if p == "/api/scene/save":
+                return self._run(lambda: (200, scene.save(b.get("name"), b)))
+            if p == "/api/scene/delete":
+                return self._run(lambda: (200, scene.delete(str(b.get("name") or ""))))
             if p == "/api/looks/delete":
                 return self._run(lambda: (200, looks.delete(str(b.get("name") or ""))))
             if p == "/api/autosave":

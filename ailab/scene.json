@@ -1,0 +1,852 @@
+{
+ "_about": "🎬 Production crew interview (2026-11-26). n = name on the chip, p = words sent to the model. to = front (right after Scott's words) | tail | neg (negative prompt) | sound (video only). look = this question's chips ARE that 🎨 Look tab (one list, answers land in the Look). Override in <lab home>/scene.json (a question with the same id replaces this one; off:true hides it).",
+ "max_extras": 4,
+ "crew": [
+  {
+   "id": "director",
+   "icon": "🎬",
+   "label": "Director"
+  },
+  {
+   "id": "location",
+   "icon": "📍",
+   "label": "Location scout"
+  },
+  {
+   "id": "dp",
+   "icon": "🎥",
+   "label": "Camera (DP)"
+  },
+  {
+   "id": "gaffer",
+   "icon": "💡",
+   "label": "Gaffer"
+  },
+  {
+   "id": "art",
+   "icon": "🎨",
+   "label": "Art department"
+  },
+  {
+   "id": "sound",
+   "icon": "🎙",
+   "label": "Sound"
+  },
+  {
+   "id": "script",
+   "icon": "📋",
+   "label": "Script supervisor"
+  }
+ ],
+ "questions": [
+  {
+   "id": "subject",
+   "crew": "director",
+   "label": "Subject",
+   "ask": "Who or what is this shot about?",
+   "to": "front",
+   "max": 1,
+   "quick": true,
+   "hint": "Skip this if your idea box already says it.",
+   "items": [
+    {
+     "n": "The lead alone",
+     "p": "the lead character alone in the frame"
+    },
+    {
+     "n": "The lead among the extras",
+     "p": "the lead character in focus with the others around"
+    },
+    {
+     "n": "Two leads together",
+     "p": "the two lead characters together"
+    },
+    {
+     "n": "The whole cast as a group",
+     "p": "the whole cast together as a group"
+    },
+    {
+     "n": "The place itself",
+     "p": "the place itself is the subject, no person in focus"
+    },
+    {
+     "n": "One object up close",
+     "p": "a single object is the subject, shown up close"
+    }
+   ]
+  },
+  {
+   "id": "action",
+   "crew": "director",
+   "label": "Action",
+   "ask": "What is happening?",
+   "to": "front",
+   "max": 2,
+   "quick": true,
+   "hint": "For saved moves between people, use 🏃 Motion.",
+   "items": [
+    {
+     "n": "Standing still facing us",
+     "p": "standing still, facing the camera"
+    },
+    {
+     "n": "Walking toward us",
+     "p": "walking toward the camera"
+    },
+    {
+     "n": "Walking away",
+     "p": "walking away from the camera"
+    },
+    {
+     "n": "Looking back over a shoulder",
+     "p": "looking back over one shoulder"
+    },
+    {
+     "n": "Sitting",
+     "p": "sitting"
+    },
+    {
+     "n": "Leaning on a wall",
+     "p": "leaning against a wall"
+    },
+    {
+     "n": "Running",
+     "p": "running"
+    },
+    {
+     "n": "Dancing",
+     "p": "dancing"
+    },
+    {
+     "n": "Reaching out a hand",
+     "p": "reaching a hand out toward the camera"
+    },
+    {
+     "n": "Laughing",
+     "p": "laughing"
+    },
+    {
+     "n": "Lost in thought",
+     "p": "lost in thought, gazing away"
+    },
+    {
+     "n": "Lying down",
+     "p": "lying down"
+    }
+   ]
+  },
+  {
+   "id": "setting",
+   "crew": "location",
+   "label": "Setting",
+   "ask": "Where are we?",
+   "to": "front",
+   "max": 1,
+   "quick": true,
+   "items": [
+    {
+     "n": "City street",
+     "p": "set on a city street"
+    },
+    {
+     "n": "Neon city at night",
+     "p": "set in a neon-lit city at night"
+    },
+    {
+     "n": "Forest",
+     "p": "set in a forest"
+    },
+    {
+     "n": "Beach",
+     "p": "set on a beach"
+    },
+    {
+     "n": "Mountain trail",
+     "p": "set on a mountain trail"
+    },
+    {
+     "n": "Desert",
+     "p": "set in a desert"
+    },
+    {
+     "n": "Bedroom",
+     "p": "set in a bedroom"
+    },
+    {
+     "n": "Kitchen",
+     "p": "set in a kitchen"
+    },
+    {
+     "n": "Café",
+     "p": "set in a café"
+    },
+    {
+     "n": "Rooftop",
+     "p": "set on a rooftop"
+    },
+    {
+     "n": "Bus stop",
+     "p": "set at a bus stop"
+    },
+    {
+     "n": "Empty studio backdrop",
+     "p": "set against a plain studio backdrop"
+    },
+    {
+     "n": "Dreamlike void",
+     "p": "set in a dreamlike empty world"
+    },
+    {
+     "n": "Castle hall",
+     "p": "set in a castle hall"
+    },
+    {
+     "n": "Spaceship interior",
+     "p": "set inside a spaceship"
+    }
+   ]
+  },
+  {
+   "id": "time",
+   "crew": "location",
+   "label": "Time of day",
+   "ask": "What time of day is it?",
+   "to": "tail",
+   "max": 1,
+   "items": [
+    {
+     "n": "Dawn",
+     "p": "at dawn"
+    },
+    {
+     "n": "Morning",
+     "p": "morning light"
+    },
+    {
+     "n": "Midday",
+     "p": "at midday"
+    },
+    {
+     "n": "Late afternoon",
+     "p": "late afternoon"
+    },
+    {
+     "n": "Sunset",
+     "p": "at sunset"
+    },
+    {
+     "n": "Dusk",
+     "p": "at dusk"
+    },
+    {
+     "n": "Night",
+     "p": "at night"
+    },
+    {
+     "n": "Midnight",
+     "p": "at midnight"
+    }
+   ]
+  },
+  {
+   "id": "weather",
+   "crew": "location",
+   "label": "Weather and atmosphere",
+   "ask": "What is the air doing?",
+   "to": "tail",
+   "max": 2,
+   "items": [
+    {
+     "n": "Clear",
+     "p": "clear air"
+    },
+    {
+     "n": "Light rain",
+     "p": "light rain"
+    },
+    {
+     "n": "Heavy rain",
+     "p": "heavy rain"
+    },
+    {
+     "n": "Fog",
+     "p": "thick fog"
+    },
+    {
+     "n": "Mist",
+     "p": "soft mist"
+    },
+    {
+     "n": "Snow",
+     "p": "falling snow"
+    },
+    {
+     "n": "Storm",
+     "p": "storm clouds and wind"
+    },
+    {
+     "n": "Wind",
+     "p": "strong wind moving hair and cloth"
+    },
+    {
+     "n": "Heat haze",
+     "p": "heat haze"
+    },
+    {
+     "n": "Smoke",
+     "p": "drifting smoke"
+    },
+    {
+     "n": "Dust",
+     "p": "dust hanging in the air"
+    },
+    {
+     "n": "Falling petals",
+     "p": "petals falling through the air"
+    }
+   ]
+  },
+  {
+   "id": "shot",
+   "crew": "dp",
+   "label": "Shot type",
+   "ask": "How close are we?",
+   "to": "tail",
+   "max": 1,
+   "quick": true,
+   "items": [
+    {
+     "n": "Extreme close-up",
+     "p": "extreme close-up"
+    },
+    {
+     "n": "Close-up shot",
+     "p": "close-up shot"
+    },
+    {
+     "n": "Medium close-up",
+     "p": "medium close-up, chest up"
+    },
+    {
+     "n": "Waist-up shot",
+     "p": "medium shot, waist up"
+    },
+    {
+     "n": "Cowboy shot",
+     "p": "cowboy shot, mid-thigh up"
+    },
+    {
+     "n": "Head-to-toe shot",
+     "p": "full shot, whole body head to toe"
+    },
+    {
+     "n": "Wide establishing shot",
+     "p": "wide establishing shot"
+    },
+    {
+     "n": "Extreme wide shot",
+     "p": "extreme wide shot, tiny figure in a huge place"
+    },
+    {
+     "n": "Over-the-shoulder",
+     "p": "over-the-shoulder shot"
+    },
+    {
+     "n": "Point of view",
+     "p": "first-person point-of-view shot"
+    },
+    {
+     "n": "Two-shot",
+     "p": "two-shot, both people in frame"
+    }
+   ]
+  },
+  {
+   "id": "angle",
+   "crew": "dp",
+   "label": "Camera angle",
+   "ask": "Where is the camera looking from?",
+   "to": "tail",
+   "max": 1,
+   "quick": true,
+   "items": [
+    {
+     "n": "Eye level",
+     "p": "eye-level camera"
+    },
+    {
+     "n": "Looking up at them",
+     "p": "low-angle shot looking up"
+    },
+    {
+     "n": "Looking down at them",
+     "p": "high-angle shot looking down"
+    },
+    {
+     "n": "Straight overhead",
+     "p": "overhead top-down shot"
+    },
+    {
+     "n": "Ground level",
+     "p": "worm's-eye view from the ground"
+    },
+    {
+     "n": "Dutch tilt",
+     "p": "dutch angle, tilted horizon"
+    },
+    {
+     "n": "From behind",
+     "p": "seen from behind"
+    },
+    {
+     "n": "Side profile",
+     "p": "side profile view"
+    },
+    {
+     "n": "Three-quarter view",
+     "p": "three-quarter view"
+    }
+   ]
+  },
+  {
+   "id": "lens",
+   "crew": "dp",
+   "label": "Lens",
+   "ask": "Which lens?",
+   "to": "tail",
+   "max": 1,
+   "items": [
+    {
+     "n": "14mm ultra-wide",
+     "p": "14mm ultra-wide lens, stretched perspective"
+    },
+    {
+     "n": "24mm wide",
+     "p": "24mm wide lens"
+    },
+    {
+     "n": "35mm",
+     "p": "35mm lens"
+    },
+    {
+     "n": "50mm natural",
+     "p": "50mm lens, natural perspective"
+    },
+    {
+     "n": "85mm portrait",
+     "p": "85mm portrait lens, flattering compression"
+    },
+    {
+     "n": "135mm",
+     "p": "135mm telephoto lens, compressed background"
+    },
+    {
+     "n": "200mm long lens",
+     "p": "200mm long lens, strongly compressed background"
+    },
+    {
+     "n": "Macro lens",
+     "p": "macro lens, tiny details large"
+    },
+    {
+     "n": "Fisheye",
+     "p": "fisheye lens"
+    },
+    {
+     "n": "Anamorphic",
+     "p": "anamorphic lens, oval bokeh, horizontal flares"
+    },
+    {
+     "n": "Tilt-shift",
+     "p": "tilt-shift lens, miniature look"
+    }
+   ]
+  },
+  {
+   "id": "dof",
+   "crew": "dp",
+   "label": "Depth of field",
+   "ask": "What is sharp and what is soft?",
+   "to": "tail",
+   "max": 1,
+   "items": [
+    {
+     "n": "Blurred background",
+     "p": "shallow depth of field, background blurred"
+    },
+    {
+     "n": "Everything sharp",
+     "p": "deep focus, everything sharp front to back"
+    },
+    {
+     "n": "Bokeh lights",
+     "p": "soft round bokeh lights behind"
+    },
+    {
+     "n": "Blurred foreground",
+     "p": "out-of-focus foreground, sharp subject"
+    },
+    {
+     "n": "Rack focus",
+     "p": "rack focus from foreground to the subject"
+    }
+   ]
+  },
+  {
+   "id": "composition",
+   "crew": "dp",
+   "label": "Composition",
+   "ask": "How is the frame arranged?",
+   "to": "tail",
+   "max": 2,
+   "items": [
+    {
+     "n": "Rule of thirds",
+     "p": "rule-of-thirds composition"
+    },
+    {
+     "n": "Centered",
+     "p": "subject centered"
+    },
+    {
+     "n": "Symmetrical",
+     "p": "symmetrical composition"
+    },
+    {
+     "n": "Leading lines",
+     "p": "leading lines toward the subject"
+    },
+    {
+     "n": "Frame within a frame",
+     "p": "framed through a doorway or window"
+    },
+    {
+     "n": "Diagonal",
+     "p": "strong diagonal composition"
+    },
+    {
+     "n": "Foreground interest",
+     "p": "foreground objects framing the subject"
+    },
+    {
+     "n": "Tight crop",
+     "p": "tight crop"
+    },
+    {
+     "n": "Layered depth",
+     "p": "layered foreground, midground and background"
+    }
+   ]
+  },
+  {
+   "id": "negspace",
+   "crew": "dp",
+   "label": "Negative space",
+   "ask": "How much empty space around them?",
+   "to": "tail",
+   "max": 1,
+   "items": [
+    {
+     "n": "Lots of empty space",
+     "p": "large empty negative space around the subject"
+    },
+    {
+     "n": "Empty sky above",
+     "p": "subject low in frame under a large empty sky"
+    },
+    {
+     "n": "Empty space on the left",
+     "p": "subject on the right, empty space on the left"
+    },
+    {
+     "n": "Empty space on the right",
+     "p": "subject on the left, empty space on the right"
+    },
+    {
+     "n": "Fills the frame",
+     "p": "subject fills the frame"
+    }
+   ]
+  },
+  {
+   "id": "motion",
+   "crew": "dp",
+   "label": "Camera motion",
+   "ask": "Does the camera move?",
+   "to": "tail",
+   "max": 1,
+   "kinds": [
+    "video"
+   ],
+   "items": [
+    {
+     "n": "Static camera",
+     "p": "static locked-off camera"
+    },
+    {
+     "n": "Slow push-in",
+     "p": "slow push-in toward the subject"
+    },
+    {
+     "n": "Pull back",
+     "p": "camera slowly pulls back"
+    },
+    {
+     "n": "Pan left",
+     "p": "camera pans left"
+    },
+    {
+     "n": "Pan right",
+     "p": "camera pans right"
+    },
+    {
+     "n": "Tilt up",
+     "p": "camera tilts up"
+    },
+    {
+     "n": "Orbit",
+     "p": "camera orbits around the subject"
+    },
+    {
+     "n": "Handheld",
+     "p": "handheld camera, slight shake"
+    },
+    {
+     "n": "Tracking shot",
+     "p": "tracking shot following the subject"
+    },
+    {
+     "n": "Crane up",
+     "p": "crane shot rising up"
+    },
+    {
+     "n": "Slow motion",
+     "p": "slow motion"
+    },
+    {
+     "n": "Time-lapse",
+     "p": "time-lapse"
+    }
+   ]
+  },
+  {
+   "id": "lighting",
+   "crew": "gaffer",
+   "label": "Lighting",
+   "ask": "How do we light it?",
+   "look": "light",
+   "quick": true
+  },
+  {
+   "id": "mood",
+   "crew": "art",
+   "label": "Mood",
+   "ask": "What should it feel like?",
+   "look": "mood",
+   "quick": true
+  },
+  {
+   "id": "medium",
+   "crew": "art",
+   "label": "Medium",
+   "ask": "What is it made with?",
+   "look": "medium"
+  },
+  {
+   "id": "style",
+   "crew": "art",
+   "label": "Style",
+   "ask": "Which art style?",
+   "look": "style"
+  },
+  {
+   "id": "palette",
+   "crew": "art",
+   "label": "Color palette",
+   "ask": "Which colours?",
+   "look": "colour"
+  },
+  {
+   "id": "texture",
+   "crew": "art",
+   "label": "Texture",
+   "ask": "What surface finish?",
+   "look": "finish"
+  },
+  {
+   "id": "reference",
+   "crew": "art",
+   "label": "Reference style",
+   "ask": "Anyone's work to look like? (name an artist, photographer or director)",
+   "to": "tail",
+   "max": 2,
+   "hint": "Type any name in the box.",
+   "items": [
+    {
+     "n": "Rembrandt",
+     "p": "in the style of Rembrandt"
+    },
+    {
+     "n": "Caravaggio",
+     "p": "in the style of Caravaggio"
+    },
+    {
+     "n": "Vermeer",
+     "p": "in the style of Vermeer"
+    },
+    {
+     "n": "Monet",
+     "p": "in the style of Claude Monet"
+    },
+    {
+     "n": "Van Gogh",
+     "p": "in the style of Vincent van Gogh"
+    },
+    {
+     "n": "Hokusai",
+     "p": "in the style of Hokusai"
+    },
+    {
+     "n": "Mucha",
+     "p": "in the style of Alphonse Mucha"
+    },
+    {
+     "n": "Klimt",
+     "p": "in the style of Gustav Klimt"
+    },
+    {
+     "n": "Film noir still",
+     "p": "like a 1940s film noir still"
+    },
+    {
+     "n": "1970s film still",
+     "p": "like a 1970s film still"
+    }
+   ]
+  },
+  {
+   "id": "audio_mood",
+   "crew": "sound",
+   "label": "Audio mood",
+   "ask": "What do we hear?",
+   "to": "sound",
+   "max": 2,
+   "kinds": [
+    "video"
+   ],
+   "items": [
+    {
+     "n": "Silent",
+     "p": "no sound"
+    },
+    {
+     "n": "Soft ambient",
+     "p": "soft ambient sound"
+    },
+    {
+     "n": "Tense drone",
+     "p": "low tense drone"
+    },
+    {
+     "n": "Warm acoustic",
+     "p": "warm acoustic music"
+    },
+    {
+     "n": "Epic orchestral",
+     "p": "epic orchestral music"
+    },
+    {
+     "n": "Lo-fi beat",
+     "p": "lo-fi beat"
+    },
+    {
+     "n": "Rain and city hum",
+     "p": "rain and distant city hum"
+    },
+    {
+     "n": "Nature sounds",
+     "p": "birdsong and wind"
+    },
+    {
+     "n": "Eerie quiet",
+     "p": "eerie near-silence"
+    }
+   ]
+  },
+  {
+   "id": "audio_clarity",
+   "crew": "sound",
+   "label": "Audio clarity",
+   "ask": "How clean is the sound?",
+   "to": "sound",
+   "max": 1,
+   "kinds": [
+    "video"
+   ],
+   "items": [
+    {
+     "n": "Clean studio sound",
+     "p": "clean, close studio sound"
+    },
+    {
+     "n": "Natural room sound",
+     "p": "natural room sound"
+    },
+    {
+     "n": "Distant and muffled",
+     "p": "distant, muffled sound"
+    },
+    {
+     "n": "Old tape",
+     "p": "old tape hiss, lo-fi"
+    },
+    {
+     "n": "Echoing hall",
+     "p": "echoing in a large hall"
+    }
+   ]
+  },
+  {
+   "id": "keepout",
+   "crew": "script",
+   "label": "Keep out",
+   "ask": "What must stay out of the shot?",
+   "to": "neg",
+   "max": 4,
+   "items": [
+    {
+     "n": "Other people",
+     "p": "extra people, crowd, bystanders"
+    },
+    {
+     "n": "Signs and writing",
+     "p": "signs, writing, letters"
+    },
+    {
+     "n": "Cars",
+     "p": "cars, vehicles"
+    },
+    {
+     "n": "Modern objects",
+     "p": "modern objects, phones, electronics"
+    },
+    {
+     "n": "Blur",
+     "p": "blurry, out of focus"
+    },
+    {
+     "n": "Clutter",
+     "p": "clutter, mess"
+    },
+    {
+     "n": "Bright colours",
+     "p": "bright saturated colours"
+    },
+    {
+     "n": "Harsh shadows",
+     "p": "harsh shadows"
+    }
+   ]
+  }
+ ]
+}

@@ -202,7 +202,7 @@ class Page(Base):
 def _page():
     assert "lookFill(row," in HTML and "function lookPicker(pid)" in HTML and 'id: "aglook"' in HTML
     assert "look.show(on.includes(\"image\") || on.includes(\"video\"))" in HTML   # while 🖼 Image or 🎬 Video is picked (2026-11-25)
-    assert "task: look.text(task.value)" in HTML                              # ▶ Start adds the Look line
+    assert "task: look.text(prod.text(task.value))" in HTML                   # ▶ Start adds the Scene lines, then the Look line
     assert "const lk = lookFromText(text); if (lk.length) look.set(lk)" in HTML   # Make another / Change it bring it back
     assert HTML.count('.split("\\nLook:")[0]') == 2
     assert HTML.count("`\\nLook: ${last.look.join(LOOK_SEP)}`") == 2

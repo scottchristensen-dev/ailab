@@ -141,7 +141,7 @@ def with_variation(task: str, v: str) -> str:
     if not v:
         return task
     lines = task.split("\n")
-    i = next((n for n, ln in enumerate(lines) if re.match(r"^(Style|Shape|Look|Change):", ln)), len(lines))
+    i = next((n for n, ln in enumerate(lines) if re.match(r"^(Style|Shape|Look|Change|Scene|Extras):", ln)), len(lines))
     return "\n".join(lines[:i] + [f"Variation: {v}"] + lines[i:])
 
 
