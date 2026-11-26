@@ -92,6 +92,17 @@ class RouterOff(Srv):
         self.assertEqual(s["projects"][0]["id"], "scratch")
         self.assertIn("ollama", [p["id"] for p in s["providers"]])
 
+    def test_state_marks_runs_waiting_on_scott(self):
+        # safe_restart.sh skips a run with "question" — it comes back after a restart (2026-11-26)
+        from types import SimpleNamespace as NS
+        ask = NS(id="r1", project={"id": "p"}, state="running", question={"kind": "ask"},
+                 stuck_info=lambda: {"quiet_s": 0, "stuck": False}, proof_ok=lambda: False)
+        work = NS(id="r2", project={"id": "p"}, state="running", question=None,
+                  stuck_info=lambda: {"quiet_s": 0, "stuck": False}, proof_ok=lambda: False)
+        self.app._agents = NS(runs={"r1": ask, "r2": work})
+        code, s, _ = self.req("/api/state")
+        self.assertEqual({r["id"]: r["question"] for r in s["runs"]}, {"r1": True, "r2": False})
+
     def test_chat_and_models_refused_nothing_sent(self):
         for path, body in (("/api/chat", {"provider": "claude", "model": "m", "messages": [{"role": "user", "content": "x"}]}),
                            ("/api/models?provider=claude", None)):

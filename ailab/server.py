@@ -118,7 +118,8 @@ class App:
                 "providers": [{"id": n, "icon": PROVIDER_ICONS.get(n, "◆"), "local": n == "ollama", **({"off": True} if n in self._hermes_off() else {})}
                               for n in sorted(NAMES, key=lambda n: n != "ollama")],
                 # fix 5: what's running / stuck / ended without proof — for the Hermes card (and later Iris "finished or stuck")
-                "runs": [{"id": r.id, "project": r.project["id"], "state": r.state, **r.stuck_info(), "proved": r.proof_ok()}
+                "runs": [{"id": r.id, "project": r.project["id"], "state": r.state, **r.stuck_info(), "proved": r.proof_ok(),
+                          "question": bool(r.question)}
                          for r in list(self.agents.runs.values())[-10:]]}
 
     def _hermes_off(self) -> set:
