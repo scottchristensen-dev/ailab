@@ -12,10 +12,18 @@ Scott types one sentence ("phone walk-through of Epochron's Family view") with t
      with numbered options. Clips get their poster frame from Hermes.
   6. Results land in the project (captures/ — the Keep loop), plus Hermes's own copy in the picture / Media library.
 
+  7. 🎞 Content brief (M2, 2026-11-26): "…and put it together as a reel for my portfolio" → the plan carries a reel
+     (title, shape) and, when he asks for made art, a 🎨 title picture from the Lab's own picture maker. After the
+     captures: Hermes capture_assemble joins them (caption line each) → one reel in captures/ → ✋ asks before it goes
+     to the portfolio inbox. Nothing is published.
+  8. 🖥 Desktop control (M4, Scott's pick 1): desktop steps may name a window by its title and focus / press keys /
+     type / click — Hermes runs them only inside his ✋ session and re-checks it at every step.
+
 $0: capturing and looking both run on gandalf. Test surfaces never wait for Scott; nothing leaves the machine.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
@@ -34,14 +42,20 @@ JOB_WAIT_S = 20
 HARD = ("refused", "not_enabled", "needs_approval")
 
 PLAN_SYS = (
-    "You plan screen captures for Scott's apps. Reply ONLY with JSON: {\"steps\": [...]} — 1 to 8 steps. Each step:\n"
+    "You plan screen captures for Scott's apps. Reply ONLY with JSON: {\"steps\": [...], \"reel\": {...}} — 1 to 8 "
+    "steps. \"reel\" ONLY when he wants the captures put together (a reel, montage, showcase, one video, content for his "
+    "portfolio): {\"title\": \"opening words, max 60 characters\", \"shape\": \"16:9\"|\"9:16\", \"card\": \"a picture "
+    "prompt for an AI-made opening picture — only when he asks for made art, a banner or a hero picture\"}. Each step:\n"
     "{\"target\": \"argus\"|\"browser\"|\"vm\"|\"desktop\", \"url\": \"http://127.0.0.1:…\" (pages on this computer only), "
     "\"viewport\": \"phone\"|\"desktop\" (browser), \"theme\": \"light\"|\"dark\", "
     "\"do\": [{\"click\": \"text=Family\"} | {\"scroll\": 600} | {\"wait\": 1.5}] (browser), "
     "[{\"tap\": \"text=Family\"} | {\"swipe\": [540,1600,540,600]} | {\"wait\": 1.5}] (argus — tap by the words on "
     "the button, never by position), "
     "\"shot\": true OR \"record\": <seconds 3-60>, \"expect\": \"what the picture must show, in plain words\", "
-    "\"label\": \"3-6 word step name\"}.\n"
+    "\"label\": \"3-6 word step name\", \"caption\": \"one line shown under this piece in the reel\"}.\n"
+    "desktop steps: \"window\": \"words in the window's title bar\", \"do\": [{\"focus\": \"title words\"} | "
+    "{\"key\": \"ctrl+t\"} | {\"type\": \"one line of text\"} | {\"click\": [x, y]} | {\"wait\": 1.5}] — prefer keys over "
+    "clicks; never guess a click position he didn't give.\n"
     "Rules: a web page on a phone that needs clicks → browser with viewport phone (clicks by visible text: \"text=…\"); "
     "an installed app → argus. "
     "argus = the real test phone (\"app\": \"<package>\" opens an installed app instead of a url; to reach a deeper "
@@ -127,13 +141,41 @@ def norm(steps, known: dict[str, str]) -> list[dict]:
             st["record"] = max(3, min(rec, 180))
         else:
             st["shot"] = True
+        cap = " ".join(str(s.get("caption") or "").split())[:60]
+        if cap:
+            st["caption"] = cap
         if t == "desktop":
+            if s.get("window"):
+                st["window"] = " ".join(str(s["window"]).split())[:80]
             for k in ("window_id", "box", "display"):
                 if s.get(k):
                     st[k] = s[k]
             st["sound"] = bool(s.get("sound"))
         out.append(st)
     return out[:MAX_STEPS]
+
+
+REEL_WORDS = re.compile(r"\b(reel|montage|showcase|highlight|put (?:it|them|this|these) together|assemble|stitch|"
+                        r"one video|portfolio (?:video|piece|content|media)|content for my portfolio)\b", re.I)
+
+
+def norm_reel(d, words: str, n_steps: int) -> dict | None:
+    """The reel part of a plan: what the writer sent, else a plain one when Scott's words ask for one."""
+    d = d if isinstance(d, dict) else None
+    if d is None and not (REEL_WORDS.search(words or "") and n_steps):
+        return None
+    d = d or {}
+    out = {"title": " ".join(str(d.get("title") or "").split())[:60],
+           "shape": "9:16" if str(d.get("shape")) == "9:16" else "16:9"}
+    card = " ".join(str(d.get("card") or "").split())[:600]
+    if card:
+        out["card"] = card
+    return out
+
+
+def reel_line(r: dict) -> str:
+    return (f"🎞 then one reel — “{r['title'] or 'no title card'}” · {r['shape']}"
+            + (" · 🎨 a made opening picture" if r.get("card") else "") + " · ✋ asks before the portfolio inbox")
 
 
 def line(s: dict) -> str:
@@ -150,11 +192,14 @@ def make_plan(run, words: str, change: str = "", old: list[dict] | None = None) 
         user += f"\n\nThe plan so far:\n{json.dumps({'steps': old})}\nScott wants this changed: {change}\nSend the whole new plan."
     text, who = makers.write(run, PLAN_SYS, user, 1200, "Planning the shots", "lab-capture",
                              craft="capture")
-    steps = norm((_json(text) or {}).get("steps"), known)
+    d = _json(text) or {}
+    steps = norm(d.get("steps"), known)
     if steps:
+        run.capture_reel = norm_reel(d.get("reel"), f"{words} {change}", len(steps))
         return steps, who
     if old:
         return old, f"kept the old plan ({who})"
+    run.capture_reel = norm_reel(None, words, 1)
     # writer failed: one phone shot of the first known page — still zero manual steps
     return norm([{"target": "browser", "viewport": "phone", "shot": True, "label": "the page", "expect": words[:120]}],
                 known), f"a simple plan ({who})"
@@ -164,14 +209,17 @@ def make_plan(run, words: str, change: str = "", old: list[dict] | None = None) 
 
 def _args(run, s: dict, n: int, retry: bool) -> dict:
     a = {"target": s["target"], "project": run.project["id"], "what": s.get("label", "")}
-    for k in ("url", "app", "viewport", "theme", "window_id", "box", "display", "sound"):
+    for k in ("url", "app", "viewport", "theme", "window", "window_id", "box", "display", "sound"):
         if k in s:
             a[k] = s[k]
     steps = [dict(d) for d in s.get("do") or []]
-    if s["target"] == "argus" and s.get("record") and steps:  # ✨ C3: phone taps/scrolls play WHILE recording → a click
+    if s["target"] in ("argus", "desktop") and s.get("record") and steps:  # ✨ C3: phone taps/scrolls play WHILE recording → a click
         a["during"] = steps                                   # track Polish can zoom on (browser clicks already do)
         steps = []
-    if retry:                                     # the one fix: give the page longer, start from the top
+    if retry and s["target"] == "desktop":        # 🖥 never replay keys/typing on his real desktop — just look again
+        steps = []
+        a.pop("during", None)
+    elif retry:                                   # the one fix: give the page longer, start from the top
         steps = [{"wait": 2.5}] + [{**d, "wait": max(float(d.get("wait", 0.8)), 1.5)} for d in steps]
         if s["target"] == "browser":
             steps = [{"scroll": -5000, "wait": 0.5}] + steps
@@ -228,7 +276,7 @@ def _into_project(run, res: dict, n: int, s: dict) -> dict:
     shutil.copy2(src, run.root / rel)
     item = {"path": rel, "target": s["target"], "kind": "clip" if s.get("record") else "shot", "w": res.get("w"),
             "h": res.get("h"), "hermes": res.get("path"), "library": res.get("library", ""), "usd": 0.0,
-            "prompt": s.get("expect") or s.get("label", "")}
+            "prompt": s.get("expect") or s.get("label", ""), "caption": s.get("caption") or s.get("label", "")}
     if res.get("thumb") and Path(res["thumb"]).is_file():
         prel = rel.rsplit(".", 1)[0] + ".poster.jpg"
         shutil.copy2(res["thumb"], run.root / prel)
@@ -257,11 +305,12 @@ def _desktop_ok(run, steps: list[dict]) -> list[dict]:
     desk = [s for s in steps if s["target"] == "desktop"]
     if not desk:
         return steps
-    what = "; ".join(f"{s['label']} ({'window ' + str(s['window_id']) if s.get('window_id') else 'box' if s.get('box') else 'screen'}"
+    what = "; ".join(f"{s['label']} ({'window “' + s['window'] + '”' if s.get('window') else 'window ' + str(s['window_id']) if s.get('window_id') else 'box' if s.get('box') else 'screen'}"
+                     f"{', the Lab will ' + ' → '.join(next(iter(d)) for d in s['do']) if s.get('do') else ''}"
                      f", {str(s['record']) + ' s clip' if s.get('record') else 'one picture'}, sound {'on' if s.get('sound') else 'off'})"
                      for s in desk)
     ch = makers.ask(run, "capture-desktop", [{
-        "q": f"✋ {len(desk)} step{'s' if len(desk) > 1 else ''} film your real desktop: {what}. Mic stays off.",
+        "q": f"✋ {len(desk)} step{'s' if len(desk) > 1 else ''} film{' and work' if any(s.get('do') for s in desk) else ''} your real desktop: {what}. Mic stays off.",
         "choices": ["Skip the desktop steps", "I'll tap ✋ Allow in Hermes Needs You — go on"], "best": 0,
         "why": "test surfaces need no OK; the desktop needs your ✋ in Hermes (one tap, 2 h)"}], always=True)
     ans = " ".join(ch.values()).lower()
@@ -288,6 +337,7 @@ def _resumed(run) -> tuple[list[dict] | None, set[int]]:
         res = st.get("result") if isinstance(st.get("result"), dict) else {}
         if st.get("action") == "capture" and str(st.get("why", "")).startswith("🗺") and isinstance(res.get("steps"), list):
             plan, done = res["steps"], set()
+            run.capture_reel = res.get("reel") if isinstance(res.get("reel"), dict) else None
         elif plan is not None and isinstance(res.get("step"), int) and (
                 st.get("action") in ("picture", "video") or res.get("skipped") or res.get("error")):
             done.add(res["step"])
@@ -330,7 +380,8 @@ def run(run) -> None:
     for i in range(MAX_REPLANS + 1):
         picture.stage(run, "🗺", "Your shot plan")
         run.question = {"kind": "plan", "title": "🎥 Shot plan", "go": "▶ Start ⭐", "text": "Here is the shot plan. Start?",
-                        "choices": ["▶ Start", "✏️ Change it"], "plan": [line(s) for s in steps]}
+                        "choices": ["▶ Start", "✏️ Change it"],
+                        "plan": [line(s) for s in steps] + ([reel_line(run.capture_reel)] if getattr(run, "capture_reel", None) else [])}
         ans = run._wait()
         if re.sub(r"[^a-z]", "", ans.lower()).startswith(("go", "start")):
             break
@@ -338,7 +389,7 @@ def run(run) -> None:
             run.state, run.why = "failed", "🎥 No plan agreed after 3 changes — type the shots you want in your own words and start again."
             return
         steps, who = make_plan(run, words, ans, steps)
-    run._record({"action": "capture", "why": f"🗺 shot plan ({makers.short(who)})", "result": {"steps": steps}, "usd": 0.0})
+    run._record({"action": "capture", "why": f"🗺 shot plan ({makers.short(who)})", "result": {"steps": steps, "reel": getattr(run, "capture_reel", None)}, "usd": 0.0})
     steps = _desktop_ok(run, steps)
     if not steps:
         run.state, run.why = "done", "🎥 Nothing to capture (desktop steps skipped)."
@@ -396,4 +447,83 @@ def _loop(run, steps: list[dict], words: str, done: set[int]) -> None:
     run.why = (f"🎥 {shots} shot{'s' if shots != 1 else ''} + {clips} clip{'s' if clips != 1 else ''} in captures/"
                + (f" · {failed} step{'s' if failed != 1 else ''} didn't make it" if failed else "")
                + " · also in Hermes's picture / Media library ($0, on gandalf).")
+    reel = getattr(run, "capture_reel", None)
+    pieces = [g for g in got if g.get("hermes")]
+    if reel and pieces:
+        run.why += make_reel(run, pieces, reel)
     picture.stage(run, "✅" if got else "⚠️", "Done" if got else "Nothing came out")
+
+
+# ---------------------------------------------------------------- 🎞 the reel (content brief, M2)
+
+def _job(run, start: dict, icon: str, label: str, max_s: int = 1200) -> dict:
+    """Wait for one Hermes job → its result, or {"error", "fix"}."""
+    t0 = time.time()
+    while True:
+        run._check_stop()
+        try:
+            res = run.lab.mcp.call("job_wait", {"key": start["key"], "max_s": JOB_WAIT_S})
+        except HermesRefused as e:
+            return {"error": e.message, "fix": e.fix}
+        except HttpError:
+            if time.time() - t0 > 60:
+                return {"error": "Hermes stopped answering.", "fix": "Check hermes-mcp is running, then try again."}
+            time.sleep(2.0)
+            continue
+        if res.get("finished") or res.get("state") in ("done", "failed", "cancelled"):
+            break
+        picture.stage(run, icon, f"{label} · {(res.get('detail') or {}).get('phase') or 'working'} — {int(time.time() - t0)} s")
+        if time.time() - t0 > max_s:
+            return {"error": "The reel didn't finish in 20 minutes.", "fix": "Try fewer pieces."}
+    if res.get("state") != "done":
+        err = res.get("error") or {}
+        return {"error": err.get("message") or "It didn't finish.", "fix": err.get("fix", "")}
+    return res.get("result") or {}
+
+
+def make_reel(run, pieces: list[dict], reel: dict) -> str:
+    """Join what was captured into one reel through Hermes. → a sentence for the run's last line."""
+    args = {"items": [{"path": g["hermes"], "caption": g.get("caption", "")} for g in pieces][:12],
+            "title": reel.get("title", ""), "shape": reel.get("shape", "16:9"), "project": run.project["id"]}
+    if reel.get("card"):                                     # 🎨 the Lab's own picture maker draws the opening picture
+        picture.stage(run, "🎨", "Making the reel's opening picture")
+        pic = makers.make_picture(run, reel["card"], reel.get("shape", "16:9"),
+                                  f"captures/{makers.stamp()}-reel-card", "the reel's opening picture")
+        raw = (run.root / pic["path"]).read_bytes() if pic.get("path") else b""
+        if raw and len(raw) <= 8 * 1024 * 1024:
+            args["card_b64"] = base64.b64encode(raw).decode()
+        else:
+            run._record({"action": "capture", "why": "🎨 opening picture didn't come out — plain title card instead",
+                         "result": {"error": pic.get("error", "too big")}, "usd": 0.0})
+    picture.stage(run, "🎞", f"Joining {len(args['items'])} piece{'s' if len(args['items']) != 1 else ''} into one reel")
+    try:
+        start = run.lab.mcp.call("capture_assemble", args)
+    except HermesRefused as e:
+        res = {"error": e.message, "fix": e.fix}
+    except HttpError as e:
+        res = {"error": f"Hermes didn't answer: {e.body}", "fix": "Check hermes-mcp is running, then try again."}
+    else:
+        res = _job(run, start, "🎞", "The reel")
+    if res.get("error") or not res.get("path"):
+        why = (res.get("error") or "no reel came back") + (f" 👉 {res['fix']}" if res.get("fix") else "")
+        run._record({"action": "capture", "why": "🎞 the reel", "result": {"error": why}, "usd": 0.0})
+        return f" · 🎞 the reel didn't come out: {why[:140]}"
+    item = _into_project(run, res, 0, {"label": "reel", "target": "reel", "record": 1, "expect": reel.get("title", "")})
+    item["target"] = "reel"
+    run.videos.append(item)
+    run._record({"action": "video", "path": item["path"], "why": "🎞 the reel",
+                 "result": {k: v for k, v in item.items() if k != "prompt"}, "usd": 0.0})
+    ch = makers.ask(run, "capture-reel-use", [{
+        "q": "🎞 The reel is in captures/. Send it to your portfolio inbox? (Nothing is published — Website Studio "
+             "only swaps it in after your OK.)",
+        "choices": ["Keep it here for now", "✋ Send it to the portfolio inbox"], "best": 0,
+        "why": "look at it first; you can send it later from 🧭 Capture recipes"}], always=True)
+    if "send" in " ".join(ch.values()).lower():
+        try:
+            r = run.lab.mcp.call("capture_use", {"path": res["path"], "shot": "reel"})
+            run._record({"action": "capture", "why": "✋ reel → portfolio inbox", "result": {"inbox": r.get("inbox", "")},
+                         "usd": 0.0})
+            return " · 🎞 one reel made and sent to the portfolio inbox (not published)."
+        except (HermesRefused, HttpError) as e:
+            return f" · 🎞 one reel made; the inbox copy failed ({getattr(e, 'message', '') or 'Hermes did not answer'})."
+    return " · 🎞 one reel made (captures/)."

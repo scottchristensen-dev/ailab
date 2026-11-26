@@ -242,3 +242,70 @@ def test_argus_tap_by_words_reaches_hermes_as_steps_or_during():
     b = C._args(run, steps[1], 2, False)
     assert b["during"] == [{"tap": "text=Family"}] and "steps" not in b
     assert "tap" in C.PLAN_SYS and "never by position" in C.PLAN_SYS
+
+
+REEL_PLAN = json.dumps({"steps": [
+    {"target": "argus", "app": "dev.scott.horae", "do": [{"tap": "text=Family"}], "shot": True, "expect": "the family view",
+     "label": "Family view", "caption": "Family view"},
+    {"target": "browser", "url": "http://127.0.0.1:8850/preview/x/", "record": 5, "label": "Clip"}],
+    "reel": {"title": "Epochron", "shape": "9:16"}})
+
+
+class ReelMCP(CapMCP):
+    def call(self, tool, args=None):
+        if tool == "capture_assemble":
+            self.calls.append(tool); self.args.append(args or {})
+            p = self.tmp / "reel.mp4"; p.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 3000)
+            self.last = {"path": str(p), "thumb": "", "w": 1080, "h": 1920, "target": "reel", "library": "media: r"}
+            return {"ok": True, "key": "cap:reel", "state": "running"}
+        if tool == "capture_use":
+            self.calls.append(tool); self.args.append(args or {})
+            return {"ok": True, "inbox": "/inbox/reel.mp4", "published": False}
+        return super().call(tool, args)
+
+
+class Reel(Base):
+    """🎞 Content brief (M2, 2026-11-26): captures → one reel through Hermes → ✋ asks before the portfolio inbox."""
+
+    def run_it(self, answer):
+        tmp = Path(tempfile.mkdtemp())
+        mcp = ReelMCP(tmp)
+        b = Brain([REEL_PLAN]); b.mcp = mcp
+        r = agent.Run(b, config.load({"mode": "connected"}), self.project, "openrouter", "m",
+                      "Epochron family view, then put it together as a reel for my portfolio", ctypes=["capture"])
+        t = threading.Thread(target=r.loop); t.start()
+        self.assertTrue(wait_for(lambda: r.question is not None))
+        self.assertEqual(len(r.question["plan"]), 3)
+        self.assertIn("🎞", r.question["plan"][-1])
+        r.answer("Go")
+        self.assertTrue(wait_for(lambda: (r.question or {}).get("kind") == "ask" and "portfolio inbox" in r.question["text"]))
+        r.answer(answer)
+        t.join(10)
+        return r, mcp
+
+    def test_reel_made_and_kept(self):
+        r, mcp = self.run_it("Keep it here for now")
+        self.assertEqual(r.state, "done")
+        a = mcp.args[mcp.calls.index("capture_assemble")]
+        self.assertEqual((a["title"], a["shape"], len(a["items"])), ("Epochron", "9:16", 2))
+        self.assertEqual(a["items"][0]["caption"], "Family view")
+        self.assertNotIn("capture_use", mcp.calls)
+        self.assertTrue(any(v.get("target") == "reel" and (r.root / v["path"]).is_file() for v in r.videos))
+        self.assertIn("one reel made", r.why)
+
+    def test_reel_sent_to_inbox_only_on_his_tap(self):
+        r, mcp = self.run_it("✋ Send it to the portfolio inbox")
+        self.assertIn("capture_use", mcp.calls)
+        self.assertIn("not published", r.why)
+
+    def test_reel_words_without_writer_reel_and_desktop_args(self):
+        self.assertIsNone(capturerun.norm_reel(None, "three screenshots of Epochron", 3))
+        self.assertEqual(capturerun.norm_reel(None, "a showcase of Omnibus", 2), {"title": "", "shape": "16:9"})
+        self.assertEqual(capturerun.norm_reel({"title": "x" * 90, "shape": "tall", "card": "a banner"}, "", 1),
+                         {"title": "x" * 60, "shape": "16:9", "card": "a banner"})
+        s = capturerun.norm([{"target": "desktop", "window": "Tabula", "do": [{"key": "ctrl+n"}, {"type": "hello"}],
+                              "record": 8, "label": "Tabula note"}], {})[0]
+        run = type("R", (), {"project": {"id": "p1"}})()
+        a = capturerun._args(run, s, 1, False)
+        self.assertEqual((a["window"], a["during"], a["seconds"]), ("Tabula", [{"key": "ctrl+n"}, {"type": "hello"}], 8))
+        self.assertNotIn("during", capturerun._args(run, s, 1, True))       # a retry never replays keys on his desktop
