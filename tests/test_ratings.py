@@ -176,3 +176,34 @@ class Props(unittest.TestCase):
         with mock.patch("ailab.eyes.ask", lambda *a, **k: {"error": "down"}):
             self.assertEqual(refs.check_props(None, root, ["pictures/b.png"]), [])
         self.assertFalse(refs._load(root)["pool"]["pictures/b.png"].get("props_checked"))
+
+
+class PropsRealEyes(unittest.TestCase):
+    """live 2026-11-26: refs.Look must survive the real eyes.ask (picture.stage → save()); the first shim didn't."""
+    def test_look_through_real_eyes(self):
+        import base64 as b64
+        class MCP:
+            def call(self, tool, args=None):
+                if tool == "vision_check":
+                    self.n = len(args["points"]); return {"ok": True, "key": "vis:1", "model": "qwen3.5:4b"}
+                if tool == "job_wait":
+                    return {"state": "done", "finished": True, "result": {"caption": "a woman", "answers": [
+                        {"n": i + 1, "yes": i == 0} for i in range(self.n)]}}
+                return {"ok": True}
+        class Lab:
+            mcp = MCP()
+        root = Path(tempfile.mkdtemp()); (root / "pictures").mkdir()
+        (root / "pictures/b.png").write_bytes(PNG)
+        refs.pin(root, "pictures/b.png", role="who")
+        out = refs.check_props(refs.Look(Lab(), {}), root, ["pictures/b.png"])
+        self.assertEqual(out, [("pictures/b.png", ["🕶 sunglasses or glasses"])])
+        class Down:
+            class mcp:
+                @staticmethod
+                def call(tool, args=None):
+                    raise OSError("Hermes is not running")
+        (root / "pictures/c.png").write_bytes(PNG)
+        refs.pin(root, "pictures/c.png", role="who")
+        self.assertEqual(refs.check_props(refs.Look(Down(), {}), root, ["pictures/c.png"]), [])
+        row = next(r for r in refs.pool_view(root) if r["path"] == "pictures/c.png")
+        self.assertIn("Hermes is not running", row["props_error"])

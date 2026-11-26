@@ -1004,7 +1004,9 @@ function propsWalk(pid) {
     if (warn) { done = true; glow(warn); txt.textContent = "✅ The 👁 spotted it — that warning is the check. Done."; setTimeout(stop, 15000); return; }
     const who = cards.find(c => { const s = c.querySelector("select"); return s && s.value === "who"; });
     if (who) { glow(null);
-      txt.textContent = who.textContent.includes("checking for hats") ? "⏳ The 👁 is looking at the photo ($0, about 20 s)…"
+      const fail = who.querySelector(".propfail");
+      txt.textContent = who.textContent.includes("checking for hats") ? "⏳ The 👁 is looking at the photo ($0 — longer if gandalf's card is busy making a picture)…"
+        : fail ? "⚠️ " + fail.textContent + " — tell Claude what it says."
         : "⚠️ The 👁 found nothing on that photo. If it does show sunglasses or a hat, tell Claude: “props check found nothing”."; return; }
     const sel = cards.length ? cards[0].querySelector("select") : null;      /* newest photo is first */
     if (sel && seen(sel)) { glow(sel); txt.textContent = "👉 Step 2 of 2 — set this photo's job to 👤 Who in the glowing box"; return; }
@@ -3628,8 +3630,10 @@ function sourcePicker(p, onAdd) {
     if (x.role !== "who") return null;
     if (x.props && x.props.length) return h("span", { class: "note propwarn", role: "note", style: "display:block;color:var(--warn);font-weight:600",
       title: "Things in this photo tend to show up in every picture made from it" }, `⚠️ ${x.props.join(", ")} in this photo may show up — say what to wear, or use a photo without it`);
-    if (!x.props_checked && propTries < 3) { if (!propTimer) propTimer = setTimeout(() => { propTimer = 0; propTries++; load(); }, 25000);
-      return h("span", { class: "note", style: "display:block" }, "👁 checking for hats and sunglasses… ($0)"); }
+    if (!x.props_checked && x.props_error) return h("span", { class: "note propfail", style: "display:block" }, `👁 couldn't check this photo yet (${x.props_error.slice(0, 80)}) — it tries again on the next picture`);
+    if (!x.props_checked && propTries < 8) { if (!propTimer) propTimer = setTimeout(() => { propTimer = 0; propTries++; load(); }, 25000);
+      return h("span", { class: "note", style: "display:block" }, "👁 checking for hats and sunglasses… ($0 — waits if gandalf's card is busy)"); }
+    if (!x.props_checked) return h("span", { class: "note propfail", style: "display:block" }, "👁 no answer yet — it checks again on the next picture");
     return null;
   }
   function card(x, on) {

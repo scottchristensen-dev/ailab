@@ -689,7 +689,11 @@ class App:
     def rate_get(self, q: dict) -> tuple[int, dict]:
         from . import ratings, refs
         root = self._root(q.get("project"))
-        return 200, {"ok": True, **ratings.view(root), "pool": refs.pool_view(root), "roles": refs.ROLE_NAME}
+        pool = refs.pool_view(root)
+        for row in pool:                                          # 🕶 an unchecked 👤 Who photo gets its look (once per Lab start)
+            if row["on"] and row["role"] == "who" and not row["props_checked"]:
+                self._props_soon(q.get("project"), root, row["path"])
+        return 200, {"ok": True, **ratings.view(root), "pool": pool, "roles": refs.ROLE_NAME}
 
     def rate_set(self, b: dict) -> tuple[int, dict]:
         from . import ratings
@@ -740,6 +744,7 @@ class App:
         root, rel, role = self._root(b.get("project")), str(b.get("path") or ""), str(b.get("role") or "")
         r = refs.set_role(root, rel, role)
         if r.get("ok") and role == "who":
+            self.__dict__.setdefault("_props_tried", set()).discard(f"{root}::{rel}")   # he picked it again: look again
             self._props_soon(b.get("project"), root, rel)
         return 200, r
 
@@ -749,17 +754,12 @@ class App:
         from . import refs, store
         if (store.project(self._pid(pid)) or {}).get("sensitive") or self.cfg.get("mode") != "connected":
             return
-        lab, cfg = self.lab, self.cfg
-
-        class _Look:                                              # just enough of a run for eyes.ask
-            connected, id, steps = True, "props", []
-            def __init__(self):
-                self.lab, self.cfg = lab, cfg
-            def _check_stop(self):
-                pass
-            def _record(self, row):
-                pass
-        threading.Thread(target=lambda: refs.check_props(_Look(), root, [rel]), daemon=True).start()
+        key = f"{root}::{rel}"
+        tried = self.__dict__.setdefault("_props_tried", set())
+        if key in tried:
+            return
+        tried.add(key)
+        threading.Thread(target=lambda: refs.check_props(refs.Look(self.lab, self.cfg), root, [rel]), daemon=True).start()
 
     def shelf_toss(self, b: dict) -> tuple[int, dict]:
         from . import shelf

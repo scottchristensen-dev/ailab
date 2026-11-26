@@ -170,7 +170,7 @@ def avg(e: dict) -> float | None:
 def pool_view(root) -> list[dict]:
     d, on = _load(root), set(get(root))
     rows = [{"path": k, "role": v.get("role") or "auto", "by": v.get("by") or "", "from": v.get("from") or "",
-             "why": v.get("why") or "", "props": list(v.get("props") or []), "props_checked": bool(v.get("props_checked")),
+             "why": v.get("why") or "", "props": list(v.get("props") or []), "props_checked": bool(v.get("props_checked")), "props_error": v.get("props_error") or "",
              "strength": float(v.get("strength") or STYLE_DEFAULT),
              "on": k in on, "avg": avg(v), "n": int(v.get("stars_n") or 0), "at": v.get("at") or 0}
             for k, v in d["pool"].items() if _ok(root, k)]
@@ -337,6 +337,24 @@ PROP_PTS = [{"q": "Are sunglasses or glasses on the person's head or face?", "wh
             {"q": "Is the person holding something, like a cup, phone or bag?", "what": "☕ the thing in their hand", "kind": "prop", "want": True}]
 
 
+class Look:
+    """Just enough of a run for eyes.ask outside a picture run (the 🕶 check when he sets a photo's job to 👤 Who).
+    live 2026-11-26: the first version had no save(), picture.stage() raised inside eyes.ask and the check never ran."""
+    connected, id = True, "props"
+
+    def __init__(self, lab, cfg):
+        self.lab, self.cfg, self.steps, self.stage, self.last_progress = lab, cfg, [], {}, 0.0
+
+    def _check_stop(self):
+        pass
+
+    def _record(self, row):
+        self.steps.append(row)
+
+    def save(self):
+        pass
+
+
 def check_props(run, root, rels: list[str]) -> list[tuple[str, list[str]]]:
     """🕶 battery 2026-11-26 (Scott pick 1): props in a 👤 Who photo ride along (sunglasses on her head showed up in 4 of 9
     pictures). The local 👁 ($0) checks each 👤 Who photo once; the card and the Steps line warn. [(rel, props)]."""
@@ -354,13 +372,18 @@ def check_props(run, root, rels: list[str]) -> list[tuple[str, list[str]]]:
                     raise
                 res = {"error": str(x)}
             if res.get("error"):
-                continue                                          # try again next time
+                d = _load(root)                                   # remembered so the card can say so; tried again next time
+                if r in d["pool"]:
+                    d["pool"][r]["props_error"] = str(res["error"])[:160]
+                    _save(root, get(root), d["pool"])
+                continue
             d = _load(root)
             e = d["pool"].get(r)
             if not e:
                 continue
             e["props"] = [p["what"] for p in res.get("points") or [] if p.get("ok")]
             e["props_checked"] = True
+            e.pop("props_error", None)
             _save(root, get(root), d["pool"])
         if e.get("props"):
             out.append((r, list(e["props"])))
