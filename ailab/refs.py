@@ -88,6 +88,7 @@ def pin(root, rel: str, role: str = "", frm: str = "") -> dict:
             for k, v in pool.items():
                 if k != rel and v.get("role") == "start":
                     v["role"] = "auto"
+                    v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
         e["role"] = role
     if rel not in xs and len(xs) >= MAX_ACTIVE:
         return {"ok": False, "icon": "🎭", "message": f"Up to {MAX_ACTIVE} pictures in use — take one off first.", "refs": xs}
@@ -110,8 +111,10 @@ def set_role(root, rel: str, role: str) -> dict:
         for v in d["pool"].values():
             if v.get("role") == "start":
                 v["role"] = "auto"
+                v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
     d["pool"][rel]["role"] = role
     d["pool"][rel]["by"] = "scott"
+    d["pool"][rel].pop("why", None)
     _save(root, get(root), d["pool"])
     return {"ok": True, "refs": get(root), "pool": pool_view(root)}
 
@@ -167,7 +170,7 @@ def avg(e: dict) -> float | None:
 def pool_view(root) -> list[dict]:
     d, on = _load(root), set(get(root))
     rows = [{"path": k, "role": v.get("role") or "auto", "by": v.get("by") or "", "from": v.get("from") or "",
-             "strength": float(v.get("strength") or STYLE_DEFAULT),
+             "why": v.get("why") or "", "strength": float(v.get("strength") or STYLE_DEFAULT),
              "on": k in on, "avg": avg(v), "n": int(v.get("stars_n") or 0), "at": v.get("at") or 0}
             for k, v in d["pool"].items() if _ok(root, k)]
     return sorted(rows, key=lambda r: (not r["on"], -(r["at"] or 0)))
@@ -247,17 +250,55 @@ def made_from(root, rel: str) -> list[str]:
     return [x for x in xs or [] if isinstance(x, str)]
 
 
-GUESS_PTS = [{"q": "Is one person or character the clear main subject, shown large?", "what": "person", "kind": "role", "want": True},
-             {"q": "Is this mostly a place, room or landscape?", "what": "place", "kind": "role", "want": True}]
+GUESS_PTS = [{"q": "Is one person, animal or character the clear main subject, shown large?", "what": "subject", "kind": "role", "want": True},
+             {"q": "Is this mostly a place, room or landscape, with no single main subject?", "what": "place", "kind": "role", "want": True},
+             {"q": "Is the look itself the point here: a strong art style, painting, pattern or texture?", "what": "look", "kind": "role", "want": True}]
+
+
+def ancestors(root, rel: str, depth: int = 6) -> set[str]:
+    """Pictures that `rel` was made from, and what those were made from (made_from.json), a few steps back."""
+    out, todo = set(), [str(rel)]
+    for _ in range(depth):
+        nxt = []
+        for r in todo:
+            for a in made_from(root, r):
+                if a not in out and a != str(rel):
+                    out.add(a)
+                    nxt.append(a)
+        if not nxt:
+            break
+        todo = nxt
+    return out
+
+
+def role_from_eyes(ok: dict) -> str:
+    """👁 answers → a job. A clear subject wins, then a place, then the look."""
+    if ok.get("subject"):
+        return "who"
+    if ok.get("place"):
+        return "scene"
+    if ok.get("look"):
+        return "style"
+    return ""
 
 
 def guess_roles(run, root, rels: list[str]) -> None:
-    """❔ → a role, by the local 👁 ($0), once per picture (Scott 2026-11-25 pick 1: the Lab guesses, he can change it)."""
+    """❔ → a role, by the local 👁 ($0), once per picture (Scott 2026-11-25 pick 1: the Lab guesses, he can change it).
+    2026-11-25 tightened: an older version of the 🖼 Start from (made_from chain) is 👤 Who with no 👁 call — same subject,
+    the Start from already carries the new look; the 👁 now also says whether the look is the point (🎨 Style);
+    no clear answer → it stays ❔ and is sent last, not forced into 🎨 Style."""
     from . import eyes                                            # noqa: PLC0415
     d, changed = _load(root), False
+    st = next((k for k, v in d["pool"].items() if k in rels and v.get("role") == "start"), "")
+    older = ancestors(root, st) if st else set()
     for r in rels:
         e = d["pool"].get(r)
         if not e or e.get("role") != "auto" or e.get("guessed"):
+            continue
+        e["guessed"] = True
+        changed = True
+        if r in older:
+            e["role"], e["why"] = "who", "older version of your 🖼 Start from"
             continue
         try:
             res = eyes.ask(run, (Path(root) / r).read_bytes(), GUESS_PTS, label=f"source {Path(r).name}, to choose its job")
@@ -265,12 +306,11 @@ def guess_roles(run, root, rels: list[str]) -> None:
             if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
                 raise
             res = {"error": str(x)}
-        e["guessed"] = True
-        changed = True
         if res.get("error"):
             continue
-        ok = {p["what"]: p["ok"] for p in res.get("points") or []}
-        e["role"] = "who" if ok.get("person") else "scene" if ok.get("place") else "style"
+        role = role_from_eyes({p["what"]: p["ok"] for p in res.get("points") or []})
+        if role:
+            e["role"], e["why"] = role, "👁 guess"
     if changed:
         _save(root, get(root), d["pool"])
 

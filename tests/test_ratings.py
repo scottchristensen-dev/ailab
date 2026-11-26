@@ -100,3 +100,34 @@ class Strength(unittest.TestCase):
         self.assertEqual(refs.strength(root, "pictures/s.png"), 0.35)
         self.assertFalse(refs.set_strength(root, "pictures/x.png", 1)["ok"])
         self.assertFalse(refs.set_strength(root, "pictures/s.png", "abc")["ok"])
+
+
+class RoleGuess(unittest.TestCase):
+    """❔ guess tightened 2026-11-25: older version of the 🖼 Start from → 👤 Who without the 👁; 👁 says subject/place/look."""
+    def test_ancestor_skips_eyes_and_unclear_stays_auto(self):
+        from unittest import mock
+        root = Path(tempfile.mkdtemp()); (root / "pictures").mkdir()
+        for n in ("orig", "nebula", "tex", "fog"):
+            (root / f"pictures/{n}.png").write_bytes(PNG)
+        refs.note_made(root, "pictures/nebula.png", ["pictures/orig.png"])
+        refs.pin(root, "pictures/orig.png", role="start")
+        refs.pin(root, "pictures/nebula.png", role="start")              # orig demoted to ❔
+        refs.pin(root, "pictures/tex.png"); refs.pin(root, "pictures/fog.png")
+        self.assertEqual(refs._load(root)["pool"]["pictures/orig.png"]["role"], "auto")
+        answers = {"tex.png": {"subject": False, "place": False, "look": True}, "fog.png": {"subject": False, "place": False, "look": False}}
+        seen = []
+        def ask(run, data, pts, label=""):
+            name = label.split()[1].rstrip(",")
+            seen.append(name)
+            return {"points": [{"what": k, "ok": v} for k, v in answers[name].items()]}
+        with mock.patch("ailab.eyes.ask", ask):
+            refs.guess_roles(None, root, refs.get(root))
+        pool = refs._load(root)["pool"]
+        self.assertNotIn("orig.png", seen, "no 👁 call for an older version of the Start from")
+        self.assertEqual((pool["pictures/orig.png"]["role"], pool["pictures/orig.png"]["why"]), ("who", "older version of your 🖼 Start from"))
+        self.assertEqual(pool["pictures/tex.png"]["role"], "style")
+        self.assertEqual(pool["pictures/fog.png"]["role"], "auto", "no clear answer → stays ❔, not forced to 🎨 Style")
+        self.assertEqual(refs.role_from_eyes({"subject": True, "look": True}), "who")
+        self.assertEqual(refs.role_from_eyes({"place": True, "look": True}), "scene")
+        refs.set_role(root, "pictures/orig.png", "scene")
+        self.assertNotIn("why", refs._load(root)["pool"]["pictures/orig.png"])
