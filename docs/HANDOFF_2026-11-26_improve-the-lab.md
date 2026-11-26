@@ -46,7 +46,10 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
   - Lab models talk the change through; 🔨 Build then starts an agent run, and its changes go to ✅ Review + 🛡 Guard.
   - Every message gets 📸 before | after of the 👀 page, commits with ↩ Undo (git revert), 🔄 restart (safe_restart.sh in its own scope) and 🏁 wrap with the continue line.
 - `/improve` page: 🔒/🔓 tiles → ⚡💪🧠 tiles → 👀 page chips → 💬 thread (tap-choices, tool strip, todo chips, road). Terminal / tonight / Cowork moved under 🚀.
-- Not proven live: needs `~/hermes/scripts/safe_restart.sh ailab`. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
+- **Proven live (07:35):** 🧠 Claude Code ran in the background from the Lab service on the plan login and answered with 3 ideas ($0.34). 📸 before-picture worked. Tap-choices showed after the fix.
+- Fixed live (27bb4db): ↩ Undo lists only this chat's own commits (other sessions commit in the same repo), `--add-dir` ~/hermes + ~/hermes-forge, tap-choices, after-picture only on change, brains read the picker's list.
+- Live lists right now: ollama only has qwen3.5 (no llama3 / dolphin3 pulled). Hermes's OpenRouter list has no Grok or Llama. Venice has the uncensored set.
+- Was: needs `~/hermes/scripts/safe_restart.sh ailab`. Then check: `claude -p` from the service on the plan login · systemd-run --user from the service · Playwright pictures · Venice/OpenRouter ids on the live lists.
 
 ```craft
 kind: build
