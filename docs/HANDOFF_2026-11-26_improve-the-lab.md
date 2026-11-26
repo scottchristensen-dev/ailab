@@ -30,6 +30,18 @@
 3. Tap the 🛠 icon in the Lab → pick 🖥 → ▶ Start. A terminal with Claude Code should open.
 4. Iris: `cd ~/hermes/companion-app && bash build-apk.sh`, install, then ☰ More ▸ 🛠 Improve Lab. Touch test.
 
+## Round 2 (ee0038a)
+- The 🛠 page is now visual: big icon tiles for who works (✔ glow), an animated 🗣→🗺→🔨→✅→🏁 road, icon stat tiles and chips. Words are kept small.
+- Fix: the empty session panel was showing under the form, because `.card {display:grid}` beat `[hidden]`.
+- Checked live in Chrome: the start screen, plus a 📋 Cowork session (road, starter, copy ✔). Phone width not checked (the window wouldn't resize).
+
+```craft
+kind: build
+when: page, screen, ui, layout
+do: Show information as icons, symbols and small motion (pulse, bob, progress road); words only as a small extra.
+why: Scott 2026-11-26 — "I like imagery/symbols/motion-animations for most information. Words are a bonus if needed."
+```
+
 ```craft
 kind: build
 when: improve the lab, lab session
