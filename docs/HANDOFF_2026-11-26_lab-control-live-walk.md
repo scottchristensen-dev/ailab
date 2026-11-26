@@ -41,3 +41,9 @@ continue: continue lab-control from the 2026-11-26 handoff
   ]
 }
 ```
+
+## Live 07:46–07:50 (Claude drove test 1 in Chrome)
+- **Proven live:** phone tap by words (`text=Month`) · Argus shot (👁 100%) · 8 s clip · `capture_assemble` reel `~/hermes-data/captures/ai-lab/2026-11-26/074918-reel-epochron.mp4` (1920×1080, 13.4 s, title + 2 captions; frames looked at) · reel copied into the project `captures/20261126-074936-0-reel.mp4`.
+- **Fixed after it:** ailab `bbc14e0` (🎥 never asks "who writes the code?") · `462c288` (walk: running/finished from the live-runs list, ⏹ stops old runs, no loops) · `6e11e7a` (run stays running until the reel is joined + ✋ answered — **needs `safe_restart.sh ailab`**).
+- **Not yet live:** phone self-start (phone was already up) · test 2 desktop control · 🎨 made opening picture · VM wake.
+- The month view shows an "ERASMU…" event on the 12th — don't put this reel on the site as is.
