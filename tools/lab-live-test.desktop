@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AI Lab live test
+Comment=Restart the Lab safely, then open the glowing test walk
+Exec=/home/gandalf/ailab/tools/lab-live-test.sh
+Icon=/home/gandalf/ailab/ailab/web/icon.svg
+Terminal=false
+Categories=Development;
+StartupNotify=false
