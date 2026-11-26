@@ -811,7 +811,66 @@ function bdWalk(m) {
     if (++tries > 120) { txt.textContent = "⚠️ Couldn't open that scene — is Hermes up? Try the button again."; clearInterval(t); }
   }, 400);
 }
+/* 👉 #yours=ratings[:project] (2026-11-26, Scott: "take me through this and make anything I need to do glow") — checks
+   the 2026-11-25 fixes live, one glowing tap at a time: a picture on the 👀 Stage → ✅ Accept → 🎬 Video from it → the
+   Steps line must say "First frame: your 🖼 Start from". The AI's own questions glow by themselves on the way. ✕ stops. */
+function ratingsWalk(pid) {
+  pid = pid || store.get("project", "");
+  if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
+  if (pid) { store.set("project", pid);
+    const ct = store.get("ctypes." + pid, null);                 /* make sure a typed line makes a 🖼 picture */
+    if (!ct || !(ct.ids || []).includes("image")) store.set("ctypes." + pid, { ids: ["image"], manual: true }); }
+  trail = []; view = "start"; render();
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  bar.append(txt, x); document.body.append(bar);
+  let cur = null, phase = "pick", since = 0, tries = 0;
+  const seen = e => !!e && e.getClientRects().length > 0;
+  const btnTxt = (t, root) => [...(root || document).querySelectorAll("#main button")].find(b => b.textContent.trim().startsWith(t) && seen(b));
+  const anyTxt = t => [...document.querySelectorAll("#main button")].find(b => b.textContent.trim().startsWith(t) && !b.closest("details:not([open])"));
+  const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
+  const stop = () => { clearInterval(t); glow(null); bar.remove(); history.replaceState(history.state, "", location.pathname + location.search); };
+  x.onclick = stop;
+  const stageTab = () => [...document.querySelectorAll(".wbtabs button")].find(b => b.textContent.includes("Stage") && seen(b));
+  const makeTab = () => [...document.querySelectorAll(".wbtabs button")].find(b => b.textContent.includes("Make") && seen(b));
+  /* a hidden target on a phone sits on the other tab: glow the tab first */
+  const reach = (e, tab, say) => { if (seen(e)) { glow(e); txt.textContent = say; return true; }
+    const tb = tab(); if (e && tb) { glow(tb); txt.textContent = say.replace(/^👉 (Step \d of \d) — .*/, "👉 $1 — tap the glowing tab first"); return true; } return false; };
+  const t = setInterval(() => {
+    const main = $("#main"), text = main ? main.textContent : "";
+    if (phase === "video") {                                   /* 🎬 run going: wait for the first-frame line */
+      if (text.includes("First frame: your 🖼 Start from")) { phase = "done"; glow(null);
+        txt.textContent = "✅ It used your 🖼 Start from as the first frame — fix confirmed. Let the clip finish, then ⭐ it."; setTimeout(stop, 15000); return; }
+      const q = document.querySelector(".yours:not(.rbwalk *)");
+      txt.textContent = q && q !== cur ? "👉 Answer the glowing question (length / shape / path) — any choice is fine" : "⏳ Watching the 🤖 Make steps for “First frame: your 🖼 Start from”…";
+      const mt = makeTab(); if (mt && !seen($("#agstart")) && !q) glow(mt); else if (cur === mt) glow(null);
+      if (Date.now() - since > 6 * 60e3) { phase = "done"; glow(null); txt.textContent = "⚠️ No “First frame: your 🖼 Start from” line after 6 min — tell Claude: “video didn't use the Start from”."; }
+      return;
+    }
+    if (phase === "done") return;
+    const vid = anyTxt("🎬 Video from it");
+    if (vid) {
+      if (!vid.__rw) { vid.__rw = 1; vid.addEventListener("click", () => { phase = "video"; since = Date.now(); glow(null); }, { once: true }); }
+      reach(vid, stageTab, "👉 Step 3 of 3 — tap 🎬 Video from it (local video is $0; a Venice price card asks before spending)"); return;
+    }
+    const acc = anyTxt("✅ Accept");
+    if (acc) { reach(acc, stageTab, "👉 Step 2 of 3 — ⭐ rate it if you like, then tap the glowing ✅ Accept"); return; }
+    const box = $("#agtask");
+    if (box) { const st = $("#agstart");
+      if (!box.value.trim()) { reach(box, makeTab, "👉 Step 1 of 3 — no picture on the Stage yet: type a picture to make, e.g. “a red fox in snow”"); }
+      else { const lab = st && st.textContent.trim();
+        if (st && lab.startsWith("▶")) reach(st, makeTab, "👉 Step 1 of 3 — tap ▶ Start to make the picture (local = $0)");
+        else { glow(null); txt.textContent = "⏳ Making the picture — the ✅ Accept button glows when it's on the Stage"; } }
+      return;
+    }
+    if (!S.flags || !S.flags.agent) { glow($("#settings")); txt.textContent = "⚠️ The 🤖 Agent is switched off here — tap the glowing ⚙️, switch it on, then open the link again."; return; }
+    txt.textContent = "⏳ Opening the project…";
+    if (++tries > 120) { txt.textContent = "⚠️ Couldn't find the workbench — open a project and try the link again."; glow(null); }
+  }, 500);
+}
 async function openYours() {                 /* opens the row's project (past the 🚪 start screen), then the ✋ list */
+  const rt = /yours=ratings(?::([\w-]+))?/.exec(location.hash || "");
+  if (rt) { ratingsWalk(rt[1]); return; }
   const cap = /yours=capture(?::([\w-]+))?/.exec(location.hash || "");
   if (cap) { capWalk(cap[1]); return; }
   const bd = /yours=bd:(bd-[0-9a-f]{16}):(\d+)/.exec(location.hash || "");
