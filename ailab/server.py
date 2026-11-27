@@ -904,7 +904,19 @@ class App:
         elif what == "send":
             c = LC.send(self, cid, str(b.get("text") or ""), pics=b.get("pics") if isinstance(b.get("pics"), list) else None)
         elif what == "stop":
+            r = LC._build_run(self, LC.load(cid))
+            if r:
+                r.stop()
             c = LC.stop(cid)
+        elif what == "pause":                                     # ⏸ / ▶ (2026-11-27)
+            c = LC.pause(self, cid)
+        elif what == "resume":
+            c = LC.resume(self, cid)
+        elif what == "say":                                       # 📞 Iris call: words → a choice digit or the text as-is
+            c0 = LC.load(cid)
+            last = c0["turns"][-1]["text"] if c0["turns"] else ""
+            pick = LC.voice_choice(str(b.get("text") or ""), last)
+            c = LC.send(self, cid, pick or str(b.get("text") or ""))
         elif what == "undo":
             c = LC.undo(cid, int(b.get("n") or 0))
         elif what == "allow":

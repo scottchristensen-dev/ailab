@@ -160,7 +160,11 @@
     <div id="chatview" hidden>
       <div class="chatbar"><button class="chip2" id="brainchip" type="button" title="Change brain"></button>
         <span class="pages" id="cpages"></span><span style="flex:1"></span>
+        <button class="chip2" id="speakc" type="button" title="🔊 Read replies aloud" aria-pressed="false">🔇</button>
         <button class="chip2" id="newchat" type="button" title="New chat">🆕</button></div>
+      <div class="row" id="saybar" hidden style="gap:6px;align-items:center"><span aria-hidden="true">🔊</span>
+        <button class="btn iconbtn" id="sayp" type="button" title="Pause / carry on reading" aria-label="Pause reading">⏸</button>
+        <button class="btn iconbtn" id="sayx" type="button" title="Skip the rest" aria-label="Skip reading">⏭</button></div>
       <div class="road" id="croad" aria-label="Progress" hidden><div class="bar" id="cbar"></div></div>
       <div class="thread" id="thread" aria-live="polite"></div>
     </div>
@@ -171,7 +175,8 @@
         <button class="btn pri iconbtn" id="send" type="button" title="Send">▶</button>
         <button class="btn iconbtn" id="attachc" type="button" title="Attach a screenshot (looked at on gandalf, $0)" aria-label="Attach a screenshot">📎</button>
         <input type="file" id="attachin" accept="image/png,image/jpeg,image/webp" multiple hidden>
-        <button class="btn iconbtn" id="stopc" type="button" title="Stop" hidden>🛑</button>
+        <button class="btn iconbtn" id="pausec" type="button" title="Pause — it waits where it is" aria-label="Pause" hidden>⏸</button>
+        <button class="btn iconbtn" id="stopc" type="button" title="Halt — stop the work" aria-label="Halt" hidden>🛑</button>
         <button class="btn iconbtn" id="buildc" type="button" title="Build it (Lab agent → ✅ Review)" hidden>🔨</button>
         <button class="btn iconbtn" id="wrapc" type="button" title="Wrap up: handoff + continue line" hidden>🏁</button>
         <button class="btn iconbtn" id="restartc" type="button" title="Restart the Lab (waits until nothing is running)" hidden>🔄</button>
@@ -454,7 +459,15 @@ function paintChat(c) {
   const ts = c.turns || []; const th = $("thread"); const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
   th.replaceChildren(...ts.flatMap((t, i) => turnView(c, t, i === ts.length - 1)));
   const lt = ts[ts.length - 1]; $("croad").hidden = !lt; if (lt) roadInto($("croad"), $("cbar"), phase2(lt));
-  $("stopc").hidden = !c.busy; $("send").disabled = !!c.busy;
+  const working = c.busy || !!(lt && lt.run_view && lt.run_view.state === "running");
+  $("stopc").hidden = !working; $("send").disabled = !!c.busy;
+  const paused = !!(lt && lt.paused_at);
+  $("pausec").hidden = !working; $("pausec").textContent = paused ? "▶️" : "⏸";
+  $("pausec").title = paused ? "Resume" : "Pause — it waits where it is"; $("pausec").setAttribute("aria-label", paused ? "Resume" : "Pause");
+  if (paused && lt.paused_s > (c.pause_warn_s || 300)) say("⏸ " + Math.round(lt.paused_s / 60) + " min — a long pause can drop Claude's connection; ▶️ soon or 🛑");
+  if (lt && C.spoke !== c.id + ":" + lt.n && lt.spoken && lt.state !== "running") {   // 🔊 a reply just finished
+    if (C.spoke && C.spoke.split(":")[0] === c.id && C.voice) sayAloud(lt.spoken);
+    C.spoke = c.id + ":" + lt.n; }
   $("buildc").hidden = !(b.engine === "lab" && ts.length && !c.busy && !(lt && lt.run));
   $("wrapc").hidden = !(ts.length && !c.busy); $("restartc").hidden = !(ts.some(t => (t.commits || []).length) && !c.busy);
   if (atBottom && lt) window.scrollTo({ top: document.body.scrollHeight });
@@ -467,7 +480,7 @@ async function openChat(id, quiet) {
   paintChat(r.chat);
 }
 function showPicker() { clearTimeout(C.timer); C.id = ""; store.set("chat.id", ""); $("picker").hidden = false; $("chatview").hidden = true;
-  ["stopc", "buildc", "wrapc", "restartc"].forEach(x => $(x).hidden = true); $("send").disabled = false; paintPicker(); loadChats(); }
+  ["stopc", "pausec", "buildc", "wrapc", "restartc"].forEach(x => $(x).hidden = true); $("send").disabled = false; paintPicker(); loadChats(); }
 /* 🕒 Mind M3 (2026-11-27): 📎 screenshots — each is looked at on gandalf ($0) and becomes a few plain lines every chat sees */
 C.pics = [];
 function paintAttached() {
@@ -513,6 +526,24 @@ async function loadChats() {
 $("msgin").value = store.get("chat.draft", ""); $("msgin").oninput = () => store.set("chat.draft", $("msgin").value);
 $("msgin").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMsg($("msgin").value); } };
 $("send").onclick = () => sendMsg($("msgin").value);
+$("pausec").onclick = async () => { const lt = C.last && C.last.turns[C.last.turns.length - 1];
+  const r = await api("/api/lchat/" + (lt && lt.paused_at ? "resume" : "pause"), { id: C.id });
+  if (r.chat) paintChat(r.chat); else say("⚠️ " + (r.message || "")); };
+// 🔊 read-aloud (2026-11-27): the phone's own voice reads the server's spoken summary (no code, choices as options)
+C.voice = store.get("chat.voice", false) === true;
+function paintVoice() { $("speakc").textContent = C.voice ? "🔊" : "🔇"; $("speakc").setAttribute("aria-pressed", String(C.voice)); }
+function sayAloud(text) {
+  if (!("speechSynthesis" in window) || !text) return say("🔇 This browser can't read aloud");
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05;
+  u.onend = u.onerror = () => { $("saybar").hidden = true; }; $("saybar").hidden = false; $("sayp").textContent = "⏸";
+  speechSynthesis.speak(u);
+}
+$("speakc").onclick = () => { C.voice = !C.voice; store.set("chat.voice", C.voice); paintVoice();
+  if (!C.voice && "speechSynthesis" in window) speechSynthesis.cancel();
+  else { const lt = C.last && C.last.turns[C.last.turns.length - 1]; if (lt && lt.spoken) sayAloud(lt.spoken); } };
+$("sayp").onclick = () => { if (speechSynthesis.paused) { speechSynthesis.resume(); $("sayp").textContent = "⏸"; } else { speechSynthesis.pause(); $("sayp").textContent = "▶️"; } };
+$("sayx").onclick = () => { speechSynthesis.cancel(); $("saybar").hidden = true; };
+paintVoice();
 $("stopc").onclick = async () => { const r = await api("/api/lchat/stop", { id: C.id }); if (r.chat) paintChat(r.chat); };
 $("wrapc").onclick = () => sendMsg("Wrap up: write the handoff with the night + craft blocks and give me the continue line.");
 $("buildc").onclick = async () => { say("🔨 ⏳"); const r = await api("/api/lchat/build", { id: C.id }); say(r.ok ? "🔨 ✔" : "⚠️ " + (r.message || "")); if (r.chat) paintChat(r.chat); };

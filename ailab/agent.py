@@ -394,6 +394,8 @@ class Run:
                     "failed": ("❌", "Something went wrong"), "refused": ("🔒", "Not allowed for this project"),
                     "interrupted": ("⏸", "Paused — the Lab restarted")}.get(self.state, ("•", self.state))
             return {"icon": done[0], "text": done[1], "busy": False}
+        if getattr(self, "hold", False):
+            return {"icon": "⏸", "text": "Paused — tap ▶ to carry on", "busy": False}
         if self.question:
             q = self.question
             return {"icon": "🗺" if q.get("kind") == "plan" else "❓", "busy": False,
@@ -620,6 +622,13 @@ class Run:
         del self.undo[n]
         return {"path": rel, "new_file": before is None}
 
+    def pause(self) -> None:
+        """⏸ Hold before the next step (the step under way finishes first). ▶ resume() carries on."""
+        self.hold = True
+
+    def resume_hold(self) -> None:
+        self.hold = False
+
     def stop(self, why: str = "⏹ Stopped by you") -> None:
         self.why = why
         self.stop_flag.set()
@@ -701,6 +710,10 @@ class Run:
 
     # ---- loop ----
     def _check_stop(self) -> None:
+        if self.stop_flag.is_set():
+            raise Stopped(self.why or "⏹ Stopped")
+        while getattr(self, "hold", False) and not self.stop_flag.is_set():   # ⏸ (2026-11-27): wait between steps
+            time.sleep(0.5)
         if self.stop_flag.is_set():
             raise Stopped(self.why or "⏹ Stopped")
         if self.connected:

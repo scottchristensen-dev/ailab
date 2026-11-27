@@ -430,6 +430,107 @@ def stop(cid: str) -> dict:
     return save(c)
 
 
+PAUSE_WARN_S = 300          # UNVERIFIED how long Claude's connection survives a SIGSTOP — warn after 5 min
+
+
+def pause(app, cid: str) -> dict:
+    """⏸ (Scott 2026-11-27): Claude Code is frozen where it is (SIGSTOP to its process group); a 🔨 Build run holds
+    before its next step. ▶ resume() carries on. A Lab-model chat turn is one model call — nothing to pause."""
+    c = load(cid)
+    if not busy(c) and not _build_run(app, c):
+        raise ChatError("Nothing is working right now.")
+    t = c["turns"][-1]
+    run = _build_run(app, c)
+    if run:
+        run.pause()
+    elif t.get("pid"):
+        _signal(t["pid"], signal.SIGSTOP)
+    else:
+        raise ChatError("That reply is one quick model call — it can't pause; 🛑 stops it.")
+    t["paused_at"] = time.time()
+    return save(c)
+
+
+def resume(app, cid: str) -> dict:
+    c = load(cid)
+    t = c["turns"][-1] if c["turns"] else {}
+    if not t.get("paused_at"):
+        raise ChatError("It isn't paused.")
+    run = _build_run(app, c)
+    if run:
+        run.resume_hold()
+    if t.get("pid"):
+        _signal(t["pid"], signal.SIGCONT)
+    t.pop("paused_at", None)
+    return save(c)
+
+
+def _signal(pid, sig) -> None:
+    try:
+        os.killpg(int(pid), sig)
+    except (OSError, ValueError):
+        try:
+            os.kill(int(pid), sig)
+        except (OSError, ValueError):
+            pass
+
+
+def _build_run(app, c: dict):
+    """The 🔨 Build run of the last turn, while it is still working."""
+    t = c["turns"][-1] if c.get("turns") else {}
+    if not t.get("run") or app is None:
+        return None
+    try:
+        r = app.agents.get(t["run"])
+    except Exception:                                          # noqa: BLE001
+        return None
+    return r if r.state == "running" else None
+
+
+_FENCE = re.compile(r"```.*?```", re.S)
+_TABLE = re.compile(r"^\s*\|.*\|\s*$", re.M)
+
+
+def spoken(text: str, limit: int = 700) -> str:
+    """What to SAY of a reply (🔊 playback + 📞 Iris calls): no code, paths shortened, the choices read as options."""
+    t = _FENCE.sub(" (code on screen) ", text or "")
+    t = _TABLE.sub("", t)
+    t = re.sub(r"`([^`]{0,40})`", r"\1", t)
+    t = re.sub(r"`[^`]*`", "", t)
+    t = re.sub(r"https?://\S+", "a link", t)
+    t = re.sub(r"(?:~|/)?(?:[\w.-]+/){2,}([\w.-]+)", r"\1", t)        # long paths → file name
+    t = re.sub(r"[*_#>]+", "", t)
+    t = re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]", "", t)   # icons aren't read out
+    t = re.sub(r"^\s*(\d)[.)]\s+", r"Option \1: ", t, flags=re.M)
+    t = re.sub(r"^\s*[-•]\s+", "", t, flags=re.M)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n{2,}", "\n", t).strip()
+    if len(t) > limit:                                          # keep the end too: that's where the choices are
+        tail = t[t.rfind("Option 1:"):] if "Option 1:" in t else ""
+        head = t[:max(200, limit - len(tail) - 40)].rsplit(" ", 1)[0]
+        t = head + " … more on screen. " + tail if tail and len(tail) < limit else head + " … more on screen."
+    return t
+
+
+VOICE_PICK = re.compile(r"^\s*(?:option|number|pick|choose|go with)?\s*(?:#\s*)?(1|2|3|4|5|6|7|8|9|one|two|three|four|five|six|seven|eight|nine)\b[.!]?\s*$", re.I)
+_WORDNUM = {w: str(i) for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
+
+
+def voice_choice(said: str, text: str) -> str:
+    """"one" / "option two" / "the star one" / "the recommended one" → the digit, when the last reply had choices."""
+    s = (said or "").strip()
+    m = VOICE_PICK.match(s)
+    if m:
+        d = m.group(1).lower()
+        return _WORDNUM.get(d, d)
+    if re.search(r"\b(?:star(?:red)?|recommended|your pick|the best one)\b", s, re.I):
+        for line in (text or "").splitlines():
+            mm = re.match(r"^\s*(\d)[.)]\s+.*(?:⭐|recommended)", line, re.I)
+            if mm:
+                return mm.group(1)
+    return ""
+
+
 def undo(cid: str, n: int) -> dict:
     """↩ Undo a turn: revert its commits, newest first. Refuses when later commits sit on top of them."""
     c = load(cid)
@@ -524,5 +625,7 @@ def view(app, c: dict) -> dict:
             except Exception:                                  # noqa: BLE001
                 rv = None
         rows.append({**{k: v for k, v in t.items() if k not in ("pid",)}, "continue": improve.continue_line(t.get("text", "")),
+                     "spoken": spoken(t.get("text", "")) if t.get("state") != "running" and t.get("text") else "",
+                     "paused_s": int(time.time() - t["paused_at"]) if t.get("paused_at") else 0,
                      "run_view": {k: rv.get(k) for k in ("state", "plan", "stage", "usd", "proved")} if rv else None})
-    return {**c, "turns": rows, "busy": busy(c)}
+    return {**c, "turns": rows, "busy": busy(c), "pause_warn_s": PAUSE_WARN_S}

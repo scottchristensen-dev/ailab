@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -309,3 +310,59 @@ class QuietCommit(unittest.TestCase):
             self.assertEqual(LC.own_commits("s", raw, "✅ committed 🔖 **71477c7**"), [rows[0]])
             self.assertEqual(LC.own_commits("s", raw, ""), [])
 
+
+
+class PauseAndVoice(Base):
+    """⏸ / ▶ / 🔊 / 📞 (Scott 2026-11-27)."""
+
+    def proc_state(self, pid):
+        return Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1][0]
+
+    def test_pause_freezes_claude_and_resume_carries_on(self):
+        p = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        try:
+            c = LC.new(BR.find(self.app.lab, "cc"), "/")
+            c["turns"].append({"n": 1, "user": "x", "state": "running", "pid": p.pid, "engine": "cc", "text": ""})
+            LC.save(c)
+            c = LC.pause(self.app, c["id"])
+            time.sleep(0.2)
+            self.assertEqual(self.proc_state(p.pid), "T")
+            self.assertTrue(c["turns"][-1]["paused_at"])
+            c = LC.resume(self.app, c["id"])
+            time.sleep(0.2)
+            self.assertIn(self.proc_state(p.pid), "SR")
+            self.assertNotIn("paused_at", c["turns"][-1])
+            with self.assertRaises(LC.ChatError):
+                LC.resume(self.app, c["id"])
+        finally:
+            p.kill()
+
+    def test_build_run_holds_between_steps(self):
+        from ailab import agent
+        run = SimpleNamespace(state="running", hold=False, pause=None, resume_hold=None)
+        run.pause = lambda: setattr(run, "hold", True)
+        run.resume_hold = lambda: setattr(run, "hold", False)
+        self.app.agents = SimpleNamespace(get=lambda rid: run)
+        c = LC.new(BR.find(self.app.lab, "cc"), "/")
+        c["turns"].append({"n": 1, "user": "x", "state": "done", "run": "r1", "engine": "lab", "text": "ok"})
+        LC.save(c)
+        LC.pause(self.app, c["id"])
+        self.assertTrue(run.hold)
+        LC.resume(self.app, c["id"])
+        self.assertFalse(run.hold)
+        self.assertTrue(hasattr(agent.Run, "pause") and hasattr(agent.Run, "resume_hold"))
+
+    def test_spoken_summary_and_voice_choices(self):
+        t = "🔎 **Why** it stalled in `forge/rnd/run.py`\n```py\nx = 1\n```\nSee https://x.y/z\n1. ⭐ Build it (recommended)\n2. Stop"
+        s = LC.spoken(t)
+        self.assertNotIn("```", s)
+        self.assertNotIn("http", s)
+        self.assertNotIn("⭐", s)
+        self.assertIn("run.py", s)
+        self.assertIn("Option 1: Build it (recommended)", s)
+        long = LC.spoken("word " * 400 + "\n1. Yes\n2. No")
+        self.assertLess(len(long), 760)
+        self.assertTrue(long.endswith("Option 2: No"))
+        for said, want in (("one", "1"), ("Option two.", "2"), ("the star one", "1"), ("the recommended one", "1"),
+                           ("two things to fix", ""), ("make it bigger", "")):
+            self.assertEqual(LC.voice_choice(said, t), want, said)
