@@ -506,7 +506,9 @@ def run(run) -> None:
             run.state, run.why = "failed", "🦴 The pose needs the local picture service — it isn't running."
             return
     if ed:                                                   # ✏️ only local SDXL edits — never a paid fallback
-        sdxl = next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
+        own = edits.made_with(ed["src"])                     # the model that made it, when it's running (live 2026-11-27)
+        sdxl = (own if own and own in picture_route.ready(run) else "") or \
+            next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
             next((m for k in ("photo", "drawn", "anime") for m in picture_route.ROUTES[k]
                   if "flux" not in m and m in picture_route.ready(run)), "")
         if not sdxl:

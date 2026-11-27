@@ -88,3 +88,22 @@ def args_for(ed: dict) -> dict:
     if ed.get("strength") is not None:
         a["edit_strength"] = ed["strength"]
     return a
+
+
+# ✏️ edit with the model that made the picture (live 2026-11-27: an anime picture was edited on Juggernaut because the
+# dialog sends no Look line). ComfyUI writes its graph into the PNG's "prompt" text chunk — read the checkpoint name.
+_CKPTS = {"illustrious": "local/illustrious-xl-v0.1", "ponydiffusion": "local/pony-v6-xl", "juggernaut": "local/juggernaut-xl-v9",
+          "lustify": "local/lustify-sdxl", "sd_xl_base": "local/sdxl-base-1.0"}
+
+
+def made_with(path: str) -> str:
+    """'local/<sdxl id>' the picture was made with, or '' (not a ComfyUI SDXL picture, or unreadable)."""
+    try:
+        raw = Path(path).read_bytes()[:400_000]
+    except OSError:
+        return ""
+    if not raw.startswith(b"\x89PNG"):
+        return ""
+    m = re.search(rb'"ckpt_name":\s*"([^"]+)"', raw)
+    name = m.group(1).decode("utf-8", "replace").lower() if m else ""
+    return next((mid for key, mid in _CKPTS.items() if key in name), "")

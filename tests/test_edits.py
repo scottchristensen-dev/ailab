@@ -100,3 +100,50 @@ class Edits(Base):
         self.assertIn("function editDialog(", HTML)
         self.assertIn("/api/picture/mask", HTML)
         self.assertGreaterEqual(HTML.count("editBtn("), 4)
+
+
+def _comfy_png(ckpt: str) -> bytes:
+    """A PNG with a ComfyUI 'prompt' text chunk naming a checkpoint (what gandalf's pictures carry)."""
+    import struct
+    import zlib
+    raw = png()
+    text = b"prompt\x00" + ('{"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "%s"}}}' % ckpt).encode()
+    chunk = struct.pack(">I", len(text)) + b"tEXt" + text + struct.pack(">I", zlib.crc32(b"tEXt" + text) & 0xFFFFFFFF)
+    return raw[:33] + chunk + raw[33:]
+
+
+class MadeWith(Edits):
+    def test_made_with_reads_the_checkpoint(self):
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        f = d / "_mw.png"
+        for ck, mid in (("Illustrious-XL-v0.1.safetensors", "local/illustrious-xl-v0.1"),
+                        ("ponyDiffusionV6XL_v6.safetensors", "local/pony-v6-xl"),
+                        ("Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors", "local/juggernaut-xl-v9")):
+            f.write_bytes(_comfy_png(ck))
+            self.assertEqual(edits.made_with(str(f)), mid)
+        f.write_bytes(png())
+        self.assertEqual(edits.made_with(str(f)), "")
+        self.assertEqual(edits.made_with(str(d / "missing.png")), "")
+        f.unlink()
+
+    def test_anime_picture_is_edited_on_its_own_model(self):
+        self.ready = {"local/flux2-klein-4b", "local/juggernaut-xl-v9", "local/illustrious-xl-v0.1"}
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "mask": ".shelf/masks/m.png", "strength": 1.0}}, task="a green hoodie")
+        (r.root / "pictures").mkdir(parents=True, exist_ok=True)
+        (r.root / "pictures/a.png").write_bytes(_comfy_png("Illustrious-XL-v0.1.safetensors"))
+        self.pic(r, ".shelf/masks/m.png")
+        r.loop()
+        self.assertEqual(r.state, "done", r.why)
+        (a,) = self.imgs(m)
+        self.assertEqual(a["model"], "local/illustrious-xl-v0.1")
+
+    def test_own_model_not_running_falls_back(self):
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "strength": 0.4}}, task="x")
+        (r.root / "pictures").mkdir(parents=True, exist_ok=True)
+        (r.root / "pictures/a.png").write_bytes(_comfy_png("ponyDiffusionV6XL_v6.safetensors"))
+        r.loop()
+        (a,) = self.imgs(m)
+        self.assertEqual(a["model"], "local/juggernaut-xl-v9")
