@@ -104,18 +104,34 @@ NO_TEXT = ("text, words, letters, writing, caption, subtitles, labels, table, ch
            "logo, username, frame, border")                      # 2026-11-24: Scott — "my work needs to not have these"
 
 
+BUILDY = re.compile(r"ALREADY DONE|Skip what'?s done|permission gate|acceptance|\bGATE\b|\bModule \d|handoff|"
+                    r"night tail|craft tail|token[- ]saving|\bcommit\b|\bphase \d|read-only|\bAudit\b|do the work", re.I)
+
+
 def picture_words(task: str) -> str:
     """2026-11-24 live: a 🖼 run started from a build prompt sent all 2,617 characters (rules, module table) to the
     picture model, which drew them as text. From a build prompt keep only Scott's idea line (or the title), plus any
-    Style:/Shape: lines; a plain task is unchanged."""
+    Style:/Shape: lines; a plain task is unchanged.
+    2026-11-26 (Scott pick 1, phone: "Skip what's done … ALREADY DONE" in a 🖼 box): any text with 2+ build-prompt
+    markers counts too; with no Idea line or title, the first plain sentence that isn't a rule is the picture."""
     t = task or ""
-    if not (t.startswith("Follow this build prompt") or "Idea (Scott's words)" in t or re.search(r"^#\s.*Build Prompt", t, re.M)):
+    marks = len(BUILDY.findall(t))
+    if not (t.startswith("Follow this build prompt") or "Idea (Scott's words)" in t or re.search(r"^#\s.*Build Prompt", t, re.M)
+            or marks >= 2):
         return t
-    m = re.search(r"Idea \(Scott'?s words\)\W*\s*(.+)", t)
+    m = re.search(r"Idea \(Scott'?s words\)\W*\s*(.+)", t) or re.search(r"^(?:Picture|Image|Make|Goal)\s*:\s*(.+)$", t, re.M | re.I)
     idea = m.group(1).strip() if m else ""
     if not idea:
         h = re.search(r"^#\s+(.+?)(?:\s+[—-]\s+Build Prompt.*)?$", t, re.M)
         idea = h.group(1).strip() if h else ""
+    if not idea:
+        for ln in t.splitlines():
+            ln = ln.strip()
+            if (not ln or ln[0] in "-*#>|`0123456789" or BUILDY.search(ln) or "`" in ln
+                    or re.match(r"^(?:Style|Shape|Change|Look|Scene|Extras):", ln)):
+                continue
+            idea = re.split(r"(?<=[.!?])\s", ln)[0][:300]
+            break
     keep = "\n".join(re.findall(r"^(?:Style|Shape|Change|Look|Scene|Extras):.*$", t, re.M))
     return (idea + ("\n" + keep if keep else "")).strip() or t
 
@@ -310,6 +326,9 @@ def run(run) -> None:
         run.why = "🔌 Pictures are made by Hermes (it holds the OpenRouter key) — switch the Lab to connected mode."
         return
     words = picture_words(run.task)
+    if words != (run.task or "") and own_words(words):                # 🧱 a build prompt in the 🖼 box: say what was kept
+        run._record({"action": "prompt", "why": f"🧱 That was a build prompt — the picture uses only: “{own_words(words)[:120]}”",
+                     "result": {"kept": words, "dropped_chars": len(run.task or "") - len(words)}, "usd": 0.0})
     look, look_notes = looks.normalize(looks.from_task(words))          # 🎨 Look line (2026-11-24)
     if not look:                                             # 🎨 R2: the project's official style supplies the Look
         from . import styles

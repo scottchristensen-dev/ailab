@@ -4098,6 +4098,23 @@ function agentView(wb) {
   startBtn.addEventListener("click", () => { task.classList.remove("yours"); startBtn.classList.remove("yours"); });
   startBtn.onclick = () => {
     if (!task.value.trim()) { status.textContent = "✏️ Tell the agent what to do first."; return; }
+    /* 🖼 picture guard (2026-11-26, Scott pick 1): 🖼 Image + 🔧 Edit existing made a 24-step coding run with a GATE
+       (dolphin3:8b) instead of a picture. Ask once per Start; "Just the picture" drops 🔧 for this project's chips. */
+    const ids0 = typePicked();
+    if (ids0.includes("image") && ids0.includes("edit") && !startBtn.__picOk) {
+      const close = () => { cenCard.hidden = true; cenCard.replaceChildren(); };
+      const pic = h("button", { class: "btn pri yours", type: "button", onclick: () => {
+        store.set(tkey, { ids: ids0.filter(x => x !== "edit"), manual: true }); paintTypes(); close();
+        startBtn.__picOk = true; try { startBtn.onclick(); } finally { startBtn.__picOk = false; } } }, "🖼 Just make the picture ⭐");
+      cenCard.hidden = false;
+      cenCard.replaceChildren(h("div", { class: "cenline" },
+        h("b", {}, "🖼 + 🔧 Edit existing = a code job (the coding agent, many steps), not a picture."),
+        pic,
+        h("button", { class: "btn", type: "button", onclick: () => { close(); startBtn.__picOk = true; try { startBtn.onclick(); } finally { startBtn.__picOk = false; } } }, "🔧 No — edit this project's files"),
+        h("button", { class: "btn", type: "button", onclick: close }, "✖ Cancel")));
+      cenCard.scrollIntoView({ block: "nearest" }); pic.focus();
+      return;
+    }
     const coders = censorChoice();
     if (!coders) { doStart(); return; }
     const close = () => { cenCard.hidden = true; cenCard.replaceChildren(); };

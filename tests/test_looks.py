@@ -273,3 +273,18 @@ class DrawnLook(unittest.TestCase):
         qs = [p["q"] for p in eyes.points("a woman with a lantern\nLook: Charcoal", ["Charcoal"])]
         self.assertIn("Is this picture a charcoal drawing, and not a photograph?", qs)
         self.assertFalse(any("not a photograph" in q for q in [p["q"] for p in eyes.points("a cat\nLook: Photo", ["Photo"])]))
+
+
+class PictureGuard(unittest.TestCase):
+    """🖼 2026-11-26 (Scott pick 1): build-prompt lines pasted into a 🖼 box never reach the picture model; 🖼 + 🔧 asks first."""
+    def test_build_prompt_lines_dropped(self):
+        from ailab import picture as P
+        t = "Mara at a night market holding a paper lantern.\n- **Skip what's done.** -> `ALREADY DONE`, move on.\n- Permission gate first.\nLook: Charcoal"
+        self.assertEqual(P.picture_words(t), "Mara at a night market holding a paper lantern.\nLook: Charcoal")
+        self.assertEqual(P.picture_words("a red fox in snow, do the work of a fox"), "a red fox in snow, do the work of a fox")
+
+    def test_page_asks_before_a_code_job(self):
+        from pathlib import Path
+        html = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+        self.assertIn('ids0.includes("image") && ids0.includes("edit")', html)
+        self.assertIn("🖼 Just make the picture ⭐", html)
