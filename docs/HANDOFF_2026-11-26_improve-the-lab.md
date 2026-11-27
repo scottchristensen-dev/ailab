@@ -80,6 +80,15 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - One last `--now` restart loads the Lab side; after that `safe_restart.sh --check` should show the ⏸ line.
 - Left: 🔨 proof on an accepted Build · a lighter starter for small Claude Code jobs ($0.28 for one line) · answer or stop run 62c8fb89f2.
 
+## Round 8 (2026-11-27, 8cddce7) — lean starter, 🔨 proof, page clarity
+- 💬 Claude Code's first message is lean (`improve.chat_starter`): pointers, not pasted lists. ⚡ Quick job (one small change he spelled out) skips the task inbox/ledger reads and the handoff; 🛠 real work still does Module 0 + outline. Not measured live yet (the old one-line job: $0.28).
+- ✅ Applying a change a model made writes that model's 🔨 proof (`agent._prove_builder` via `set_approval_state`) → the tile shows 🔨✔.
+- 🚫 page chip = no 📸 (the 4:07 shot pictured the Lab home for Hermes work). `test` + `git -C` added to the allow-list.
+- 🛠 page (from Scott's 4:06–4:07 phone shots): tiles read "last handoff · 📋" (tap copies the continue line) · "files not committed" (tap lists them) · "craft notes in use" / "notes to check" (tap → 📓 /craft); labels .62rem → .8rem.
+- Full suite **844 OK**. Needs `~/hermes/scripts/safe_restart.sh ailab`.
+- Cleanup: removed my .git/HEAD.lock and 226 orphan `.git/objects/*/tmp_obj_*` (left by sessions without delete permission).
+- Left: measure a ⚡ quick job's cost live · touch test the tiles on Argus.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
