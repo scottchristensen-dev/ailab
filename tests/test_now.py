@@ -129,6 +129,13 @@ class LabChat(Base):
         self.assertEqual(LC._pics_note([], True), "")
         self.assertIn(str(now.pics()), LC.cc_cmd({"turns": []}, "x", "/bin/claude"))
 
+    def test_page_thumbnails_need_no_blob_urls(self):
+        """2026-11-27 03:44 phone: blob: thumbnails showed broken — the Lab page CSP allows img-src 'self' data: only."""
+        page = (Path(__file__).resolve().parents[1] / "ailab/web/improve.html").read_text()
+        self.assertNotIn("createObjectURL", page)
+        self.assertNotIn("Start the chat with a message first", page)
+        self.assertIn('"/api/lchat/new", { brain: b.id, page: C.page, text, pics }', page)
+
 
 class Routes(Base):
     def test_picture_note_forget(self):

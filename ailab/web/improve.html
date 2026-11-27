@@ -475,17 +475,16 @@ $("attachin").onchange = async () => {
     const data = await readPic(f).catch(() => "");
     const r = data ? await api("/api/now/picture", { data, where: "lab-chat" }) : { ok: false, message: "Couldn't read it" };
     if (!r.ok) { say("⚠️ " + (r.message || "Picture not sent")); continue; }
-    C.pics.push({ id: r.row.id, url: URL.createObjectURL(f) }); say("📸 👁 gandalf is looking at it ($0)");
+    C.pics.push({ id: r.row.id, url: data }); say("📸 👁 gandalf is looking at it ($0)");   // data: — the page CSP allows no blob:
   }
   paintAttached();
 };
 async function sendMsg(text) {
   text = String(text || "").trim(); if (!text && !C.pics.length) return say("💬 ?");
   const pics = C.pics.map(p => p.id);
-  if (pics.length && !C.id) return say("💬 Start the chat with a message first, then 📎.");
   $("send").disabled = true; say("⏳");
   const r = C.id ? await api("/api/lchat/send", { id: C.id, text, pics }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
-    return api("/api/lchat/new", { brain: b.id, page: C.page, text }); })();
+    return api("/api/lchat/new", { brain: b.id, page: C.page, text, pics }); })();
   $("send").disabled = false;
   if (!r.ok) return say("⚠️ " + (r.message || "Didn't send"));
   C.pics = []; paintAttached();

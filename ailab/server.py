@@ -896,8 +896,9 @@ class App:
         cid = str(b.get("id") or "")
         if what == "new":
             c = LC.new(BR.find(self.lab, str(b.get("brain") or "")), str(b.get("page") or "/"))
-            if str(b.get("text") or "").strip():
-                c = LC.send(self, c["id"], str(b["text"]))
+            pics = b.get("pics") if isinstance(b.get("pics"), list) else None   # 🕒 M3: 📎 on a brand-new chat too
+            if str(b.get("text") or "").strip() or pics:
+                c = LC.send(self, c["id"], str(b.get("text") or ""), pics=pics)
         elif what == "send":
             c = LC.send(self, cid, str(b.get("text") or ""), pics=b.get("pics") if isinstance(b.get("pics"), list) else None)
         elif what == "stop":
