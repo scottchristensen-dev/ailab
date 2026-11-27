@@ -1822,6 +1822,11 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path in ("/api/capture/recipes", "/api/capture/job"):   # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.listing if u.path.endswith("recipes") else CR.job)(app, q))
+            if u.path.startswith("/api/guided/"):            # 🧭 Guided (guided chat G5b, 2026-11-27) → Hermes chat engine
+                from . import guided as GD                 # noqa: PLC0415
+                return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))
+            if u.path == "/guided":                        # 🧭 Guided screen
+                return self._send(200, (WEB / "guided.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/capture/selfcheck":           # 👉 live-test walk (2026-11-26)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: CR.selfcheck(app, q))
@@ -1876,6 +1881,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 b = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self._send(400, {"ok": False, "code": "bad_json"})
+            if p.startswith("/api/guided/"):                   # 🧭 Guided (G5b) → Hermes chat engine
+                from . import guided as GD                     # noqa: PLC0415
+                return self._send(*GD.call("POST", p[len("/api/guided/"):], None, b if isinstance(b, dict) else {}))
             if p == "/api/keys/set":
                 return self._run(app.keys_set, b)
             if p == "/api/keys/remove":

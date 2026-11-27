@@ -1,0 +1,116 @@
+"""🧭 Guided (G5b): the Lab passes only the Guided routes to Iris and adds the token itself."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from ailab import guided as GD
+
+SEEN = []
+
+
+class Stub(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _go(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(n) or b"{}") if n else {}
+        SEEN.append((self.command, self.path, self.headers.get("X-Iris-Token"), body))
+        if self.headers.get("X-Iris-Token") != "sekrit":
+            code, out = 401, {"ok": False, "error": "bad or missing token"}
+        elif self.path.startswith("/iris/chat/boom"):
+            code, out = 400, {"ok": False, "error": "nope"}
+        else:
+            code, out = 200, {"ok": True, "path": self.path}
+        data = json.dumps(out).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_POST = _go
+
+
+@pytest.fixture()
+def iris(tmp_path, monkeypatch):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    (tmp_path / ".iris_token").write_text("sekrit\n")
+    monkeypatch.setattr(GD, "IRIS", f"http://127.0.0.1:{srv.server_address[1]}")
+    monkeypatch.setattr(GD, "TOKEN_FILE", tmp_path / ".iris_token")
+    SEEN.clear()
+    yield srv
+    srv.shutdown()
+
+
+def test_get_adds_token_and_query(iris):
+    code, d = GD.call("GET", "guide", {"id": "abc"})
+    assert code == 200 and d["path"] == "/iris/chat/guide?id=abc"
+    assert SEEN[-1][2] == "sekrit"
+
+
+def test_post_passes_body(iris):
+    code, d = GD.call("POST", "guide/answer", None, {"id": "abc", "key": "wide"})
+    assert code == 200 and SEEN[-1][3] == {"id": "abc", "key": "wide"}
+
+
+def test_only_guided_routes(iris):
+    assert GD.call("POST", "push", None, {})[0] == 404          # stitch/push stay off the Lab screen
+    assert GD.call("GET", "../../etc", None)[0] == 404
+    assert not SEEN
+
+
+def test_error_words_come_through(iris, monkeypatch):
+    monkeypatch.setattr(GD, "GETS", GD.GETS | {"boom"})
+    code, d = GD.call("GET", "boom")
+    assert code == 400 and d["error"] == "nope"
+
+
+def test_no_token_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(GD, "TOKEN_FILE", tmp_path / "missing")
+    code, d = GD.call("GET", "tiers")
+    assert code == 503 and "token" in d["error"]
+
+
+def test_iris_down(tmp_path, monkeypatch):
+    (tmp_path / "t").write_text("x")
+    monkeypatch.setattr(GD, "TOKEN_FILE", tmp_path / "t")
+    monkeypatch.setattr(GD, "IRIS", "http://127.0.0.1:9")
+    code, d = GD.call("GET", "tiers")
+    assert code == 502 and "iris-receiver" in d["error"]
+
+
+def test_suggest():
+    assert GD.suggest("make a reel of Epochron") == "portfolio_reel"
+    assert GD.suggest("two pictures of a fox") == "picture_set"
+    assert GD.suggest("how is my day") == ""
+    assert GD.call("GET", "suggest", {"text": "film the app"}) == (200, {"ok": True, "recipe": "portfolio_reel"})
+
+
+def test_lab_server_routes(iris, tmp_path, monkeypatch):
+    """The Lab's own server: /guided page, GET + POST /api/guided/* reach Iris with the token; the page never gets it."""
+    import urllib.request
+    from ailab import config, server
+    monkeypatch.setenv("AILAB_HOME", str(tmp_path / "home"))
+    app = server.App(config.load({}), lab=object())
+    srv = server.make_server(app, port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with op.open(base + "/guided", timeout=5) as r:
+            page = r.read().decode()
+        assert "🧭 Guided" in page and "sekrit" not in page
+        with op.open(base + "/api/guided/tiers", timeout=5) as r:
+            assert json.loads(r.read())["path"] == "/iris/chat/tiers"
+        req = urllib.request.Request(base + "/api/guided/guide/approve", json.dumps({"id": "x", "ok": True}).encode(),
+                                     {"Content-Type": "application/json"})
+        with op.open(req, timeout=5) as r:
+            assert json.loads(r.read())["path"] == "/iris/chat/guide/approve"
+        assert SEEN[-1][2] == "sekrit" and SEEN[-1][3] == {"id": "x", "ok": True}
+    finally:
+        srv.shutdown()
+        srv.server_close()

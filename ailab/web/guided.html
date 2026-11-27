@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🧭 Guided — AI Lab</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>
+  try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* 🧭 Guided (guided chat G5b, 2026-11-27). Lab palette + rules: 17 px floor, 44 px targets, no colour-only meaning. */
+  :root { --r: 14px; font-size: 17px; }
+  [data-theme="dark"] { --bg: #0d1520; --panel: #142133; --panel2: #1b2b40; --line: #2a3d57; --text: #e8dfc8; --dim: #a9a08c;
+    --accent: #c9a54a; --accent-ink: #1a1408; --calm: #26394f; --ok: #6f9c7a; --warn: #b89558; --bad: #b97a6c; }
+  [data-theme="light"] { --bg: #f5f2ec; --panel: #fbf9f4; --panel2: #ece6da; --line: #d6cdbb; --text: #1d2a3a; --dim: #5d6672;
+    --accent: #8a6a1f; --accent-ink: #fff8e6; --calm: #e3ebf2; --ok: #4f7a5a; --warn: #8a6a2c; --bad: #8f5446; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+  button, select, textarea { font: inherit; color: inherit; }
+  textarea, select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
+  textarea { width: 100%; resize: vertical; }
+  textarea::placeholder { color: var(--dim); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+    background: var(--panel); border-bottom: 1px solid var(--line); min-height: 52px; }
+  header .title { font-weight: 600; flex: 1; }
+  .ib { background: none; border: 0; border-radius: 10px; min-width: 44px; height: 44px; font-size: 1.15rem; display: inline-flex;
+    align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; }
+  .ib:hover { background: var(--panel2); }
+  main { max-width: 760px; margin: 0 auto; padding: 10px 12px 170px; display: grid; gap: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .chips select { flex: 1 1 150px; }
+  .btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .note { color: var(--dim); font-size: .95rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: grid; gap: 10px; }
+  .card h2 { font-size: 1.05rem; margin: 0; }
+  .rail { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rail span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--panel2); font-size: .95rem; }
+  .rail span.waiting, .rail span.working, .rail span.here { border-color: var(--accent); }
+  .rail span.broken { border-color: var(--bad); }
+  .msg { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+  .msg.user { background: var(--calm); margin-left: 12%; }
+  .msg.assistant { background: var(--panel); margin-right: 6%; }
+  .msg.notice { background: none; border-style: dashed; color: var(--dim); font-size: .95rem; }
+  .msg .who { font-size: .85rem; color: var(--dim); display: block; margin-bottom: 2px; }
+  .step { border-color: var(--accent); }
+  .step.broken { border-color: var(--bad); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row .btn { flex: 1 1 120px; }
+  .pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .pics img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+  .err { background: var(--calm); border: 1px solid var(--bad); border-radius: 10px; padding: 8px 10px; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  footer .in { max-width: 760px; margin: 0 auto; display: grid; gap: 8px; }
+  footer .row .btn { flex: 0 1 auto; }
+  footer .row textarea { flex: 1 1 200px; min-height: 48px; max-height: 30vh; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
+  <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
+  <span class="title">🧭 Guided</span>
+  <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
+  <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
+</header>
+<main>
+  <div class="chips">
+    <select id="tier" aria-label="Tier — who answers"></select>
+    <select id="card" aria-label="Personality card"></select>
+  </div>
+  <div class="note" id="tiersay"></div>
+  <div id="err" class="err" hidden></div>
+
+  <section class="card" id="guide" hidden>
+    <h2 id="gname"></h2>
+    <div class="rail" id="rail" aria-label="Steps"></div>
+    <div id="gstep"></div>
+  </section>
+
+  <section id="thread" aria-live="polite" style="display:grid;gap:10px"></section>
+
+  <section class="card" id="offer" hidden>
+    <div id="offertext"></div>
+    <div class="row">
+      <button class="btn pri" id="offergo" type="button">▶ Start it</button>
+      <button class="btn" id="offerno" type="button">💬 Just chat</button>
+    </div>
+  </section>
+
+  <section class="card" id="recipes" hidden>
+    <h2>🧭 Pick a recipe</h2>
+    <div class="note">Your words in the box fill in the details. Anything missing, it asks.</div>
+    <div class="row" id="recipelist"></div>
+  </section>
+</main>
+<footer>
+  <div class="in">
+    <div class="row">
+      <button class="btn" id="recipebtn" type="button" title="Pick a recipe" aria-label="Pick a recipe">🧭</button>
+      <textarea id="box" rows="1" placeholder="Say what you want made…" aria-label="Message"></textarea>
+      <button class="btn pri" id="send" type="button">Send</button>
+    </div>
+    <div class="note" id="status"></div>
+  </div>
+</footer>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = 'ailab.guided.chat';
+  let chat = null, guide = null, tiers = [], cards = [], recipes = [], offer = '', timer = 0, sentText = '';
+
+  const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+  const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  async function api(method, path, body) {
+    const r = await fetch('/api/guided/' + path, method === 'GET' ? {} :
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (!r.ok || d.ok === false) throw new Error(d.error || d.message || ('HTTP ' + r.status));
+    return d;
+  }
+  function oops(e) { $('err').hidden = false; $('err').textContent = '⚠ ' + (e.message || e); }
+  function clear() { $('err').hidden = true; }
+
+  /* ---------- theme ---------- */
+  function themeIcon() { $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
+  $('theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t; store('ailab.theme', t); themeIcon(); };
+  themeIcon();
+
+  /* ---------- chips ---------- */
+  function drawTiers() {
+    $('tier').innerHTML = '';
+    for (const t of tiers) {
+      const cap = t.cap != null ? ` · $${(+t.spent || 0).toFixed(2)} / $${t.cap}` : '';
+      const o = el('option', '', `${t.icon} ${t.label}${cap}${t.model ? '' : ' · no model'}`);
+      o.value = t.tier; $('tier').appendChild(o);
+    }
+    if (chat) $('tier').value = chat.tier;
+    const t = tiers.find(x => x.tier === (chat && chat.tier));
+    $('tiersay').textContent = t ? `${t.icon} ${t.say}${t.model ? ' — ' + t.model : ''}` : '';
+  }
+  function drawCards() {
+    $('card').innerHTML = '';
+    for (const c of cards) { const o = el('option', '', `🎭 ${c.name} · ${c.humor}`); o.value = c.id; $('card').appendChild(o); }
+    if (chat && chat.card) $('card').value = chat.card.id;
+  }
+  $('tier').onchange = async () => { try { clear(); setChat(await api('POST', 'tier', { id: chat.id, tier: $('tier').value })); }
+    catch (e) { oops(e); drawTiers(); } };
+  $('card').onchange = async () => { try { clear(); setChat(await api('POST', 'card', { id: chat.id, card: $('card').value })); }
+    catch (e) { oops(e); } };
+
+  /* ---------- thread ---------- */
+  function drawThread() {
+    const th = $('thread'); th.innerHTML = '';
+    const name = chat && chat.card ? chat.card.name : 'Lab';
+    for (const m of (chat ? chat.messages : [])) {
+      if (m.role === 'panel' || m.role === 'stitch') continue;
+      const d = el('div', 'msg ' + m.role);
+      if (m.role === 'assistant') d.appendChild(el('span', 'who', `${name}${m.model ? ' · ' + m.model : ''}`));
+      d.appendChild(document.createTextNode(m.content || ''));
+      th.appendChild(d);
+    }
+    if (chat && chat.busy) th.appendChild(el('div', 'msg notice', `⏳ ${name} is answering…`));
+    if (!chat || !chat.messages.length) th.appendChild(el('div', 'note',
+      'Say what you want made — a reel of an app, a set of pictures — or tap 🧭 for a recipe. Spending and sending always wait for your ✋.'));
+  }
+
+  /* ---------- guide ---------- */
+  function pics(vars) {
+    const out = [];
+    for (const [k, v] of Object.entries(vars || {})) {
+      if (typeof v === 'string' && k.endsWith('_library') && /\.(jpe?g|png|webp)$/i.test(v)) out.push(v);
+    }
+    return out;
+  }
+  function drawGuide() {
+    $('guide').hidden = !guide;
+    if (!guide) return;
+    $('gname').textContent = `🧭 ${guide.name} — ${guide.status}`;
+    const rail = $('rail'); rail.innerHTML = '';
+    for (const r of guide.rail) rail.appendChild(el('span', r.state, `${r.icon} ${r.label}`));
+    const box = $('gstep'); box.innerHTML = '';
+    const w = guide.waiting_for || {}, b = guide.broken;
+    if (b) {
+      const c = el('div', 'card step broken');
+      c.appendChild(el('div', '', `⚠ ${b.label} broke: ${b.why}`));
+      const row = el('div', 'row');
+      const lab = { again: '🔁 Try again', another: '🔀 Another way', skip: '⏭ Skip' };
+      for (const ch of b.choices) { const bt = el('button', 'btn' + (ch === b.choices[0] ? ' pri' : ''), lab[ch] || ch);
+        bt.onclick = () => act('fix', { choice: ch }); row.appendChild(bt); }
+      c.appendChild(row); box.appendChild(c);
+    } else if (w.kind === 'ask') {
+      const c = el('div', 'card step');
+      c.appendChild(el('div', '', `❓ ${w.q}`));
+      const row = el('div', 'row');
+      for (const x of w.choices || []) { const star = x.key === w.recommend;
+        const bt = el('button', 'btn' + (star ? ' pri' : ''), `${x.label || x.key}${star ? ' ⭐' : ''}`);
+        bt.onclick = () => act('answer', { key: x.key }); row.appendChild(bt); }
+      c.appendChild(row); box.appendChild(c);
+    } else if (w.kind === 'gate') {
+      const c = el('div', 'card step');
+      const st = guide.rail.find(r => r.state === 'waiting');
+      c.appendChild(el('div', '', `${st ? st.label : '✋ Your OK'}${w.why ? ' — ' + w.why : ''}`));
+      const row = el('div', 'row');
+      const yes = el('button', 'btn pri', '✋ OK, go'); yes.onclick = () => act('approve', { ok: true });
+      const no = el('button', 'btn', '✋ No'); no.onclick = () => act('approve', { ok: false });
+      row.append(yes, no); c.appendChild(row); box.appendChild(c);
+    } else if (w.kind === 'job' || guide.status === 'working' || guide.status === 'running') {
+      box.appendChild(el('div', 'note', `⏳ Working${w.note ? ' — ' + w.note : ''}…`));
+    }
+    const p = pics(guide.vars);
+    if (p.length) { const g = el('div', 'pics');
+      for (const path of p) { const a = el('a'); a.href = '/api/loop/pic?path=' + encodeURIComponent(path); a.target = '_blank';
+        const im = el('img'); im.loading = 'lazy'; im.alt = path.split('/').pop(); im.src = a.href; a.appendChild(im); g.appendChild(a); }
+      box.appendChild(g); }
+    for (const d of guide.deliverables || []) box.appendChild(el('div', '', `🏁 ${d.what}`));
+    const vids = Object.entries(guide.vars || {}).filter(([k, v]) => typeof v === 'string' && /\.(mp4|webm)$/i.test(v));
+    for (const [, v] of vids) box.appendChild(el('div', 'note', `🎞 ${v}`));
+  }
+  async function act(kind, body) {
+    try { clear(); const d = await api('POST', 'guide/' + kind, { id: chat.id, ...body }); guide = d.guide; drawGuide(); tick(); }
+    catch (e) { oops(e); }
+  }
+
+  /* ---------- recipes + offer ---------- */
+  function drawRecipes() {
+    const row = $('recipelist'); row.innerHTML = '';
+    for (const r of recipes) { const bt = el('button', 'btn', `${r.icon} ${r.name}`);
+      bt.onclick = () => startRecipe(r.id, $('box').value.trim()); row.appendChild(bt); }
+  }
+  $('recipebtn').onclick = () => { $('recipes').hidden = !$('recipes').hidden; };
+  async function startRecipe(rid, words) {
+    try {
+      clear(); $('recipes').hidden = true; $('offer').hidden = true;
+      $('status').textContent = '⏳ Filling in the details from your words…';
+      const d = await api('POST', 'guide/start', { id: chat.id, recipe: rid, words: words || '' });
+      guide = d.guide; $('box').value = '';
+      await refresh(); tick();
+    } catch (e) { oops(e); } finally { $('status').textContent = ''; }
+  }
+  $('offergo').onclick = () => startRecipe(offer, sentText);
+  $('offerno').onclick = () => { $('offer').hidden = true; };
+
+  /* ---------- chat ---------- */
+  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); }
+  async function refresh() {
+    setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id)));
+    const g = await api('GET', 'guide?id=' + encodeURIComponent(chat.id));
+    guide = g.guide; drawGuide();
+  }
+  async function newChat() {
+    const v = await api('POST', 'new', { face: 'lab', project: 'portfolio' });
+    store(KEY, v.id); guide = null; setChat(v); drawGuide();
+  }
+  $('newchat').onclick = () => newChat().catch(oops);
+
+  async function send() {
+    const text = $('box').value.trim();
+    if (!text || !chat) return;
+    $('send').disabled = true;
+    try {
+      clear(); sentText = text;
+      setChat(await api('POST', 'send', { id: chat.id, text }));
+      $('box').value = '';
+      if (!guide || guide.status === 'done' || guide.status === 'stopped') {
+        const s = await api('GET', 'suggest?text=' + encodeURIComponent(text));
+        const r = recipes.find(x => x.id === s.recipe);
+        if (r) { offer = r.id; $('offertext').textContent = `${r.icon} Want me to run “${r.name}” with these words? It asks before it spends or sends anything.`;
+          $('offer').hidden = false; }
+      }
+      tick();
+    } catch (e) { oops(e); } finally { $('send').disabled = false; }
+  }
+  $('send').onclick = send;
+  $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
+
+  function active() { return (chat && chat.busy) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
+    !['ask', 'gate'].includes((guide.waiting_for || {}).kind)); }
+  function tick() {
+    clearTimeout(timer);
+    if (!active()) return;
+    timer = setTimeout(async () => { try { await refresh(); } catch (e) { oops(e); } tick(); }, 2500);
+  }
+
+  async function boot() {
+    try {
+      const [t, c, r] = await Promise.all([api('GET', 'tiers'), api('GET', 'cards'), api('GET', 'recipes')]);
+      tiers = t.tiers || []; cards = c.cards || []; recipes = r.recipes || []; drawRecipes();
+      const id = read(KEY);
+      if (id) { try { chat = { id }; await refresh(); } catch (e) { await newChat(); } } else await newChat();
+      tick();
+    } catch (e) { oops(e); drawThread(); }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
