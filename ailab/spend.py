@@ -67,11 +67,13 @@ class LocalLedger:
             self._held.pop(tok or "", None)
 
     def record(self, provider: str, model: str, usd: float, tokens_in: int = 0, tokens_out: int = 0,
-               task: str = "") -> None:
+               task: str = "", cache_read: int = 0, cache_write: int = 0) -> None:
         with self._lock():
             rows = self._load()
-            rows.append({"at": time.time(), "day": _today(), "provider": provider, "model": model,
-                         "usd": round(usd, 6), "tokens_in": tokens_in, "tokens_out": tokens_out, "task": task[:80]})
+            row = {"at": time.time(), "day": _today(), "provider": provider, "model": model,
+                   "usd": round(usd, 6), "tokens_in": tokens_in, "tokens_out": tokens_out, "task": task[:80]}
+            row.update({k: v for k, v in (("cache_read", cache_read), ("cache_write", cache_write)) if v})
+            rows.append(row)
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(rows))
             os.replace(tmp, self.path)
@@ -89,6 +91,8 @@ class HermesSpend:
         r = self.mcp.call("spend_check", {"usd": usd, "category": self.category})
         return bool(r.get("allowed")), r.get("why") or ""
 
-    def record(self, provider, model, usd, tokens_in=0, tokens_out=0, task="") -> None:
-        self.mcp.call("spend_record", {"usd": usd, "category": self.category, "provider": provider, "model": model,
-                                       "tokens_in": tokens_in, "tokens_out": tokens_out, "task": task})
+    def record(self, provider, model, usd, tokens_in=0, tokens_out=0, task="", cache_read=0, cache_write=0) -> None:
+        a = {"usd": usd, "category": self.category, "provider": provider, "model": model,
+             "tokens_in": tokens_in, "tokens_out": tokens_out, "task": task, "project": "ailab"}
+        a.update({k: v for k, v in (("cache_read", cache_read), ("cache_write", cache_write)) if v})
+        self.mcp.call("spend_record", a)       # token standard §11.8 (2026-11-27): project + cache fields

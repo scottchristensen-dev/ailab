@@ -114,7 +114,8 @@ class Lab:
             key = self.keys.get(p.key_name) if p.key_name else None
             r = p.chat(model, messages, max_tokens, key, listed)
             if not p.local:
-                self.spend.record(p.name, r.model, r.usd, r.tokens_in, r.tokens_out, task or project.get("name", ""))
+                self.spend.record(p.name, r.model, r.usd, r.tokens_in, r.tokens_out, task or project.get("name", ""),
+                                  cache_read=getattr(r, "cache_read", 0), cache_write=getattr(r, "cache_write", 0))
                 if r.priced:
                     seenprice.record(p.name, model, r.usd, r.tokens_in, r.tokens_out)
         finally:
