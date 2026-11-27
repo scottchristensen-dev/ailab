@@ -26,7 +26,7 @@ RULES = """You are working on Scott's AI Lab (~/ailab) from the Lab's 💬 chat 
 - When Scott must choose, end the message with a numbered list (1–5, single digits), one marked ⭐ (recommended).
 - Brief understanding + outline first for anything bigger than a small fix, then ask:
   "Would you like me to proceed with the final build based on this outline?"
-- Commit each finished change on its own (named paths, never `git add -A`) so Scott can ↩ Undo it from the chat.
+- Commit each finished change on its own (named paths, never `git add -A`, no `-q`) so Scott can ↩ Undo it from the chat.
 - Never restart the Lab yourself (it would cut this chat off). Say "🔄 restart needed" — Scott taps 🔄 in the chat.
 - Run the tests that cover what you changed (python3 -m unittest …). Never claim live what you only wrote.
 - When Scott says wrap up: write docs/HANDOFF_<date>_<topic>.md (commits, proven, left, `night` + `craft` blocks)
@@ -357,7 +357,7 @@ def _finish(app, c: dict, n: int, shooter=None) -> dict:
     t.update(text=s["text"], tools=s["tools"][-60:], todos=s["todos"], cost=s["cost"], denials=s["denials"],
              state="stopped" if t.get("stopping") else ("failed" if (s["error"] or not s["done"]) else "done"),
              error=s["error"] or ("" if s["done"] else (err.strip() or "It stopped without an answer.")))
-    t["commits"] = own_commits(t.get("start_head", ""), raw)
+    t["commits"] = own_commits(t.get("start_head", ""), raw, s["text"])
     t["end_head"] = head()
     save(c)
     if t["commits"]:                                         # 📸 after only when something changed
@@ -368,10 +368,15 @@ def _finish(app, c: dict, n: int, shooter=None) -> dict:
 COMMIT_RX = re.compile(r"\[[\w./-]+(?: \(root-commit\))? ([0-9a-f]{7,40})\]")
 
 
-def own_commits(start: str, raw: str) -> list[dict]:
+HASH_RX = re.compile(r"(?<![0-9a-f])([0-9a-f]{7,40})(?![0-9a-f])")
+
+
+def own_commits(start: str, raw: str, said: str = "") -> list[dict]:
     """Commits made by THIS turn — `git commit` prints "[branch abc1234] …" into the stream. Other sessions' commits
-    in the same minutes are never listed (↩ Undo must not revert someone else's work)."""
-    mine = set(COMMIT_RX.findall(raw or ""))
+    in the same minutes are never listed (↩ Undo must not revert someone else's work).
+    said = Claude's own reply: `git commit -q` prints nothing, so a new commit whose hash Claude names counts too
+    (2026-11-27 quick-job test: 71477c7 was made with -q and ↩ Undo didn't see it). Tool output (git log) never counts."""
+    mine = set(COMMIT_RX.findall(raw or "")) | set(HASH_RX.findall(said or ""))
     return [x for x in commits_since(start) if any(x["hash"].startswith(m[:7]) or m.startswith(x["hash"]) for m in mine)]
 
 

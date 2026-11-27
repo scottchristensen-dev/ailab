@@ -300,3 +300,12 @@ class LeanStarter(unittest.TestCase):
             self.assertEqual(took, [])                                   # 🚫 = no picture
         self.assertTrue(callable(chatshots.take))
 
+
+class QuietCommit(unittest.TestCase):
+    def test_hash_named_in_the_reply_counts_but_tool_output_does_not(self):
+        rows = [{"hash": "71477c7", "subject": "mine"}, {"hash": "aaaaaaa", "subject": "other session"}]
+        with mock.patch.object(LC, "commits_since", lambda start: rows):
+            raw = json.dumps({"type": "user", "content": "git log: aaaaaaa other session"})
+            self.assertEqual(LC.own_commits("s", raw, "✅ committed 🔖 **71477c7**"), [rows[0]])
+            self.assertEqual(LC.own_commits("s", raw, ""), [])
+
