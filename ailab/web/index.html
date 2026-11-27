@@ -1575,6 +1575,77 @@ function charForm(pid, rel, onDone) {
   setTimeout(() => name.focus(), 0);
   return form;
 }
+/* ✏️ Edit a picture (mage lessons M2, 2026-11-27): 🔁 refine the whole picture, or 🖌 paint the part to change —
+   only that part is redrawn (local SDXL on gandalf, $0). White on black mask → /api/picture/mask → a 🖼 run whose
+   batch carries {edit: {src, mask, strength}}. EDIT_START is set by the workbench (its startWith). */
+let EDIT_START = null;
+function editBtn(pid, rel) {
+  const b = h("button", { class: "btn", type: "button", title: "Redraw this picture, or paint the part to change (local, $0)" }, "✏️ Edit");
+  b.onclick = () => editDialog(pid, rel);
+  return b;
+}
+function editDialog(pid, rel) {
+  const old = document.getElementById("editdlg"); if (old) old.remove();
+  const note = h("span", { class: "note", role: "status" });
+  const img = h("img", { src: `/preview/${pid}/${encodeURI(rel)}?v=${Date.now()}`, alt: "The picture to edit", style: "width:100%;display:block;border-radius:8px" });
+  const cv = h("canvas", { style: "position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair", "aria-label": "Paint over the part to change" });
+  const mask = document.createElement("canvas");
+  const wrap = h("div", { style: "position:relative" }, img, cv);
+  const words = h("input", { type: "text", placeholder: "What should it become? e.g. a red silk dress · golden hour light", "aria-label": "What it should become" });
+  const brush = h("input", { type: "range", min: "8", max: "120", value: "40", "aria-label": "Brush size" });
+  const str = h("input", { type: "range", min: "15", max: "100", value: "55", "aria-label": "How much may change" });
+  const strTxt = h("span", { class: "note" }, "");
+  const takes = h("select", { "aria-label": "How many takes" }, ...[1, 2, 3, 4].map(n => h("option", { value: String(n) }, `${n} take${n > 1 ? "s" : ""}`)));
+  let painted = false, drawing = false, last = null, history = [];
+  const sync = () => { strTxt.textContent = `${painted ? "🖌 painted part" : "🔁 whole picture"} · change ${str.value}%`; };
+  img.onload = () => {
+    const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+    [cv, mask].forEach(c => { c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); });
+    const m = mask.getContext("2d"); m.fillStyle = "#000"; m.fillRect(0, 0, mask.width, mask.height);
+  };
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  const line = (a, z) => {
+    const r = Number(brush.value) * cv.width / cv.getBoundingClientRect().width;
+    for (const [c, col] of [[cv.getContext("2d"), "rgba(200,70,60,0.55)"], [mask.getContext("2d"), "#fff"]]) {
+      c.strokeStyle = col; c.lineWidth = r; c.lineCap = c.lineJoin = "round";
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke();
+    }
+  };
+  cv.onpointerdown = e => { if (!cv.width) return; cv.setPointerCapture(e.pointerId); drawing = true; last = pt(e);
+    history.push([cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), mask.getContext("2d").getImageData(0, 0, mask.width, mask.height), painted]);
+    if (history.length > 20) history.shift(); line(last, last); if (!painted) { painted = true; str.value = "90"; } sync(); };
+  cv.onpointermove = e => { if (!drawing) return; const p2 = pt(e); line(last, p2); last = p2; };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+  const undo = h("button", { class: "btn", type: "button", onclick: () => { const x = history.pop(); if (!x) return;
+    cv.getContext("2d").putImageData(x[0], 0, 0); mask.getContext("2d").putImageData(x[1], 0, 0); painted = x[2]; sync(); } }, "↩ Undo");
+  const clear = h("button", { class: "btn", type: "button", onclick: () => { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+    const m = mask.getContext("2d"); m.fillStyle = "#000"; m.fillRect(0, 0, mask.width, mask.height); painted = false; history = []; str.value = "55"; sync(); } }, "🧽 Clear paint");
+  str.oninput = sync;
+  const go = h("button", { class: "btn pri", type: "button" }, "✏️ Make it");
+  go.onclick = async () => {
+    const t = words.value.trim();
+    if (!t) { note.textContent = "Say what it should become first."; words.focus(); return; }
+    if (!EDIT_START) { note.textContent = "Open the 🖼 workbench first."; return; }
+    go.disabled = true; note.textContent = "⏳";
+    let maskRel = "";
+    if (painted) {
+      const r = await api("/api/picture/mask", { project: pid, data: mask.toDataURL("image/png") });
+      if (!r.ok) { note.textContent = `${r.icon || "⚠️"} ${r.message}`; go.disabled = false; return; }
+      maskRel = r.path;
+    }
+    const r = await EDIT_START(t, { n: Number(takes.value), edit: { src: rel, mask: maskRel, strength: Number(str.value) / 100 } });
+    go.disabled = false;
+    if (r && r.ok === false) { note.textContent = `${r.icon || "⚠️"} ${r.message || "Didn't start."}`; return; }
+    d.close(); d.remove();
+  };
+  const d = h("dialog", { id: "editdlg", "aria-label": "Edit this picture", style: "max-width:min(96vw,720px)" },
+    h("h3", {}, "✏️ Edit this picture"),
+    h("p", { class: "note" }, "Paint over the part to change (only that part is redrawn), or don't paint to redraw the whole picture. Local on gandalf, $0."),
+    wrap, h("div", { class: "runbar" }, h("label", {}, "🖌 Brush ", brush), undo, clear),
+    words, h("div", { class: "runbar" }, h("label", {}, "How much may change ", str), strTxt),
+    h("div", { class: "runbar" }, takes, go, h("button", { class: "btn", type: "button", onclick: () => { d.close(); d.remove(); } }, "✕ Close")), note);
+  document.body.append(d); sync(); d.showModal(); words.focus();
+}
 function charBtn(pid, rel, onDone) {
   const b = h("button", { class: "btn", type: "button", title: "Save this person as a character card — reuse the face in any project" }, "⭐ Make a character");
   b.onclick = () => {
@@ -1989,7 +2060,7 @@ function libraryBox(p, hooks) {
         if (!x.ok) { note.textContent = `${x.icon || "⚠️"} ${x.message || "Couldn't do that."}`; return; } refs = x.refs; paintCast(); open(f); } }, on ? "📌 Reference ✓" : "📌 Use as reference");
     const sheet = hooks && hooks.sheet ? h("button", { class: "btn", type: "button", title: "Front, side, three-quarter, back and face expressions of this person — 👁 checks each is the same face",
       onclick: () => { hooks.sheet(f.path); note.textContent = "🎭 Character sheet started — 5 views, watch 🤖 Make."; } }, "🎭 Character sheet") : null;
-    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), note);
+    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), editBtn(p.id, f.path), note);
   }
   /* 🎨 R2 (Scott 2026-11-25): official styles — 🔒 lock a kept result's Look + model + this project's lessons; choose one here. */
   const styleBox = h("details", { class: "libtoss", id: "libstyles", hidden: true });
@@ -2504,6 +2575,7 @@ function startView() {
   if (ag) { ag.newBtn.textContent = "🆕 Just clear";
     ag.newBtn.title = "Decide later. What was made stays in the project (📚 Library). Clears the screen for the next build, picture or doc.";
     ag.newBtn.addEventListener("click", () => { stageExtra.replaceChildren(); syncStage(); }); }
+  if (ag) EDIT_START = (t, batch) => ag.startWith(t, ["image"], false, batch);      /* ✏️ mage M2 */
   const libHooks = { change: (task, ids) => { if (ag) ag.startWith(task, ids, false); },
     sheet: path => { if (ag) ag.startWith("Character sheet of the person in this picture", ["image"], false, { n: 5, sheet: path }); },
     make: task => { if (ag) ag.startWith(task, ["image"], false); },
@@ -2584,7 +2656,7 @@ function madeCard(pid, run) {
       body,
       run.folder ? h("div", { class: "note wherepath", title: "Where this file is" }, `📍 ${run.folder}/${m.path}`) : null,
       h("div", { class: "runbar" }, h("a", { class: "btn" + (m.kind === "page" ? " pri" : ""), href: url, target: "_blank", rel: "noopener" }, open),
-        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null));
+        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null, m.kind === "picture" ? editBtn(pid, m.path) : null));
   });
   return h("section", { class: "madecard", "aria-label": "What was made" }, h("h3", {}, `📦 What was made (${made.length})`), h("div", { class: "mtiles" }, tiles));
 }
@@ -2636,6 +2708,7 @@ function batchGrid(pid, run, startWith) {
         startWith ? (t, i) => startWith(t, i, false) : null) : null, chg,
       run.folder ? h("div", { class: "note wherepath", title: "Where this file is" }, `📍 ${run.folder}/${it.path}`) : null,
       h("div", { class: "runbar" }, h("a", { class: "btn", href: url, download: name }, "⬇ Download"), pen, star,
+        it.kind === "picture" ? editBtn(pid, it.path) : null,
         it.kind === "picture" ? charBtn(pid, it.path) : h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", title: "Read all" }, "⤢")));
   };
   /* 👁 M1: once the vision model has checked them, best match first */

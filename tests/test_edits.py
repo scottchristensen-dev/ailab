@@ -1,0 +1,102 @@
+"""✏️ Edit a picture (mage lessons M2, 2026-11-27): norm, mask save, batch carries the edit, the run sends edit_image /
+edit_mask / edit_strength to local SDXL only, words only (no writer, no references), never a paid fallback."""
+from __future__ import annotations
+
+import base64
+from pathlib import Path
+
+from ailab import agent, batch, config, edits, picture_route
+from tests.test_agent import Base
+from tests.test_refs import Brain, RefMCP, png
+
+HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+
+
+class Edits(Base):
+    def setUp(self):
+        super().setUp()
+        orig = (picture_route.ready, picture_route.plan)
+        self.ready = {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        picture_route.ready = lambda run: self.ready
+        picture_route.plan = lambda run, look, style, vm, forced: {"kind": "plain", "first": "local",
+                                                                   "models": ["local/flux2-klein-4b", "venice/lustify-v8"]}
+        self.addCleanup(lambda: (setattr(picture_route, "ready", orig[0]), setattr(picture_route, "plan", orig[1])))
+
+    def run_(self, mcp, req, task="a red silk dress"):
+        b = Brain(["should never be used"] * 10)
+        b.mcp = mcp
+        return agent.Run(b, config.load({"mode": "connected"}), self.project, "openrouter", "m", task, ctypes=["image"],
+                         batch=batch.norm(req, ["image"]))
+
+    def pic(self, r, rel="pictures/a.png"):
+        (r.root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r.root / rel).write_bytes(png())
+        return rel
+
+    def imgs(self, m):
+        return [a for c, a in zip(m.calls, m.args) if c == "image_make"]
+
+    def test_norm(self):
+        self.assertIsNone(edits.norm({"src": ""}))
+        self.assertIsNone(edits.norm({"src": "../x.png"}))
+        self.assertEqual(edits.norm({"src": "/pictures/a.png", "strength": 5})["strength"], 1.0)
+        self.assertIsNone(edits.norm({"src": "a.png", "strength": "x"})["strength"])
+        e = batch.norm({"n": 1, "edit": {"src": "pictures/a.png", "mask": ".shelf/masks/m.png", "strength": 0.9}}, ["image"])
+        self.assertEqual((e["kind"], e["n"], e["edit"]["mask"]), ("picture", 1, ".shelf/masks/m.png"))
+        self.assertIsNone(batch.norm({"n": 1, "edit": {"src": "a.png"}}, ["doc"]))
+
+    def test_save_mask(self):
+        root = Path(self.tmp.name) / "p"
+        ok = edits.save_mask(root, "data:image/png;base64," + base64.b64encode(png()).decode())
+        self.assertTrue(ok["ok"] and (root / ok["path"]).is_file() and ok["path"].startswith(".shelf/masks/mask-"))
+        self.assertFalse(edits.save_mask(root, "data:image/png;base64," + base64.b64encode(b"nope").decode())["ok"])
+        self.assertFalse(edits.save_mask(root, "data:image/jpeg;base64,AAAA")["ok"])
+
+    def test_paint_edit_sends_mask_to_local_sdxl_words_only(self):
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "mask": ".shelf/masks/m.png", "strength": 0.9}})
+        self.pic(r)
+        self.pic(r, ".shelf/masks/m.png")
+        r.loop()
+        self.assertEqual(r.state, "done", r.why)
+        (a,) = self.imgs(m)
+        self.assertEqual(a["model"], "local/juggernaut-xl-v9")
+        self.assertTrue(a["edit_image"].endswith("pictures/a.png") and a["edit_mask"].endswith("m.png"))
+        self.assertEqual((a["edit_strength"], a["speed"]), (0.9, "full"))
+        self.assertNotIn("reference_images", a)
+        self.assertTrue(a["prompt"].startswith("a red silk dress"))
+        self.assertTrue(any(s.get("action") == "edit" and "painted part" in s["why"] for s in r.steps))
+
+    def test_refine_without_mask(self):
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "strength": 0.3}}, task="golden hour light")
+        self.pic(r)
+        r.loop()
+        (a,) = self.imgs(m)
+        self.assertNotIn("edit_mask", a)
+        self.assertEqual(a["edit_strength"], 0.3)
+
+    def test_no_local_sdxl_spends_nothing(self):
+        self.ready = {"local/flux2-klein-4b"}
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png"}})
+        self.pic(r)
+        r.loop()
+        self.assertEqual(self.imgs(m), [])
+        self.assertIn("local picture service", r.why)
+
+    def test_missing_picture_or_mask(self):
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/gone.png"}})
+        r.loop()
+        self.assertEqual(self.imgs(m), [])
+        self.assertIn("isn't in this project", r.why)
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "mask": ".shelf/masks/none.png"}})
+        self.pic(r)
+        r.loop()
+        self.assertIn("mask is missing", r.why)
+
+    def test_ui_has_edit_button_and_dialog(self):
+        self.assertIn("function editDialog(", HTML)
+        self.assertIn("/api/picture/mask", HTML)
+        self.assertGreaterEqual(HTML.count("editBtn("), 4)

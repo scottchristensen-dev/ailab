@@ -474,6 +474,10 @@ class App:
         from . import refs
         return 200, refs.pin(preview.ensure_site(self._pid(b.get("project"))), str(b.get("path") or ""), str(b.get("role") or ""))
 
+    def picture_mask(self, b: dict) -> tuple[int, dict]:                # ✏️ mage M2: the painted part, saved for an edit
+        from . import edits
+        return 200, edits.save_mask(preview.ensure_site(self._pid(b.get("project"))), str(b.get("data") or ""))
+
     def refs_upload(self, b: dict) -> tuple[int, dict]:                 # 📥 Source: his own picture, pinned
         from . import refs
         return 200, refs.upload(preview.ensure_site(self._pid(b.get("project"))), str(b.get("data") or ""))
@@ -1870,7 +1874,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return
             n = int(self.headers.get("Content-Length") or 0)
             p = urlparse(self.path).path
-            if n > (MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture") else MAX_BODY):
+            if n > (MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture", "/api/picture/mask") else MAX_BODY):
                 return self._send(413, {"ok": False, "code": "too_big"})
             if (self.headers.get("Origin") and urlparse(self.headers["Origin"]).netloc != self.headers.get("Host")) \
                     or self._foreign():
@@ -1989,6 +1993,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.pool_role, b)
             if p == "/api/refs/strength":
                 return self._run(app.pool_strength, b)
+            if p == "/api/picture/mask":                   # ✏️ mage M2
+                return self._run(app.picture_mask, b)
             if p in ("/api/refs/pin", "/api/refs/unpin", "/api/refs/upload"):
                 return self._run(getattr(app, "refs_" + p.rsplit("/", 1)[1]), b)
             if p in ("/api/breakdown/start", "/api/breakdown/make", "/api/breakdown/frame"):

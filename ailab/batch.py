@@ -197,11 +197,17 @@ def norm(b, ctypes) -> dict | None:
             return None
         from . import refs
         n, dial, start = len(refs.SHEET_VIEWS), 0, 0
-    if not kind or n < 2 and not start:
+    from . import edits                                        # ✏️ mage M2: one picture (or N takes) edited from a picture
+    ed = edits.norm(b.get("edit"))
+    if ed and kind != "picture":
+        return None
+    if not kind or n < 2 and not start and not ed:
         return None
     out = {"kind": kind, "n": n, "dial": dial, "start": start, "earlier": [], "items": [], "failed": 0, "now": 0}
     if sheet:
         out["sheet"] = sheet
+    if ed:
+        out["edit"] = ed
     return out
 
 

@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, eyes, handles, looks, memory, picture_route, scene, tag_prompt
+from . import creation, edits, eyes, handles, looks, memory, picture_route, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -356,8 +356,16 @@ def run(run) -> None:
     style, shape = style or inline.get("style", ""), shape or inline.get("shape", "")
     extra = (f"\nStyle: {style}" if style and "style" not in inline else "") + (f"\nShape: {shape}" if shape and "shape" not in inline else "")
     run._check_stop()
-    edit_src = _start_src(run) if not run.cfg.get("picture_model") else ""
-    if edit_src:                                             # 🖼 editing his picture: no writer re-describing the subject
+    ed = edits.of(run)                                       # ✏️ mage M2: refine / paint-to-change a picture (local SDXL)
+    if ed and ed.get("error"):
+        run.state, run.why = "failed", ed["error"]
+        return
+    edit_src = _start_src(run) if not run.cfg.get("picture_model") and not ed else ""
+    if ed:                                                   # ✏️ his words say what it becomes — no writer re-describing it
+        prompt = f"{own_words(words).rstrip('.')}.{(' ' + style + '.') if style else ''}"
+        run._record({"action": "edit", "why": f"✏️ {edits.WORDS[ed['mode']]} ({Path(ed['src']).name}) — your words only",
+                     "result": {"text": prompt, "src": ed["src_rel"], "mode": ed["mode"], "strength": ed["strength"]}, "usd": 0.0})
+    elif edit_src:                                             # 🖼 editing his picture: no writer re-describing the subject
         prompt = f"{own_words(words).rstrip('.')}.{(' ' + style + '.') if style else ''}"
         run._record({"action": "prompt", "why": f"✍️ your words only — 🖼 editing your Start from picture ({Path(edit_src).name}), so no writer re-describes it",
                      "result": {"text": prompt, "yours": own_words(words), "edit": edit_src}, "usd": 0.0})
@@ -430,7 +438,7 @@ def run(run) -> None:
         args["aspect_ratio"] = asp
     queue, res, out, model, est, t0, pmodel, venice_off, refused = list(plan["models"]), {}, {}, "?", 0.0, time.time(), "", None, None
     base_prompt, base_neg, tagged = args["prompt"], args["negative_prompt"], None
-    ref_paths, ref_added = ([] if forced else _refs(run)), False   # 🎭 M2: the cast strip / a character sheet's source
+    ref_paths, ref_added = ([] if forced or ed else _refs(run)), False   # 🎭 M2: the cast strip / a character sheet's source
     style_abs = ""                                           # 🎨 only 🎨 Style sources in use → the look, not a face lock
     roles0 = getattr(run, "src_roles", None) or {}
     if ref_paths and roles0 and all(roles0.get(_rel(run, x)) == "style" for x in ref_paths):
@@ -497,6 +505,17 @@ def run(run) -> None:
                          "result": {}, "usd": 0.0})
             run.state, run.why = "failed", "🦴 The pose needs the local picture service — it isn't running."
             return
+    if ed:                                                   # ✏️ only local SDXL edits — never a paid fallback
+        sdxl = next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
+            next((m for k in ("photo", "drawn", "anime") for m in picture_route.ROUTES[k]
+                  if "flux" not in m and m in picture_route.ready(run)), "")
+        if not sdxl:
+            run._record({"action": "edit", "why": "✏️ no local SDXL model is running (picture service off?) — nothing sent to a paid model",
+                         "result": {}, "usd": 0.0})
+            run.state, run.why = "failed", "✏️ Editing a picture needs the local picture service on gandalf — it isn't running."
+            return
+        queue = [sdxl]
+        run._record({"action": "edit", "why": f"✏️ → {sdxl.split('/')[-1]} on gandalf ($0)", "result": {"model": sdxl}, "usd": 0.0})
     while queue:
         pmodel = args["model"] = queue.pop(0)
         if ref_paths and pmodel in _REF_MODELS:
@@ -531,6 +550,9 @@ def run(run) -> None:
             args.pop("pose_image", None)
             args.pop("pose_images", None)
             args.pop("pose_boxes", None)
+        if ed:                                               # ✏️ full steps: denoise × 8 fast steps is too few
+            args.update(edits.args_for(ed))
+            args["speed"] = "full"
         if tag_prompt.wants(pmodel, run):                    # 🏷 Illustrious / Pony read comma tags (Hermes prompt_style)
             if tagged is None:                               # same tags for Pony when Illustrious falls through
                 t_names = look + ([style] if style and not (look and looks.has_look_style(look)) else [])
