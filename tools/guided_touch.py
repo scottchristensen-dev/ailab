@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""🧭 Guided touch test on the Argus phone (TOUCH_TEST_STANDARD, G5b/G5c, 2026-11-27).
+
+Real touch: `adb shell input tap` at element centres measured in the phone's Chrome (DevTools). Pictures of each step
+land in ~/hermes-data/_tmp/touch-guided/. Run on gandalf:   python3 ~/ailab/tools/guided_touch.py [--spend]
+Without --spend it stops at the ✋ spend card and taps "No" (nothing is paid). With --spend it taps OK (a few cents)."""
+from __future__ import annotations
+
+import json
+import sys
+import threading
+import time
+from pathlib import Path
+
+HOME = Path.home()
+sys.path[:0] = [str(HOME / "hermes"), str(HOME / "hermes" / "dist" / "hermes-local")]
+from forge.labcapture import targets as TG          # noqa: E402
+from forge.labcapture import phone                  # noqa: E402
+from hermes_local.argus import cdp                  # noqa: E402
+
+URL = "http://10.0.2.2:8850/guided"
+OUT = HOME / "hermes-data" / "_tmp" / "touch-guided"
+SPEND = "--spend" in sys.argv
+RES: list[tuple[str, bool, str]] = []
+
+
+class Ctl:
+    cancelled = threading.Event()
+    stopped = threading.Event()
+
+    def phase(self, s):
+        print("  ", s, flush=True)
+
+
+def check(name, ok, info=""):
+    RES.append((name, bool(ok), str(info)))
+    print(f"{'✅' if ok else '❌'} {name}{' — ' + str(info) if info else ''}", flush=True)
+    return ok
+
+
+def ev(expr, t=20):
+    r = cdp.evaluate(expr, url_hint="8850", timeout=t)
+    return r.get("value") if r.get("ok") else {"_err": r.get("error")}
+
+
+def shot(n):
+    try:
+        (OUT / f"{n}.png").write_bytes(cdp.screenshot(url_hint="8850"))
+    except Exception as e:                           # noqa: BLE001
+        print("   (no picture:", e, ")")
+
+
+def forward():
+    out = (TG._adb("shell", "cat", "/proc/net/unix", timeout=10).stdout or b"").decode("utf-8", "replace")
+    socks = sorted({ln.split("@", 1)[1].strip() for ln in out.splitlines() if "@" in ln and "devtools_remote" in ln})
+    name = "chrome_devtools_remote" if not socks or "chrome_devtools_remote" in socks else socks[0]
+    TG._adb("forward", "--remove", f"tcp:{cdp.PORT}", timeout=10)
+    TG._adb("forward", f"tcp:{cdp.PORT}", f"localabstract:{name}", timeout=15)
+
+
+def webview_top() -> int:
+    nodes = TG.ui_nodes(TG._ui_dump())
+    w = next((n for n in nodes if n.get("cls") == "android.webkit.WebView" or "WebView" in str(n.get("cls"))), None)
+    b = (w or {}).get("bounds") or [0, 0, 0, 0]
+    return int(b[1])
+
+
+def tap(sel: str, i: int = 0, label: str = "") -> bool:
+    q = f"document.querySelectorAll({json.dumps(sel)})[{i}]"
+    ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'center',behavior:'instant'}}); return 1}})()")
+    time.sleep(0.8)
+    r = ev(f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio]}})()")
+    if not isinstance(r, list):
+        return check(f"tap {label or sel}", False, "not on screen")
+    x, y, w, h, dpr = r
+    top = webview_top()
+    xd, yd = round((x + w / 2) * dpr), round(top + (y + h / 2) * dpr)
+    TG._adb("shell", "input", "tap", str(xd), str(yd), timeout=10)
+    time.sleep(1.5)
+    return check(f"tap {label or sel}", True, f"{w:.0f}×{h:.0f} css px at ({xd},{yd})")
+
+
+def wait_for(expr, secs, step=2.0):
+    t0 = time.time()
+    while time.time() - t0 < secs:
+        v = ev(expr)
+        if v and not (isinstance(v, dict) and v.get("_err")):
+            return v
+        time.sleep(step)
+    return None
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    print("📱 Argus up?", flush=True)
+    if not TG._argus_up():
+        phone.boot(Ctl())
+    check("phone answers", TG._argus_up())
+    TG._adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, "com.android.chrome", timeout=20)
+    time.sleep(6)
+    forward()
+    cdp.goto(URL, url_hint="8850")
+    time.sleep(4)
+    if not check("Guided page open", wait_for("location.pathname==='/guided' && !!document.getElementById('box')", 30),
+                 ev("location.href")):
+        return report()
+    ev("document.getElementById('newchat').click(), 1")       # a clean chat (button press, not the test itself)
+    time.sleep(3)
+    shot("01-open")
+    lay = ev("""(()=>{const s=[...document.querySelectorAll('button,select,textarea,a.ib')].filter(e=>e.offsetParent);
+      const small=s.filter(e=>{const b=e.getBoundingClientRect();return b.height<44||b.width<44}).map(e=>(e.id||e.textContent||'').trim().slice(0,20));
+      return {w:innerWidth, sw:document.documentElement.scrollWidth, font:parseFloat(getComputedStyle(document.body).fontSize), small}})()""")
+    check("no sideways scroll", isinstance(lay, dict) and lay.get("sw", 9e9) <= lay.get("w", 0) + 1, lay)
+    check("body text ≥ 17 px", isinstance(lay, dict) and lay.get("font", 0) >= 17, lay.get("font") if isinstance(lay, dict) else lay)
+    check("tap targets ≥ 44 px", isinstance(lay, dict) and not lay.get("small"), (lay or {}).get("small") if isinstance(lay, dict) else lay)
+
+    tap("#box", label="message box")
+    kb = ev("document.activeElement && document.activeElement.id")
+    check("box takes focus on touch", kb == "box", kb)
+    ev("(()=>{const b=document.getElementById('box'); b.value='a red fox sleeping in snow at dawn, three takes'; return 1})()")
+    TG._adb("shell", "input", "keyevent", "111", timeout=10)    # hide the keyboard (Esc)
+    time.sleep(1)
+    tap("#send", label="Send")
+    check("Steve answered", wait_for("!document.querySelector('.msg.notice')?.textContent.includes('answering') && "
+                                     "document.querySelectorAll('.msg.assistant, .msg.notice').length > 0", 120), "")
+    shot("02-answer")
+    if not check("recipe offer shows", wait_for("!document.getElementById('offer').hidden", 20), ""):
+        return report()
+    tap("#offergo", label="▶ Start it")
+    if not check("guide card shows", wait_for("!document.getElementById('guide').hidden", 60), ev("document.getElementById('gname').textContent")):
+        return report()
+    shot("03-guide")
+    ex = ev("[...document.querySelectorAll('#gstep .card .btn')].map(b=>b.textContent)")
+    check("➕ extras offered", isinstance(ex, list) and any("third" in x for x in ex), ex)
+    if wait_for("[...document.querySelectorAll('#gstep .btn')].some(b=>b.textContent.includes('⭐') && b.textContent.includes('wide'))", 10):
+        idx = ev("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes('wide'))")
+        tap("#gstep .btn", idx, "wide ⭐")
+    third = ev("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes('third'))")
+    if isinstance(third, int) and third >= 0:
+        tap("#gstep .btn", third, "➕ A third take")
+        check("third take added to the rail", wait_for("[...document.querySelectorAll('#rail span')].some(s=>s.textContent.includes('Picture 3'))", 10), "")
+    gate = wait_for("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes(" + json.dumps("OK, go" if SPEND else "✋ No") + "))+1", 20)
+    shot("04-gate")
+    if not check("✋ spend card shows", gate, ""):
+        return report()
+    tap("#gstep .btn", gate - 1, "✋ OK, go" if SPEND else "✋ No")
+    if SPEND:
+        check("pictures arrive", wait_for("document.querySelectorAll('#gstep .pics img').length>=3", 240), "")
+        shot("05-done")
+    else:
+        check("run stops on No", wait_for("/stopped|done/.test(document.getElementById('gname').textContent)", 20),
+              ev("document.getElementById('gname').textContent"))
+        shot("05-stopped")
+    return report()
+
+
+def report() -> int:
+    bad = [r for r in RES if not r[1]]
+    print(f"\n🧭 Guided touch test: {len(RES) - len(bad)}/{len(RES)} pass · pictures in {OUT}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
