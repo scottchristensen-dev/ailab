@@ -89,6 +89,12 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - Cleanup: removed my .git/HEAD.lock and 226 orphan `.git/objects/*/tmp_obj_*` (left by sessions without delete permission).
 - Left: measure a ⚡ quick job's cost live · touch test the tiles on Argus.
 
+## Round 9 (944c955) — ⚡ quick job measured live (04:40)
+- Chat 2c8c441ea7 (🧠, 🚫 page): one-line file + commit = **$0.21** (was $0.28 — −25%), 1 tool call, 0 denials, no picture.
+- Bug: Claude used `git commit -q`, so the turn showed no commit and ↩ Undo had nothing. Fix: a new commit whose hash Claude names in its reply counts (tool output never does); rules say no `-q`. Test commit reverted by hand (c4693bc).
+- Most of the $0.21 is Claude Code's own fixed start-up; the prompt can't cut much more.
+- Needs `safe_restart.sh ailab` for the -q fix.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
