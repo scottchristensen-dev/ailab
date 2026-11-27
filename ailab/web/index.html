@@ -1587,10 +1587,10 @@ function editBtn(pid, rel) {
 function editDialog(pid, rel) {
   const old = document.getElementById("editdlg"); if (old) old.remove();
   const note = h("span", { class: "note", role: "status" });
-  const img = h("img", { src: `/preview/${pid}/${encodeURI(rel)}?v=${Date.now()}`, alt: "The picture to edit", style: "width:100%;display:block;border-radius:8px" });
+  const img = h("img", { src: `/preview/${pid}/${encodeURI(rel)}?v=${Date.now()}`, alt: "The picture to edit", style: "max-width:100%;max-height:48vh;display:block;border-radius:8px" });
   const cv = h("canvas", { style: "position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair", "aria-label": "Paint over the part to change" });
   const mask = document.createElement("canvas");
-  const wrap = h("div", { style: "position:relative" }, img, cv);
+  const wrap = h("div", { style: "position:relative;width:fit-content;max-width:100%;margin:0 auto" }, img, cv);   /* M2 check: ≤ 48vh so ✏️ Make it stays on screen */
   const words = h("input", { type: "text", placeholder: "What should it become? e.g. a red silk dress · golden hour light", "aria-label": "What it should become" });
   const brush = h("input", { type: "range", min: "8", max: "120", value: "40", "aria-label": "Brush size" });
   const str = h("input", { type: "range", min: "15", max: "100", value: "55", "aria-label": "How much may change" });
@@ -1612,12 +1612,12 @@ function editDialog(pid, rel) {
     }
   };
   cv.onpointerdown = e => { if (!cv.width) return; cv.setPointerCapture(e.pointerId); drawing = true; last = pt(e);
-    history.push([cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), mask.getContext("2d").getImageData(0, 0, mask.width, mask.height), painted]);
+    history.push([cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), mask.getContext("2d").getImageData(0, 0, mask.width, mask.height), painted, str.value]);
     if (history.length > 20) history.shift(); line(last, last); if (!painted) { painted = true; str.value = "90"; } sync(); };
   cv.onpointermove = e => { if (!drawing) return; const p2 = pt(e); line(last, p2); last = p2; };
   cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
   const undo = h("button", { class: "btn", type: "button", onclick: () => { const x = history.pop(); if (!x) return;
-    cv.getContext("2d").putImageData(x[0], 0, 0); mask.getContext("2d").putImageData(x[1], 0, 0); painted = x[2]; sync(); } }, "↩ Undo");
+    cv.getContext("2d").putImageData(x[0], 0, 0); mask.getContext("2d").putImageData(x[1], 0, 0); painted = x[2]; if (!painted && x[3]) str.value = x[3]; sync(); } }, "↩ Undo");   /* M2 check: no paint left → slider back to what it was */
   const clear = h("button", { class: "btn", type: "button", onclick: () => { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
     const m = mask.getContext("2d"); m.fillStyle = "#000"; m.fillRect(0, 0, mask.width, mask.height); painted = false; history = []; str.value = "55"; sync(); } }, "🧽 Clear paint");
   str.oninput = sync;
@@ -1640,7 +1640,7 @@ function editDialog(pid, rel) {
   };
   const d = h("dialog", { id: "editdlg", "aria-label": "Edit this picture", style: "max-width:min(96vw,720px)" },
     h("h3", {}, "✏️ Edit this picture"),
-    h("p", { class: "note" }, "Paint over the part to change (only that part is redrawn), or don't paint to redraw the whole picture. Local on gandalf, $0."),
+    h("p", { class: "note" }, "Paint over the part to change (only that part is redrawn), or don't paint to redraw the whole picture. Paint the whole space the new thing should fill — it can't grow past your paint. Local on gandalf, $0."),
     wrap, h("div", { class: "runbar" }, h("label", {}, "🖌 Brush ", brush), undo, clear),
     words, h("div", { class: "runbar" }, h("label", {}, "How much may change ", str), strTxt),
     h("div", { class: "runbar" }, takes, go, h("button", { class: "btn", type: "button", onclick: () => { d.close(); d.remove(); } }, "✕ Close")), note);

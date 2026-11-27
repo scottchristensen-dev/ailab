@@ -427,7 +427,7 @@ def run(run) -> None:
         except Exception:                                    # noqa: BLE001 — a nudge, never a blocker
             pass
     speed = picture_route.speed(run)                         # ⚡ fast / 🎨 full for local SDXL (2026-11-25)
-    if plan["models"][0].startswith("local/"):
+    if plan["models"][0].startswith("local/") and not ed:    # ✏️ edit runs say their real model below (M2 check)
         run._record({"action": "route", "why": f"🏠 {picture_route.WORDS[plan['kind']]} → {plan['models'][0].split('/')[-1]} on gandalf ($0)"
                      + (" · ⚡ fast" if speed == "fast" else " · 🎨 full"),
                      "result": {"models": plan["models"], "first": plan["first"], "speed": speed}, "usd": 0.0})
