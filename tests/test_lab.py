@@ -111,10 +111,21 @@ class Standalone(Base):
         r = lab.chat({}, "claude", "claude-x", [{"role": "system", "content": "be brief"},
                                                 {"role": "user", "content": "x"}], 10)
         b = http.calls[0]["body"]
-        self.assertEqual(b["system"], "be brief")
+        self.assertEqual(b["system"], [{"type": "text", "text": "be brief", "cache_control": {"type": "ephemeral"}}])
         self.assertEqual([m["role"] for m in b["messages"]], ["user"])
         self.assertEqual((r.text, r.usd, r.priced), ("ok", 3.0, True))
         self.assertEqual(http.calls[0]["headers"]["anthropic-version"], "2023-06-01")
+
+    def test_claude_cache_tokens_priced(self):          # token standard §11.2 / §11.8
+        resp = {"model": "claude-sonnet-5-5", "content": [{"type": "text", "text": "ok"}],
+                "usage": {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 1_000_000,
+                          "cache_creation_input_tokens": 1_000_000}}
+        lab, http = self.lab({"/messages": resp}, prices_per_mtok={"claude/claude-sonnet-5-5": {"in": 2.0, "out": 10.0}},
+                             daily_cap_usd=100)
+        r = lab.chat({}, "claude", "claude-sonnet-5-5", [{"role": "system", "content": "rules"},
+                                                         {"role": "user", "content": "x"}], 10)
+        self.assertEqual((r.cache_read, r.cache_write), (1_000_000, 1_000_000))
+        self.assertAlmostEqual(r.usd, 2.0 * 1.25 + 2.0 * 0.05)
 
     def test_model_list_cached_then_stale_on_failure(self):
         listing = {"data": [{"id": "a/b", "pricing": {"prompt": "0.000001", "completion": "0.000002"}}]}

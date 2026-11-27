@@ -24,10 +24,24 @@ class Claude(Provider):
         body = {"model": model, "max_tokens": max_tokens,
                 "messages": [m for m in messages if m.get("role") != "system"]}
         if system:
-            body["system"] = system
+            # token standard §11.2 (2026-11-27): the system block is the stable prefix (rules + Mind always-block),
+            # so mark it for the 5-minute cache. Below the model's minimum size the API simply doesn't cache it.
+            body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
         r = self.t("POST", f"{self.base_url}/messages", self._headers(key), body)
         u = r.get("usage") or {}
         ti, to = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
+        cr, cw = int(u.get("cache_read_input_tokens") or 0), int(u.get("cache_creation_input_tokens") or 0)
         pin, pout, priced = self.price(model, listed)
+        usd = ti * pin + to * pout + cw * pin * 1.25 + cr * pin * read_mult(model)
         text = "".join(b.get("text", "") for b in r.get("content") or [] if b.get("type") == "text")
-        return ChatResult(text, self.name, r.get("model") or model, ti, to, round(ti * pin + to * pout, 6), priced, r)
+        return ChatResult(text, self.name, r.get("model") or model, ti, to, round(usd, 6), priced, r, cr, cw)
+
+
+def read_mult(model: str) -> float:
+    """Cache-read price as a share of base input (platform.claude.com pricing, verified 2026-11-27)."""
+    m = str(model or "")
+    if "fable" in m or "mythos" in m:
+        return 0.025
+    if "opus-5-5" in m or "sonnet-5-5" in m:
+        return 0.05
+    return 0.1

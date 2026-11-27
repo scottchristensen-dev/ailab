@@ -14,6 +14,8 @@ class ChatResult:
     usd: float = 0.0
     priced: bool = True            # False = cost came from the fallback price
     raw: dict = field(default_factory=dict, repr=False)
+    cache_read: int = 0            # token standard §11.2/§11.8 (2026-11-27)
+    cache_write: int = 0
 
 
 class Provider:
