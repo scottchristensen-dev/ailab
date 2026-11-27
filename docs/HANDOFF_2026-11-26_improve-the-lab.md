@@ -118,6 +118,12 @@ Iris already has call mode, the "Hey Iris" wake model, voice lock (voice_id enfo
 - Gandalf: `~/hermes/scripts/safe_restart.sh ailab` · `systemctl --user restart iris-receiver` · `cd ~/hermes/companion-app && IRIS_WAKEWORD=1 bash build-apk.sh` (phone 🧪 lines; voice works without it).
 - Left (V4): Argus touch test of ⏸/🔊 · one real call: "Hey Iris, talk to the Lab" → a quick job → "the star one" → "pause the Lab".
 
+## Round 12 (2026-11-27 05:15) — V4 live checks
+- ⏸/▶ live on a real Claude Code turn (chat bcb59b0754): paused 24 s with no progress (1 tool call before and after), ▶ → finished normally ($0.26), no error.
+- 🔊 spoken summary live: fixed "for 🔊 and 📞" → "for and ." and chat_starter → chatstarter (454d52f).
+- Argus (real taps): 🔇 chip 46×44 → 🔊 starts reading; ⏸ did nothing on Android (Chrome ignores speechSynthesis.pause) → ⏸ now cancels and ▶️ carries on from the last word reported (the emulator reports none, so it starts the reply over there); ⏸/⏭ were stretched 305/340 px wide → 64/57. ⏸/🛑 hidden while idle. 0 console errors.
+- iris-receiver restarted by Scott 05:04. Left: one real call — "Hey Iris, talk to the Lab" → a quick job → "the star one" → "Hey Iris, pause the Lab". APK rebuild only adds the 🧪 lines on the call screen.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
