@@ -215,7 +215,7 @@
       const no = el('button', 'btn', '✋ No'); no.onclick = () => act('approve', { ok: false });
       row.append(yes, no); c.appendChild(row); box.appendChild(c);
     } else if (w.kind === 'job' || guide.status === 'working' || guide.status === 'running') {
-      box.appendChild(el('div', 'note', `⏳ Working${w.note ? ' — ' + w.note : ''}…`));
+      box.appendChild(el('div', 'note', `⏳ Working${w.note && w.note !== 'working' ? ' — ' + w.note : ''}…`));
     }
     const p = pics(guide.vars);
     if (p.length) { const g = el('div', 'pics');
