@@ -606,8 +606,15 @@ def apply_answers(text: str, ids: list[str] | None = None) -> dict:
 
 
 def questions(limit: int = 40) -> list[dict]:
-    """🎙️ Voice review: one plain question per line, in order (Iris reads them; answers come back as a review .md)."""
-    out = []
+    """🎙️ Voice review: one plain question per line, in order (Iris reads them; answers come back as a review .md).
+    🌙 M5: the Reflector's duplicate proposals are asked first."""
+    try:
+        from . import reflect  # noqa: PLC0415 — reflect imports memory
+        out = reflect.questions(limit)
+    except Exception:  # noqa: BLE001 — proposals are extra, never block the review
+        out = []
+    if len(out) >= limit:
+        return out[:limit]
     for s in subjects():
         for i, l in enumerate(read(s["name"])["lines"], 1):
             out.append({"id": f"{s['name']}#{i}", "ask": f"About {s['name'].replace('-', ' ')}: “{l['text']}” — still true?"})

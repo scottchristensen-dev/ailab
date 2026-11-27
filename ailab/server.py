@@ -21,6 +21,7 @@ from . import (__version__, agent, compare, config, livepage, memory, notify, pr
 from . import looks
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
 from . import now                         # 🕒 Mind M3 (2026-11-27)
+from . import reflect                     # 🌙 Mind M5 (2026-11-27)
 from . import scene
 from . import video as videomod             # 🛤 video paths (2026-11-24)
 from .keys import KeyMissing
@@ -306,6 +307,14 @@ class App:
             return _off("memory")
         if op == "propose":
             return 200, {"ok": True, **mind.propose(), "proposals": mind.proposals()}
+        if op == "reflector":                                        # 🌙 M5: last night's proposals
+            return 200, {"ok": True, **reflect.listing()}
+        if op == "reflect":                                          # 🌙 M5: Scott's tap on one proposal
+            r = reflect.decide(str(b.get("id") or ""), str(b.get("choice") or ""))
+            return 200, {**r, "reflector": reflect.listing()}
+        if op == "reflect_undo":
+            r = reflect.undo(str(b.get("id") or ""))
+            return 200, {**r, "reflector": reflect.listing()}
         if op == "decide":                                           # Scott's tap — the only way a constitution line is made
             r = mind.decide(str(b.get("id") or ""), bool(b.get("ok")), str(b.get("text") or "")[:400])
             return 200, {**r, "proposals": mind.proposals(), "constitution": mind.constitution()}

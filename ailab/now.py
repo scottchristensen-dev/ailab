@@ -72,9 +72,19 @@ def _read() -> list[dict]:
     return [r for r in rows if isinstance(r, dict) and r.get("id")]
 
 
+def _archive(rows: list[dict]) -> None:
+    """🌙 M5: rows leaving Now (rolled off or condensed) keep their text in now-archive.jsonl — pictures still go."""
+    if not rows:
+        return
+    with open(root() / "now-archive.jsonl", "a") as fh:
+        for r in rows:
+            fh.write(json.dumps({k: r[k] for k in ("id", "at", "where", "kind", "text") if k in r}, ensure_ascii=False) + "\n")
+
+
 def _save(rows: list[dict]) -> None:
     cut = time.time() - KEEP_DAYS * 86400
     keep = [r for r in rows if r.get("at", 0) >= cut][-KEEP_ROWS:]
+    _archive([r for r in rows if r not in keep and r.get("text") and r.get("kind") != "summary"])
     for r in rows:
         if r not in keep and r.get("file"):
             try:
@@ -140,6 +150,38 @@ def forget(rid: str) -> dict:
     return {"ok": True}
 
 
+def condense(ids: list[str], text: str, where: str = "reflector") -> dict:
+    """🌙 M5 (Scott's ✅ on a Reflector proposal): several Now lines → one summary line. The originals move to
+    now-archive.jsonl and ride inside the summary row so ↶ (uncondense) can put them back. Pictures are kept."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip()[:MAX_TEXT]
+    with _lock():
+        rows = _read()
+        pick = [r for r in rows if r["id"] in set(ids)]
+        if len(pick) != len(set(ids)) or not text:
+            return {"ok": False, "code": "stale", "message": "Some of those Now lines are already gone — nothing changed."}
+        _archive(pick)
+        row = {"id": uuid.uuid4().hex[:10], "at": max(float(r.get("at", 0)) for r in pick), "where": str(where)[:40],
+               "kind": "summary", "text": text, "state": "done", "merged": pick}
+        rest = [r for r in rows if r not in pick]
+        rest.append(row)
+        rest.sort(key=lambda r: float(r.get("at", 0)))
+        _save(rest)
+    return {"ok": True, "id": row["id"]}
+
+
+def uncondense(sid: str) -> dict:
+    with _lock():
+        rows = _read()
+        s = next((r for r in rows if r["id"] == sid and r.get("kind") == "summary"), None)
+        if not s:
+            return {"ok": False, "code": "gone", "message": "That summary is gone."}
+        rows.remove(s)
+        rows += s.get("merged") or []
+        rows.sort(key=lambda r: float(r.get("at", 0)))
+        _save(rows)
+    return {"ok": True}
+
+
 def pic_path(r: dict) -> Path | None:
     p = pics() / str(r.get("file") or "")
     return p if r.get("file") and p.is_file() else None
@@ -147,7 +189,7 @@ def pic_path(r: dict) -> Path | None:
 
 def _line(r: dict) -> str:
     when = time.strftime("%a %H:%M", time.localtime(r["at"]))
-    icon = "📸" if r["kind"] == "picture" else "📝"
+    icon = {"picture": "📸", "summary": "🌙"}.get(r["kind"], "📝")
     body = r["text"] or ("(still looking at it)" if r.get("state") == "looking" else "(no description)")
     return f"- {when} {icon} {r['where']}: {body}"
 
