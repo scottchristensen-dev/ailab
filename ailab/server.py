@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 from . import (__version__, agent, compare, config, livepage, memory, notify, preview, promptbuilder, repos, review, ship, creation,
                robotcheck, roster, store, guardlink)
 from . import looks
+from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
 from . import scene
 from . import video as videomod             # 🛤 video paths (2026-11-24)
 from .keys import KeyMissing
@@ -261,6 +262,26 @@ class App:
             return 200, {"ok": True, "hits": memory.search(qq)}
         return 200, {"ok": True, "subjects": memory.subjects(),
                      "sources": [{"name": n, "file": str(f)} for n, _, f in memory.import_sources()]}
+
+    # ---- 🧠 Mind (shared Mind M1, 2026-11-27): the one context call every portal uses ----
+    def mind_get(self, q: dict) -> tuple[int, dict]:
+        if not self.cfg["flags"].get("memory"):
+            return _off("memory")
+        g = lambda k: (q.get(k) or [""])[0]                          # noqa: E731
+        aud = "local" if g("audience") == "local" else "cloud"       # unknown caller → the smaller block
+        if g("open"):
+            return 200, {"ok": True, **mind.open_subject(g("open"), aud, g("ask")[:2000])}
+        return 200, {"ok": True, **mind.view(g("ask")[:2000], g("project")[:120], aud, g("portal") or "http")}
+
+    def mind_post(self, op: str, b: dict) -> tuple[int, dict]:
+        if not self.cfg["flags"].get("memory"):
+            return _off("memory")
+        if op == "propose":
+            return 200, {"ok": True, **mind.propose(), "proposals": mind.proposals()}
+        if op == "decide":                                           # Scott's tap — the only way a constitution line is made
+            r = mind.decide(str(b.get("id") or ""), bool(b.get("ok")), str(b.get("text") or "")[:400])
+            return 200, {**r, "proposals": mind.proposals(), "constitution": mind.constitution()}
+        return 404, {"ok": False, "code": "not_found"}
 
     def memory_post(self, op: str, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"].get("memory"):
@@ -1433,7 +1454,10 @@ class App:
             last = next((str(m.get("content") or "") for m in reversed(msgs) if isinstance(m, dict) and m.get("role") == "user"), "")
             try:
                 saved = memory.learn(last, "Ask models")
-                mem, used = memory.for_context(proj.get("name", ""), last, budget_chars=3000)
+                prov = getattr(self.lab, "providers", {}).get(str(b.get("provider") or ""))
+                c = mind.context("lab-ask", last, proj.get("name", ""), mind.audience(bool(getattr(prov, "local", False))),
+                                 budget_chars=3000)                 # 🧠 Mind M1 (was memory.for_context)
+                mem, used = c["text"], c["used"]
                 if mem:
                     msgs = [{"role": "system", "content": mem}] + [m for m in msgs if isinstance(m, dict)]
             except Exception:                                     # noqa: BLE001 — memory never blocks a chat
@@ -1644,6 +1668,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.prompt_get, q)
             if u.path == "/api/memory":
                 return self._run(app.memory_get, q)
+            if u.path == "/api/mind":
+                return self._run(app.mind_get, q)
             if u.path == "/api/video_paths":               # 🛤 ⚙️ video paths: switch on/off + ⭐ default (2026-11-24)
                 return self._run(lambda: (200, {"ok": True, "paths": videomod.all_paths(), "kinds": videomod.KINDS}))
             if u.path == "/api/picture_first":             # 🏠/🌐 picture route (local pictures M3, 2026-11-24)
@@ -1863,6 +1889,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.prompt_post, p[len("/api/prompt/"):], b)
             if p.startswith("/api/memory/"):
                 return self._run(app.memory_post, p[len("/api/memory/"):], b)
+            if p.startswith("/api/mind/"):
+                return self._run(app.mind_post, p[len("/api/mind/"):], b)
             if p.startswith("/api/lchat/"):                # 💬 Lab chat
                 return self._run(app.lchat_post, p[len("/api/lchat/"):], b)
             if p in ("/api/improve/start", "/api/improve/wrap"):     # 🛠 Improve the Lab

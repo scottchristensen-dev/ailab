@@ -329,9 +329,10 @@ def import_all(home: Path | None = None) -> dict:
 ALWAYS = ("claude-profile", "claude-preferences", "rules-claude-code")
 
 
-def for_context(project: str = "", ask: str = "", budget_chars: int = 6000) -> tuple[str, list[str]]:
-    """A short memory block for the model + the subject names used (shown to Scott as "used: …")."""
-    names = [s["name"] for s in subjects()]
+def for_context(project: str = "", ask: str = "", budget_chars: int = 6000, skip: tuple = ()) -> tuple[str, list[str]]:
+    """A short memory block for the model + the subject names used (shown to Scott as "used: …").
+    `skip` = subjects the caller already loaded (🧠 Mind's always block, 2026-11-27)."""
+    names = [s["name"] for s in subjects() if s["name"] not in skip]
     words = {w for w in re.findall(r"[a-z0-9]{4,}", f"{project} {ask}".lower())}
     pick = [n for n in ALWAYS[:2] if n in names]          # who he is + how he wants things first
     for w in re.findall(r"[a-z0-9-]+", (project or "").lower()):   # then that program's own rules (before the long global file)
@@ -359,7 +360,7 @@ def for_context(project: str = "", ask: str = "", budget_chars: int = 6000) -> t
         size += len(block)
         if size >= budget_chars:
             break
-    fit = _fitting_lines([x for x in names if x not in used], words, 12)   # 2026-11-24: rules files are found by their lines,
+    fit = _fitting_lines([x for x in names if x not in used], task_words(f"{project} {ask}"), 12)   # 2026-11-24: rules files are found by their lines,
     if fit and size < budget_chars + 1500:                                   # not only by their names
         out.append("## other lines that fit this task\n" + "\n".join(f"- {t} ({nm})" for nm, t in fit))
         used += sorted({nm for nm, _ in fit})
@@ -379,10 +380,36 @@ STOP = {"this", "that", "with", "from", "have", "make", "into", "your", "when", 
         "would", "should", "could", "there", "their", "about", "page", "only", "just", "more", "some", "also", "each"}
 
 
+STOP3 = {"the", "and", "for", "you", "are", "was", "not", "but", "can", "how", "who", "why", "did", "has", "had", "her", "his",
+         "its", "our", "out", "get", "got", "one", "two", "any", "all", "may", "let", "put", "say", "see", "too", "use", "way",
+         "new", "now", "does", "what"}
+
+
+def _stem(w: str) -> str:
+    """restarts → restart, tested → test, building → build (only words longer than 4 letters)."""
+    if len(w) > 4:
+        for end in ("ing", "ed", "es", "s"):
+            if w.endswith(end) and len(w) - len(end) >= 4:
+                return w[: -len(end)]
+    return w
+
+
+def task_words(text: str) -> set:
+    """The words of an ask that are worth matching: 3+ letters, no filler, endings trimmed (2026-11-27, Mind M0 misses)."""
+    return {_stem(w) for w in re.findall(r"[a-z0-9]{3,}", (text or "").lower()) if w not in STOP and w not in STOP3}
+
+
+def _has(w: str, t: str) -> bool:
+    """Short words must be whole words ("cap" is not in "capture"); longer ones may sit inside a word."""
+    return bool(re.search(rf"\b{re.escape(w)}s?\b", t)) if len(w) < 5 else w in t
+
+
 def _fitting_lines(names: list[str], words: set, limit: int) -> list[tuple[str, str]]:
-    """The best-matching single lines across other subjects (≥2 task words each, or 1 long word ≥7 letters)."""
-    words = {w for w in words if w not in STOP}
-    scored = []
+    """The best-matching single lines across other subjects. A line needs 2 points: 1 per task word in it, +1 for a
+    long word (7+ letters), +1 for a rare word (5+ letters, in at most 2 lines of everything scanned — a name like
+    "Pidima"), +1 when a task word is also in the subject's name ("lab" → claude-ai-lab)."""
+    words = {_stem(w) for w in words if w not in STOP and w not in STOP3}
+    rows = []
     for nm in names:
         try:
             lines = read(nm)["lines"]
@@ -390,10 +417,19 @@ def _fitting_lines(names: list[str], words: set, limit: int) -> list[tuple[str, 
             continue
         for l in lines:
             t = l["text"].lower()
-            hit = {w for w in words if w in t}
-            sc = len(hit) + sum(len(w) >= 7 for w in hit)
-            if sc >= 2:
-                scored.append((sc, nm, l["text"][:220]))
+            rows.append((nm, l["text"], {w for w in words if _has(w, t)}))
+    df: dict[str, int] = {}
+    for _, _, hit in rows:
+        for w in hit:
+            df[w] = df.get(w, 0) + 1
+    scored = []
+    for nm, text, hit in rows:
+        if not hit:
+            continue
+        sc = (len(hit) + sum(len(w) >= 7 for w in hit) + sum(len(w) >= 5 and df[w] <= 2 for w in hit)
+              + (1 if any(_has(w, nm.replace("-", " ")) for w in words) else 0))
+        if sc >= 2:
+            scored.append((sc, nm, text[:220]))
     scored.sort(key=lambda x: -x[0])
     return [(nm, t) for _, nm, t in scored[:limit]]
 

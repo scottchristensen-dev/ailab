@@ -23,6 +23,7 @@ from pathlib import Path
 from . import config, memory, picture, preview, repos, secretscan, store, creation
 from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 art in every form (2026-11-24)
 from . import batch as batchmod
+from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
 from .mcp_client import HermesRefused
 from .transport import HttpError
 from .privacy import PrivacyRefused
@@ -359,7 +360,7 @@ class Run:
 
     # 📣 M3 (2026-11-24, "I need to know what is going on"): one plain line for what the run is doing right now
     STAGE_WORDS = {"list": ("📂", "Looking at the files"), "read": ("📖", "Reading {path}"), "write": ("✍️", "Writing {path}"),
-                   "edit": ("✏️", "Changing {path}"), "run": ("🧪", "Checking that it works"), "repo": ("🔎", "Looking in your code"),
+                   "edit": ("✏️", "Changing {path}"), "run": ("🧪", "Checking that it works"), "repo": ("🔎", "Looking in your code"), "memory": ("🧠", "Reading what it knows about you"),
                    "hermes": ("🔌", "Using Hermes: {tool}"), "ask": ("❓", "Waiting for your choice"), "plan": ("🗺", "Waiting for you to OK the plan"),
                    "bad_reply": ("↻", "Asking the model again"), "prompt": ("✍️", "Wrote the picture prompt"), "picture": ("🎨", "Made the picture"),
                    "video": ("🎬", "Made the video"), "doc": ("📝", "Wrote it"), "art": ("🎭", "Wrote your art"),
@@ -879,6 +880,10 @@ class Run:
             return {"edited": str(a.get("path")), "bytes": len(text.encode())}
         if kind == "repo":
             return self._repo(a)
+        if kind == "memory":                                  # 🧠 Mind M1: open one subject named in the index
+            if not (self.cfg.get("flags") or {}).get("memory"):
+                return {"error": "Memory is switched off."}
+            return mind.open_subject(str(a.get("open") or ""), getattr(self, "mind_aud", "cloud"), self.task)
         if kind == "run":
             return run_in_sandbox(self.root, str(a.get("cmd") or "true")[:2000])
         if kind == "hermes":
@@ -944,13 +949,16 @@ class Run:
                 if not self.is_lane:
                     if not self.plan:                             # a build prompt's own rules are not Scott's words
                         self.memory_saved = memory.learn(self.task, "an agent task")
-                mem, self.memory_used = memory.for_context(" ".join([self.project.get("name", "")] + linked), self.task)
+                prov = getattr(self.lab, "providers", {}).get(self.provider)     # 🧠 Mind M1: local model = all, hosted = what fits
+                c = mind.context("lab-agent", self.task, " ".join([self.project.get("name", "")] + linked),
+                                 mind.audience(bool(getattr(prov, "local", False))), tool=True)
+                mem, self.memory_used, self.mind_aud = c["text"], c["used"], c["audience"]
             except Exception:                                     # noqa: BLE001 — memory is a help, never a blocker
                 mem = ""
         return [{"role": "system", "content": SYSTEM + (ASK_FIRST if self.ask_first else "") + creation.brief(getattr(self, "ctypes", []), self.ask_first)
                  + (HERMES_GUIDE if self.connected else "")
                  + (REPO_GUIDE.format(names=", ".join(linked)) if linked else "")
-                 + (("\n\n" + mem + "\nUse it to match how Scott likes things; the task still wins.") if mem else "")},
+                 + (("\n\n" + mem + "\nUse it to match how Scott likes things; the task still wins — except over a 📜 constitution line.") if mem else "")},
                 {"role": "user", "content": f"Task: {self.task}\nFiles: "
                  + ", ".join(f["path"] for f in preview.list_root(self.root))}]
 

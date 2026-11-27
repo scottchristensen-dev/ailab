@@ -1344,7 +1344,46 @@ function memoryView() {
     say(`Check the ${r.changes.length} change${r.changes.length === 1 ? "" : "s"} below — untick any you don't want.` +
         (r.unread.length ? ` (${r.unread.length} lines could not be read — they are ignored.)` : ""));
   };
-  box.append(h("div", { class: "hint" }, imp, dl, up, undo, file), msg, diff, q, list);
+  /* 🧠 Mind M1 (2026-11-27): 📜 constitution — proposed from his rules, only his ✅ makes a line real — and
+     🗂 what every chat sees first (the always block + index). /api/mind?audience=local is the same call the portals use. */
+  const mindBox = h("div", { id: "mindbox" });
+  async function loadMind() {
+    const r = await api("/api/mind?audience=local&portal=memory-page");
+    mindBox.textContent = "";
+    if (!r.ok) return;
+    const big = "min-height:44px;min-width:44px";
+    const rules = h("div", {});
+    if (r.constitution.length) rules.append(h("ul", { style: "margin:6px 0 10px 18px" }, ...r.constitution.map(t => h("li", {}, t))));
+    else rules.append(h("p", { class: "note" }, "No hard rules yet. Tap ✨ and keep the ones that are truly never / always."));
+    r.proposals.forEach(pr => {
+      const yes = h("button", { class: "btn pri", type: "button", style: big, "aria-label": "Keep this rule", onclick: () => decide(pr.id, true) }, "✅");
+      const no = h("button", { class: "btn", type: "button", style: big, "aria-label": "Not a hard rule", onclick: () => decide(pr.id, false) }, "✗");
+      rules.append(h("div", { class: "keyrow", style: "display:flex;gap:8px;align-items:center" },
+        h("span", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, pr.text, " ", h("span", { class: "st" }, pr.from)), no, yes));
+    });
+    const sug = h("button", { class: "btn", type: "button", style: big, onclick: async () => {
+      sug.disabled = true; const w = await api("/api/mind/propose", {}); sug.disabled = false;
+      say(w.ok ? (w.added ? `✨ ${w.added} lines to look at — ✅ keeps one, ✗ drops it.` : "✨ Nothing new to suggest.") : "✗ " + (w.message || w.code));
+      loadMind();
+    } }, "✨ Suggest from my rules");
+    async function decide(id, ok) {
+      const w = await api("/api/mind/decide", { id, ok });
+      say(w.ok ? (ok ? "📜 Added to your hard rules." : "✗ Dropped — it won't be asked again.") : "✗ " + (w.message || w.code));
+      loadMind(); if (ok) load();
+    }
+    const cons = h("details", { class: "keyrow", style: "display:block" },
+      h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "📜 Hard rules"), " ",
+        h("span", { class: "st" }, `${r.constitution.length} kept` + (r.proposals.length ? ` · ${r.proposals.length} to look at` : ""))),
+      h("p", { class: "note" }, "Read first in every chat. Nothing is added without your ✅."), rules, h("div", { class: "hint" }, sug));
+    if (r.proposals.length) cons.open = true;
+    const first = h("details", { class: "keyrow", style: "display:block" },
+      h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🗂 What every chat sees first"), " ",
+        h("span", { class: "st" }, `${r.always_chars} letters · ${r.index.length} subjects it can open`)),
+      h("p", { class: "note" }, "A model on gandalf gets all of this. A hosted model gets your rules and only the lines that fit the task."),
+      h("pre", { style: "white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0" }, r.always || "(empty)"));
+    mindBox.append(cons, first);
+  }
+  box.append(h("div", { class: "hint" }, imp, dl, up, undo, file), msg, diff, mindBox, q, list);
 
   function card(sub) {
     const body = h("div", {}, "⏳");
@@ -1387,7 +1426,7 @@ function memoryView() {
     if (!subs.length) list.append(h("p", { class: "note" }, term ? "Nothing matches." : "Empty so far — press 🔄 to copy your Claude setup."));
     subs.forEach(s => list.append(card(s)));
   }
-  load();
+  load(); loadMind();
   return [box];
 }
 

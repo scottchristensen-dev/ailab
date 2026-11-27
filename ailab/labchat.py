@@ -19,7 +19,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, improve
+from . import config, improve, mind
 
 RULES = """You are working on Scott's AI Lab (~/ailab) from the Lab's 💬 chat — he reads on his phone.
 - Icons, symbols and short lines first; words are a bonus. Short paragraphs, bold key terms.
@@ -287,6 +287,16 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
         sys_msg = RULES + "\n\nYou can't edit files yourself. Talk it through; when Scott agrees on a plan, tell him to tap " \
                           "🔨 Build — a Lab agent run then makes the change and it waits for his ✅ in Review.\n\n" + \
                   improve.starter("", "chat")
+        if (app.cfg.get("flags") or {}).get("memory"):         # 🧠 Mind M1 (2026-11-27): Lab chat knows Scott too
+            try:
+                prov = getattr(app.lab, "providers", {}).get(b.get("provider"))
+                mc = mind.context("lab-chat", t["user"], improve.PROJECT_NAME, mind.audience(bool(getattr(prov, "local", False))),
+                                  budget_chars=3000)
+                if mc["text"]:
+                    sys_msg += "\n\n" + mc["text"]
+                    c["turns"][n - 1]["memory_used"] = mc["used"]
+            except Exception:                                  # noqa: BLE001 — memory never blocks a chat
+                pass
         msgs = [{"role": "system", "content": sys_msg}]
         for old in c["turns"][max(0, n - 1 - HISTORY):n - 1]:
             msgs.append({"role": "user", "content": old["user"]})
