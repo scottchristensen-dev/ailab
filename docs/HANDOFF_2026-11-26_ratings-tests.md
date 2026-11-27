@@ -42,3 +42,8 @@ when: a drawn Look (Charcoal, Watercolor, Anime…) and a writer model adds deta
 do: keep photo words (photorealistic, 35mm, bokeh, DSLR, shot on…) out of the detail; say the medium first when a photo reference is sent
 why: live 2026-11-26 — Charcoal came out photo-like twice (with and without a Who photo) while battery T5, with no writer, kept charcoal/watercolor/anime in all six pictures
 ```
+
+## 🖼 Picture guard (Scott pick 1, 19:35)
+- Phone 19:27: project x, chips 📝 Text + 🔧 Edit existing + 🖼 Image, a build prompt in the box → `picture_mode` is off when 🔧 (`edit` is in PAGE_TYPES) → dolphin3:8b coding agent, 24 steps, "Audit → GATE".
+- ailab `483b400`: ▶ Start with 🖼 + 🔧 → card "🖼 + 🔧 Edit existing = a code job…" · 🖼 Just make the picture ⭐ (glows; drops 🔧 for the project) · 🔧 No — edit files · ✖. `picture_words` now treats 2+ build-prompt markers (ALREADY DONE, Skip what's done, GATE, permission gate, Module N…) as a build prompt and keeps the first plain sentence (or Idea/Picture/Make line, or title) + Look/Scene lines; Steps line "🧱 That was a build prompt — the picture uses only: …". Headless 393 px: guard → chips ['image'] → start sent as a picture. 813 tests pass.
+- Live check pending (also verifies the drawn-Look fix `2e575e7`).
