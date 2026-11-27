@@ -318,8 +318,8 @@ def pictures(run) -> None:
 def look_at(run) -> None:
     """👁 M1: after the batch is made, the vision model checks each picture against its own words; best = ⭐."""
     b = run.batch
-    if not eyes.on(run) or not b["items"]:
-        return
+    if not eyes.on(run) or not b["items"] or (b.get("edit") or {}).get("finish"):   # ✨ Enhance: same picture, bigger
+        return                                                   # (live 2026-11-27: a 20 MB 4× PNG broke the pipe to Hermes)
     if b.get("sheet"):
         return same_faces(run)
     by = {p["path"]: p for p in run.pictures}

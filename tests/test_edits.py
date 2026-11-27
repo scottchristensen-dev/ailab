@@ -176,3 +176,16 @@ class Enhance(Edits):
         self.assertIn("function enhanceDialog(pid, rel)", HTML)
         self.assertEqual(HTML.count("? enhanceBtn(") + HTML.count("enhanceBtn(p.id, f.path)"), 3)   # next to every ✏️ Edit
         self.assertIn("finish: { face: face.checked, upscale: up }", HTML)
+
+
+class EnhanceEyes(Edits):
+    def test_enhance_batch_skips_eyes(self):
+        from ailab import eyes
+        called = []
+        orig = (eyes.on, eyes.check)
+        eyes.on, eyes.check = (lambda run: True), (lambda *a, **k: called.append(1) or {})
+        self.addCleanup(lambda: (setattr(eyes, "on", orig[0]), setattr(eyes, "check", orig[1])))
+        r = type("R", (), {})()
+        r.batch = {"items": [{"kind": "picture"}], "edit": {"src": "a.png", "finish": {"face": False, "upscale": 4}}}
+        batch.look_at(r)
+        self.assertEqual(called, [])
