@@ -1826,6 +1826,16 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path in ("/api/capture/recipes", "/api/capture/job"):   # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.listing if u.path.endswith("recipes") else CR.job)(app, q))
+            if u.path == "/api/guided/media":               # 🎞 G5c reel/clip player
+                from . import guided as GD                 # noqa: PLC0415
+                code_, body_, hd_ = GD.media(str((q.get("path") or [""])[0]), self.headers.get("Range", ""))
+                self.send_response(code_)
+                for k_, v_ in {"Content-Type": "text/plain; charset=utf-8", **hd_}.items():
+                    self.send_header(k_, v_)
+                self.send_header("Content-Length", str(len(body_)))
+                self.end_headers()
+                self.wfile.write(body_)
+                return None
             if u.path.startswith("/api/guided/"):            # 🧭 Guided (guided chat G5b, 2026-11-27) → Hermes chat engine
                 from . import guided as GD                 # noqa: PLC0415
                 return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))

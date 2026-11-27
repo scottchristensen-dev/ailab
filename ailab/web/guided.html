@@ -224,9 +224,22 @@
       box.appendChild(g); }
     for (const d of guide.deliverables || []) box.appendChild(el('div', '', `🏁 ${d.what}`));
     const vids = Object.entries(guide.vars || {}).filter(([k, v]) => typeof v === 'string' && /\.(mp4|webm)$/i.test(v));
-    for (const [, v] of vids) box.appendChild(el('div', 'note', `🎞 ${v}`));
+    for (const [, v] of vids) { const vd = el('video'); vd.controls = true; vd.preload = 'metadata'; vd.playsInline = true;
+      vd.src = '/api/guided/media?path=' + encodeURIComponent(v); vd.style.cssText = 'width:100%;border-radius:10px;border:1px solid var(--line)';
+      box.appendChild(vd); box.appendChild(el('div', 'note', `🎞 ${v.split('/').pop()}`)); }
+    const ex = guide.extras || [];
+    if (ex.length) {
+      const c = el('div', 'card'); c.appendChild(el('div', 'note', '➕ Extra steps — tap to add (⭐ = the AI suggests it from your words)'));
+      for (const x of ex) {
+        const bt = el('button', 'btn' + (x.suggested && !x.added ? ' pri' : ''), `${x.added ? '✔ ' : '➕ '}${x.label}${x.suggested ? ' ⭐' : ''}`);
+        bt.disabled = x.added; bt.title = x.why; bt.onclick = () => act('add', { extra: x.id });
+        c.appendChild(bt); c.appendChild(el('div', 'note', x.why));
+      }
+      box.appendChild(c);
+    }
   }
   async function act(kind, body) {
+    if (!guide) { refresh().catch(oops); return; }   /* a stale card from another chat (live 2026-11-27) */
     try { clear(); const d = await api('POST', 'guide/' + kind, { id: chat.id, ...body }); guide = d.guide; drawGuide(); tick(); }
     catch (e) { oops(e); }
   }

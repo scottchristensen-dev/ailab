@@ -114,3 +114,18 @@ def test_lab_server_routes(iris, tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_media_only_hermes_videos(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_DATA", str(tmp_path))
+    v = tmp_path / "captures" / "reel.mp4"
+    v.parent.mkdir()
+    v.write_bytes(b"0123456789")
+    code, body, hd = GD.media(str(v), "bytes=2-5")
+    assert (code, body, hd["Content-Range"]) == (206, b"2345", "bytes 2-5/10")
+    assert GD.media(str(v))[:2] == (200, b"0123456789")
+    other = tmp_path.parent / "x.mp4"
+    other.write_bytes(b"x")
+    assert GD.media(str(other))[0] == 404
+    (tmp_path / "a.png").write_bytes(b"x")
+    assert GD.media(str(tmp_path / "a.png"))[0] == 404

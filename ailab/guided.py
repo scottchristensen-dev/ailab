@@ -17,7 +17,7 @@ TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" 
 TIMEOUT_S = 20
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards"}
-POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix"}
+POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add"}
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
@@ -78,3 +78,32 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
         return 502, {"ok": False, "error": f"Can't reach Iris at {IRIS} ({why}) — on gandalf: systemctl --user restart iris-receiver"}
     except ValueError:
         return 502, {"ok": False, "error": "Iris sent something that isn't JSON."}
+
+
+VIDEO = {".mp4": "video/mp4", ".webm": "video/webm"}
+
+
+def media(rel: str, rng: str = "") -> tuple[int, bytes, dict]:
+    """🎞 G5c: a reel/clip for the player — only a video file under hermes-data (captures/, media/). Range-aware for phones."""
+    base = Path(os.environ.get("HERMES_DATA", str(Path.home() / "hermes-data"))).expanduser().resolve()
+    try:
+        p = Path(rel).expanduser().resolve(strict=True)
+    except (OSError, RuntimeError):
+        return 404, b"No such video.", {}
+    ct = VIDEO.get(p.suffix.lower())
+    if not ct or base not in p.parents or not p.is_file():
+        return 404, b"Not a Hermes video.", {}
+    size = p.stat().st_size
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng or "")
+    if m and (m.group(1) or m.group(2)):
+        a = int(m.group(1)) if m.group(1) else max(0, size - int(m.group(2)))
+        b = min(int(m.group(2)) if m.group(1) and m.group(2) else size - 1, a + 8 * 1024 * 1024 - 1, size - 1)
+        if a >= size:
+            return 416, b"", {"Content-Range": f"bytes */{size}"}
+        with p.open("rb") as f:
+            f.seek(a)
+            data = f.read(b - a + 1)
+        return 206, data, {"Content-Type": ct, "Content-Range": f"bytes {a}-{b}/{size}", "Accept-Ranges": "bytes"}
+    if size > 200 * 1024 * 1024:
+        return 413, b"Too big to send whole - the player asks in pieces.", {}
+    return 200, p.read_bytes(), {"Content-Type": ct, "Accept-Ranges": "bytes"}
