@@ -263,6 +263,9 @@ def read_range(text: str, start=None, lines=None) -> dict:
 
 
 class Run:
+    def _picture_args(self, args: dict) -> dict:
+        return _agent_picture_args(self, args)
+
     def __init__(self, lab, cfg: dict, project: dict, provider: str, model: str, task: str,
                  root: Path | None = None, log_dir: Path | None = None, cap_usd: float | None = None,
                  autosave_field: str = "agent-last", step_cap: int | None = None, ask_first: bool = False,
@@ -933,6 +936,10 @@ class Run:
                     if not names or missing:
                         return {"error": "files must be a list of file names in this project" + (f"; not found: {missing}" if missing else "")}
                     args = {"files": {n: p.read_text(errors="replace") for n, p in paths.items()}, "note": str(args.get("note") or "")}
+                if tool == "image_make":                      # 🏠 M2 check 2026-11-27: local first, labelled, paid only if allowed
+                    args = self._picture_args(args)
+                    if args.get("error"):
+                        return args
                 res = self.lab.mcp.call(tool, args)
                 if tool == "pidima_source" and isinstance(res.get("files"), dict):    # text goes to disk, not through the model
                     wrote = []
@@ -1218,6 +1225,27 @@ def art_request(task: str, ctypes, batch) -> bool:
     if creation.picture_mode(ids) or creation.video_mode(ids) or creation.doc_mode(ids) or creation.capture_mode(ids):
         return True
     return bool(batchmod.norm(batch, ids))
+
+
+def _agent_picture_args(agent, args: dict) -> dict:
+    """The agent's own image_make (M2 check 2026-11-27: three unlabelled OpenRouter pictures, $0.027, came from here).
+    Local on gandalf first; a paid model only when cfg agent_paid_pictures is on; every call carries lab-agent:<id>."""
+    from . import picture_route as R                         # noqa: PLC0415
+    args = {**args, "task": f"lab-agent:{agent.project['id']}"}
+    paid_ok = bool(agent.cfg.get("agent_paid_pictures"))
+    model = str(args.get("model") or "")
+    if model.startswith("local/"):
+        return args
+    if model and paid_ok:
+        return args
+    ready = R.ready(agent)
+    pick = next((m for k in ("plain", "photo", "drawn", "anime") for m in R.ROUTES[k] if m in ready), "")
+    if pick:
+        return {**args, "model": pick}
+    if paid_ok:
+        return args
+    return {"error": "🏠 The local picture service on gandalf isn't running, and paid pictures for the agent are off "
+                     "(agent_paid_pictures). Nothing was sent and nothing was spent."}
 
 
 class Agents:

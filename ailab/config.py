@@ -10,6 +10,7 @@ REPO = Path(__file__).resolve().parent.parent
 DEFAULTS: dict = {
     "mode": "standalone",                 # standalone | connected
     "daily_cap_usd": 2.0,                 # standalone ledger cap
+    "agent_paid_pictures": False,         # 🏠 the code agent's image_make: local only unless this is on (M2 check 2026-11-27)
     "compare_cap_usd": 0.50,              # one comparison run
     "category": "ailab",                  # Hermes CostLedger category (connected)
     "hermes_mcp_url": "http://127.0.0.1:8790/mcp",
