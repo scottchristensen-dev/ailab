@@ -163,8 +163,8 @@
         <button class="chip2" id="speakc" type="button" title="🔊 Read replies aloud" aria-pressed="false">🔇</button>
         <button class="chip2" id="newchat" type="button" title="New chat">🆕</button></div>
       <div class="row" id="saybar" hidden style="gap:6px;align-items:center"><span aria-hidden="true">🔊</span>
-        <button class="btn iconbtn" id="sayp" type="button" title="Pause / carry on reading" aria-label="Pause reading">⏸</button>
-        <button class="btn iconbtn" id="sayx" type="button" title="Skip the rest" aria-label="Skip reading">⏭</button></div>
+        <button class="btn iconbtn" id="sayp" style="flex:0 0 auto" type="button" title="Pause / carry on reading" aria-label="Pause reading">⏸</button>
+        <button class="btn iconbtn" id="sayx" style="flex:0 0 auto" type="button" title="Skip the rest" aria-label="Skip reading">⏭</button></div>
       <div class="road" id="croad" aria-label="Progress" hidden><div class="bar" id="cbar"></div></div>
       <div class="thread" id="thread" aria-live="polite"></div>
     </div>
@@ -532,17 +532,21 @@ $("pausec").onclick = async () => { const lt = C.last && C.last.turns[C.last.tur
 // 🔊 read-aloud (2026-11-27): the phone's own voice reads the server's spoken summary (no code, choices as options)
 C.voice = store.get("chat.voice", false) === true;
 function paintVoice() { $("speakc").textContent = C.voice ? "🔊" : "🔇"; $("speakc").setAttribute("aria-pressed", String(C.voice)); }
-function sayAloud(text) {
+function sayAloud(text) {   // Argus 05:10: Android Chrome ignores speechSynthesis.pause() → ⏸ cancels and keeps the rest
   if (!("speechSynthesis" in window) || !text) return say("🔇 This browser can't read aloud");
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05;
-  u.onend = u.onerror = () => { $("saybar").hidden = true; }; $("saybar").hidden = false; $("sayp").textContent = "⏸";
+  speechSynthesis.cancel(); C.sayText = text; C.sayAt = 0; C.sayHeld = false;
+  const u = new SpeechSynthesisUtterance(text); u.rate = 1.05;
+  u.onboundary = e => { C.sayAt = e.charIndex || C.sayAt; };
+  u.onend = u.onerror = () => { if (!C.sayHeld) $("saybar").hidden = true; }; $("saybar").hidden = false; $("sayp").textContent = "⏸";
   speechSynthesis.speak(u);
 }
 $("speakc").onclick = () => { C.voice = !C.voice; store.set("chat.voice", C.voice); paintVoice();
   if (!C.voice && "speechSynthesis" in window) speechSynthesis.cancel();
   else { const lt = C.last && C.last.turns[C.last.turns.length - 1]; if (lt && lt.spoken) sayAloud(lt.spoken); } };
-$("sayp").onclick = () => { if (speechSynthesis.paused) { speechSynthesis.resume(); $("sayp").textContent = "⏸"; } else { speechSynthesis.pause(); $("sayp").textContent = "▶️"; } };
-$("sayx").onclick = () => { speechSynthesis.cancel(); $("saybar").hidden = true; };
+$("sayp").onclick = () => {
+  if (C.sayHeld) { const rest = (C.sayText || "").slice(C.sayAt); sayAloud(rest); return; }
+  C.sayHeld = true; speechSynthesis.cancel(); $("sayp").textContent = "▶️"; };
+$("sayx").onclick = () => { C.sayHeld = false; speechSynthesis.cancel(); $("saybar").hidden = true; };
 paintVoice();
 $("stopc").onclick = async () => { const r = await api("/api/lchat/stop", { id: C.id }); if (r.chat) paintChat(r.chat); };
 $("wrapc").onclick = () => sendMsg("Wrap up: write the handoff with the night + craft blocks and give me the continue line.");
