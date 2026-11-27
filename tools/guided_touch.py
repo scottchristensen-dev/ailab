@@ -59,10 +59,14 @@ def forward():
 
 
 def webview_top() -> int:
-    nodes = TG.ui_nodes(TG._ui_dump())
-    w = next((n for n in nodes if n.get("cls") == "android.webkit.WebView" or "WebView" in str(n.get("cls"))), None)
-    b = (w or {}).get("bounds") or [0, 0, 0, 0]
-    return int(b[1])
+    """Top of Chrome's page area in device px — re-read every tap (the toolbar shows and hides; TOUCH_TEST_STANDARD)."""
+    import re
+    xml = TG._ui_dump()
+    for m in re.finditer(r'<node[^>]*class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+        return int(m.group(2))
+    for m in re.finditer(r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"', xml):
+        return int(m.group(2))
+    raise RuntimeError("Can't find Chrome's page area on the phone screen")
 
 
 def tap(sel: str, i: int = 0, label: str = "") -> bool:
