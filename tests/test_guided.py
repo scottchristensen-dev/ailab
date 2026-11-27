@@ -87,6 +87,7 @@ def test_suggest():
     assert GD.suggest("make a reel of Epochron") == "portfolio_reel"
     assert GD.suggest("two pictures of a fox") == "picture_set"
     assert GD.suggest("how is my day") == ""
+    assert GD.suggest("a red fox sleeping in snow at dawn, three takes") == "picture_set"
     assert GD.call("GET", "suggest", {"text": "film the app"}) == (200, {"ok": True, "recipe": "portfolio_reel"})
 
 
