@@ -360,6 +360,8 @@ class PauseAndVoice(Base):
         self.assertNotIn("⭐", s)
         self.assertIn("run.py", s)
         self.assertIn("Option 1: Build it (recommended)", s)
+        self.assertEqual(LC.spoken("🔊 **`chat_starter()`** is read aloud for 🔊 and 📞. _fine_"),
+                         "chat_starter() is read aloud for read-aloud and calls. fine")      # live 05:06: "for and ." / "chatstarter"
         long = LC.spoken("word " * 400 + "\n1. Yes\n2. No")
         self.assertLess(len(long), 760)
         self.assertTrue(long.endswith("Option 2: No"))

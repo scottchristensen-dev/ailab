@@ -491,6 +491,10 @@ _FENCE = re.compile(r"```.*?```", re.S)
 _TABLE = re.compile(r"^\s*\|.*\|\s*$", re.M)
 
 
+SAY_ICON = {"🔊": "read-aloud", "📞": "calls", "⏸": "pause", "▶": "resume", "🛑": "stop", "🔨": "build", "📸": "pictures",
+            "✅": "review", "↩": "undo", "🔄": "restart", "🏁": "wrap-up", "📓": "the Craft Book", "🧪": "test"}
+
+
 def spoken(text: str, limit: int = 700) -> str:
     """What to SAY of a reply (🔊 playback + 📞 Iris calls): no code, paths shortened, the choices read as options."""
     t = _FENCE.sub(" (code on screen) ", text or "")
@@ -499,8 +503,9 @@ def spoken(text: str, limit: int = 700) -> str:
     t = re.sub(r"`[^`]*`", "", t)
     t = re.sub(r"https?://\S+", "a link", t)
     t = re.sub(r"(?:~|/)?(?:[\w.-]+/){2,}([\w.-]+)", r"\1", t)        # long paths → file name
-    t = re.sub(r"[*_#>]+", "", t)
-    t = re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]", "", t)   # icons aren't read out
+    t = re.sub(r"[*#>]+|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])", "", t)    # keep chat_starter's underscore (live 05:06)
+    t = re.sub(r"(?<=\w )(" + "|".join(map(re.escape, SAY_ICON)) + r")\ufe0f?", lambda m: SAY_ICON[m.group(1)], t)  # "for 🔊 and 📞"
+    t = re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]", "", t)   # other icons aren't read out
     t = re.sub(r"^\s*(\d)[.)]\s+", r"Option \1: ", t, flags=re.M)
     t = re.sub(r"^\s*[-•]\s+", "", t, flags=re.M)
     t = re.sub(r"[ \t]+", " ", t)
