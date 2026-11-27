@@ -961,7 +961,7 @@ class App:
             return 200, {"ok": True, "session": s, "progress": IM.progress(s, rv), "run": rv}
         st = IM.state()
         return 200, {"ok": True, "sessions": IM.listing(), "who": {k: list(v) for k, v in IM.WHO.items()},
-                     "state": {k: st[k] for k in ("handoff_name", "handoff_continue", "commits", "dirty_n", "craft")}}
+                     "state": {k: st[k] for k in ("handoff_name", "handoff_continue", "commits", "dirty", "dirty_n", "craft")}}
 
     def improve_start(self, b: dict) -> tuple[int, dict]:
         from . import improve as IM

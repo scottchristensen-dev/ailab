@@ -88,6 +88,7 @@
   .chip { border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: var(--bg); font-size: .8rem; max-width: 100%; overflow-wrap: anywhere; animation: pop .3s ease-out; }
   .chip.done { border-color: var(--ok); } .chip.doing { border-color: var(--accent); animation: pulse 1.8s ease-in-out infinite; } .chip.left { opacity: .65; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* Argus 04:50: 4 across = 79×182 px, labels in 3 lines */
   .tile { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 4px; display: grid; justify-items: center; gap: 2px; text-align: center; }
   .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .8rem; color: var(--dim); line-height: 1.15; }
   button.tile { cursor: pointer; color: inherit; font: inherit; } button.tile:active { transform: scale(.97); }
@@ -112,7 +113,7 @@
   .ptile.off { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
   .badges { display: flex; gap: 4px; justify-content: center; font-size: .75rem; flex-wrap: wrap; }
   .badges span { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
-  .mini { position: absolute; top: 4px; left: 4px; min-width: 40px; min-height: 40px; border: 0; background: none; font-size: .9rem; cursor: pointer; color: inherit; }
+  .mini { position: absolute; top: 4px; left: 4px; min-width: 44px; min-height: 44px; border: 0; background: none; font-size: .9rem; cursor: pointer; color: inherit; }
   .pages { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .pg { min-width: 48px; min-height: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 1.3rem; cursor: pointer; color: inherit; }
   .pg.on { border-color: var(--accent); background: var(--panel2); }
@@ -337,7 +338,7 @@ home();
 
 /* ───────────── 💬 Lab chat ───────────── */
 const C = { cat: null, type: store.get("chat.type", "controlled"), str: store.get("chat.str", "strongest"), swap: store.get("chat.swap", {}),
-  page: store.get("chat.page", "/"), id: store.get("chat.id", ""), timer: 0, pages: { "/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁" }, last: null };
+  page: store.get("chat.page", "/"), id: store.get("chat.id", ""), timer: 0, pages: { "/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁", "none": "🚫" }, last: null };
 const STOP2 = [["🗣", "ask"], ["🗺", "plan"], ["🔨", "build"], ["✅", "check"], ["🏁", "handoff"]];
 function slotBrains(ty, st) { const sl = C.cat && C.cat.slots[ty] && C.cat.slots[ty][st]; return sl ? [sl.pick, ...sl.swaps].filter(Boolean) : []; }
 function chosen() { const bs = slotBrains(C.type, C.str); const want = C.swap[C.type + "." + C.str]; return bs.find(b => b.id === want) || bs[0] || null; }
@@ -423,8 +424,11 @@ function turnView(c, t, last) {
     const ch = last ? choicesOf(t.text) : [];
     if (ch.length) lab.append(h("div", { class: "choices" }, ...ch.map(([n, label]) => h("button", { type: "button",
       class: "btn" + (/recommended|⭐/i.test(label) ? " pri" : ""), onclick: () => sendMsg(n) }, n + " · " + label.replace(/\*\*/g, "")))));
-    for (const d of t.denials || []) if (d.allow && last) lab.append(h("button", { type: "button", class: "btn", title: JSON.stringify(d.input).slice(0, 200),
-      onclick: async () => { const r = await api("/api/lchat/allow", { id: c.id, pattern: d.allow }); if (r.ok) paintChat(r.chat); else say("⚠️ " + (r.message || "")); } }, "🔓 Allow " + d.allow));
+    // 04:42 phone shot: one 🔓 button per denial (cd ×5) buried the choices — one button per rule, folded under a count
+    const pats = last ? [...new Set((t.denials || []).map(d => d.allow).filter(Boolean))] : [];
+    if (pats.length) lab.append(h("details", { class: "denied" }, h("summary", {}, "🔓 " + pats.length + " blocked"),
+      ...pats.map(p => h("button", { type: "button", class: "btn", title: "Let Claude use " + p + " in this chat",
+        onclick: async () => { const r = await api("/api/lchat/allow", { id: c.id, pattern: p }); if (r.ok) paintChat(r.chat); else say("⚠️ " + (r.message || "")); } }, "🔓 " + p))));
   }
   if ((t.commits || []).length) { const cm = h("div", { class: "commit" }, h("span", {}, t.undone ? "↩" : "💾"),
     ...t.commits.slice(0, 6).map(x => h("span", { class: "chip " + (t.undone ? "left" : "done"), title: x.subject }, x.hash)));
@@ -458,6 +462,7 @@ function paintChat(c) {
 }
 async function openChat(id, quiet) {
   const r = await api("/api/lchat?id=" + encodeURIComponent(id));
+  if (r.pages) C.pages = r.pages;                     // the server's list wins (Argus 04:50: 🚫 never showed)
   if (!r.ok) { if (!quiet) say("⚠️ " + (r.message || "")); C.id = ""; store.set("chat.id", ""); showPicker(); return; }
   paintChat(r.chat);
 }
@@ -501,6 +506,7 @@ async function sendMsg(text) {
 }
 async function loadChats() {
   const r = await api("/api/lchat"); if (!r.ok) return;
+  if (r.pages) { C.pages = r.pages; paintPicker(); }
   $("chats").replaceChildren(...(r.chats.length ? r.chats.map(x => h("button", { type: "button", class: "sess", onclick: () => openChat(x.id) },
     h("span", { class: "ic" }, (x.brain && x.brain.type === "uncontrolled" ? "🔓" : "🔒") + "💬"), h("span", {}, (x.title || "—").slice(0, 70) + " · " + x.turns))) : [h("p", { class: "dim" }, "—")]));
 }

@@ -38,7 +38,8 @@ ALLOW = ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep", "TodoWrite", "Web
          "Bash(git commit:*)", "Bash(git revert:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(rg:*)",
          "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sed -n:*)", "Bash(node --check:*)", "Bash(bash -n:*)",
          "Bash(find:*)", "Bash(git --no-optional-locks:*)", "Bash(GIT_OPTIONAL_LOCKS=0 git:*)",
-         "Bash(test:*)", "Bash(git -C:*)"]                     # 2026-11-26 Undo test: both came back as 🔓 denials
+         "Bash(test:*)", "Bash(git -C:*)",
+         "Bash(cd:*)", "Bash(mkdir:*)", "Bash(pwd:*)", "Bash(echo:*)"]   # 04:42 phone shot: a wall of 🔓 cd / mkdir                     # 2026-11-26 Undo test: both came back as 🔓 denials
 TOOL_ICON = {"Read": "📖", "Edit": "✏️", "MultiEdit": "✏️", "Write": "✍️", "Bash": "🧪", "Grep": "🔎", "Glob": "🔎",
              "TodoWrite": "🗒", "WebSearch": "🌐", "WebFetch": "🌐", "Task": "🤝"}
 PAGES = {"/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁", "none": "🚫"}   # 🚫 = no 📸 (Hermes work)
