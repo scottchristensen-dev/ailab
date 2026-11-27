@@ -110,6 +110,14 @@ Iris already has call mode, the "Hey Iris" wake model, voice lock (voice_id enfo
 - V3 📞 live call: Iris call mode gets a "Lab" target — "Hey Iris, tell the Lab …" sends to the open Lab chat, Iris speaks the answer, choices by voice ("one", "the star one"), "Hey Iris, pause / resume / stop the Lab".
 - V4 tests + Argus touch test + one real call.
 
+## Round 11 (2026-11-27 05:20) — 🎙 voice V1–V3 built (ailab 35461ee · hermes 7409950e)
+- V1 ⏸/▶ on the chat bar: Claude Code frozen (SIGSTOP/SIGCONT to its process group); a 🔨 Build run holds between steps (`Run.pause/resume_hold`, stage "⏸ Paused"). 🛑 also halts a Build run. Warning after 5 min paused (UNVERIFIED how long Claude's connection survives).
+- V2 🔇/🔊 chip: a finished reply is read aloud by the phone's voice from the server's `spoken` summary (`labchat.spoken`: no code, paths → file names, icons dropped, choices as "Option 1: …", ≤700 chars keeping the choices). ⏸/⏭ bar while reading.
+- V3 Iris call: "Hey Iris, talk to the Lab" → newest Lab chat (`forge/research_chat/labbridge.py`); his words go to `/api/lchat/say` (spoken picks "one", "option two", "the star one" → the digit); Iris reads the spoken summary back while the call keeps listening; "Hey Iris, pause / resume / stop the Lab", "back to chat". Owner-only (voice lock). Phone call screen shows 🧪 lines.
+- Tests: ailab 848 OK · hermes test_call/test_wake/test_voice_id 35 passed (the known /tmp ws test excluded).
+- Gandalf: `~/hermes/scripts/safe_restart.sh ailab` · `systemctl --user restart iris-receiver` · `cd ~/hermes/companion-app && IRIS_WAKEWORD=1 bash build-apk.sh` (phone 🧪 lines; voice works without it).
+- Left (V4): Argus touch test of ⏸/🔊 · one real call: "Hey Iris, talk to the Lab" → a quick job → "the star one" → "pause the Lab".
+
 ```craft
 kind: build
 when: page, screen, ui, layout
