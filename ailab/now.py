@@ -39,7 +39,7 @@ NOW_RX = re.compile(r"\b(now|right now|currently|working on|latest|just|today|sc
 
 
 def root() -> Path:
-    d = config.home() / "mind"
+    d = config.mind_home() / "mind"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

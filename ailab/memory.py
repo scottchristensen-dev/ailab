@@ -56,7 +56,7 @@ class MemError(Exception):
 
 
 def root() -> Path:
-    d = config.home() / "memory"
+    d = config.mind_home() / "memory"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

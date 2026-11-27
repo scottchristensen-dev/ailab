@@ -155,7 +155,7 @@ def open_subject(name: str, aud: str = "cloud", ask: str = "") -> dict:
 
 # ---- 📜 constitution: proposed from his existing rules, his tap makes it real ------------------------------------
 def _pfile():
-    d = config.home() / "mind"
+    d = config.mind_home() / "mind"
     d.mkdir(parents=True, exist_ok=True)
     return d / "constitution_proposed.json"
 

@@ -68,6 +68,19 @@ def home() -> Path:
     return Path(os.environ.get("AILAB_HOME") or Path.home() / ".config/ailab")
 
 
+def mind_home() -> Path:
+    """Where Mind's store lives (memory/ + mind/). Token standard Phase C (2026-11-27, Scott: Hermes owns it).
+    AILAB_MIND_HOME wins; else ~/hermes-data/mind/store once ~/hermes/tools/mind/migrate_to_hermes.py has copied and
+    verified it (marker file .migrated); else the old place under home(). Originals are never removed here."""
+    env = os.environ.get("AILAB_MIND_HOME")
+    if env:
+        return Path(env)
+    store = Path.home() / "hermes-data" / "mind" / "store"
+    if (store / ".migrated").exists() and not os.environ.get("AILAB_HOME"):
+        return store
+    return home()
+
+
 def files_home() -> Path:
     """📍 2026-11-24 (Scott: "easier ways to know where things are"): each project's own files live in a visible folder,
     ~/hermes-data/ailab/<project>/. Lab bookkeeping (agent logs, compare, before-copies) stays in home().

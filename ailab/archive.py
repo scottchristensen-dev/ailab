@@ -42,7 +42,7 @@ def sources() -> list[tuple[str, Path, str]]:
 
 
 def _db() -> sqlite3.Connection:
-    d = config.home() / "mind"
+    d = config.mind_home() / "mind"
     d.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(d / "archive.db", timeout=10)
     c.execute("create table if not exists files(path text primary key, sig text, kind text)")
