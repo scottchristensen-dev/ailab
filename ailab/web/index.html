@@ -1422,7 +1422,52 @@ function memoryView() {
     const arch = h("details", { class: "keyrow", style: "display:block" },
       h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🗄 Earlier work"), " ", h("span", { class: "st" }, "search")),
       h("p", { class: "note" }, "Handoffs, plans and chats. Hosted models only ever get handoffs and plans, never chats."), sq, sres);
-    mindBox.append(cons, first, nowCard, arch);
+    /* 🌙 Mind M5 (2026-11-27, Scott 1,1,1): last night's Reflector proposals — nothing changes without a tap */
+    const rf = await api("/api/mind/reflector", {});
+    const rlist = h("div", {});
+    const items = (rf.ok && rf.items) || [];
+    const stLabel = { applied: "✅ done", rejected: "✗ kept as is", kept: "both kept", stale: "⚠ changed since — skipped" };
+    async function tap(id, choice) {
+      const w = await api("/api/mind/reflect", { id, choice });
+      if (!w.ok) { say("✗ " + (w.message || w.code)); loadMind(); return; }
+      const un = w.state === "applied" ? h("button", { class: "btn", type: "button", style: big, onclick: async () => {
+        const u = await api("/api/mind/reflect_undo", { id }); say(u.ok ? "↶ Undone." : "✗ " + (u.message || u.code)); un.remove(); loadMind(); load();
+      } }, "↶ Undo") : null;
+      say({ applied: "✅ Done.", rejected: "✗ Kept as is — it won't be asked again.", kept: "Both kept." }[w.state] || "Saved.");
+      if (un) msg.append(" ", un);
+      loadMind(); if (w.state === "applied") load();
+    }
+    const btn = (label, aria, fn, pri) => h("button", { class: "btn" + (pri ? " pri" : ""), type: "button", style: big, "aria-label": aria, onclick: fn }, label);
+    items.forEach(x => {
+      const wait = x.state === "waiting";
+      const tail = wait ? [] : [h("span", { class: "st", style: "flex:none" }, stLabel[x.state] || x.state)];
+      let body, acts = [];
+      if (x.kind === "remove") {
+        body = h("span", {}, h("b", {}, "Duplicate "), h("span", { class: "st" }, `${x.subject} · ${x.why}`), h("br"), "“" + x.before + "”",
+          h("div", { class: "note" }, `Stays in ${x.keep.subject}.`));
+        if (wait) acts = [btn("✗", "Keep it", () => tap(x.id, "no")), btn("🗑", "Remove this copy", () => tap(x.id, "ok"), true)];
+      } else if (x.kind === "conflict") {
+        body = h("span", {}, h("b", {}, "Which is true? "), x.ask, h("br"), h("span", { class: "st" }, "A · " + x.a.subject), " ", x.a.text,
+          h("br"), h("span", { class: "st" }, "B · " + x.b.subject), " ", x.b.text);
+        if (wait) acts = [btn("A", "Keep A, remove B", () => tap(x.id, "keep_a")), btn("B", "Keep B, remove A", () => tap(x.id, "keep_b")),
+          btn("Both", "Both are true", () => tap(x.id, "both"))];
+      } else {
+        body = h("span", {}, h("b", {}, "🕒 Now → one line "), h("span", { class: "st" }, x.why), h("br"), x.text,
+          h("details", {}, h("summary", { style: "cursor:pointer;min-height:44px" }, `the ${x.texts.length} lines`),
+            h("ul", { style: "margin:4px 0 4px 18px" }, ...x.texts.map(t => h("li", {}, t)))));
+        if (wait) acts = [btn("✗", "Leave them", () => tap(x.id, "no")), btn("✅", "Merge into one line", () => tap(x.id, "ok"), true)];
+      }
+      rlist.append(h("div", { class: "keyrow", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" },
+        h("div", { style: "flex:1 1 220px;min-width:0;overflow-wrap:anywhere" + (wait ? "" : ";opacity:.6") }, body), ...acts, ...tail));
+    });
+    if (!items.length) rlist.append(h("p", { class: "note" }, (rf.ok && rf.summary) || "Nothing to look at."));
+    const refl = h("details", { class: "keyrow", style: "display:block" },
+      h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🌙 Reflector"), " ",
+        h("span", { class: "st" }, rf.ok && rf.date ? `${rf.waiting} to look at · ${rf.date}` : "no pass yet")),
+      h("p", { class: "note" }, "Each night gandalf looks for duplicates, lines that disagree and repeated Now notes. Nothing changes without your tap; ↶ undoes."),
+      rlist);
+    if (rf.ok && rf.waiting) refl.open = true;
+    mindBox.append(refl, cons, first, nowCard, arch);
   }
   box.append(h("div", { class: "hint" }, imp, dl, up, undo, file), msg, diff, mindBox, q, list);
 
@@ -1613,7 +1658,7 @@ function editDialog(pid, rel) {
   };
   cv.onpointerdown = e => { if (!cv.width) return; cv.setPointerCapture(e.pointerId); drawing = true; last = pt(e);
     history.push([cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), mask.getContext("2d").getImageData(0, 0, mask.width, mask.height), painted, str.value]);
-    if (history.length > 20) history.shift(); line(last, last); if (!painted) { painted = true; str.value = "90"; } sync(); };
+    if (history.length > 20) history.shift(); line(last, last); if (!painted) { painted = true; str.value = "100"; } sync(); };
   cv.onpointermove = e => { if (!drawing) return; const p2 = pt(e); line(last, p2); last = p2; };
   cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
   const undo = h("button", { class: "btn", type: "button", onclick: () => { const x = history.pop(); if (!x) return;
