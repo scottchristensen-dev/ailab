@@ -20,6 +20,7 @@ from . import (__version__, agent, compare, config, livepage, memory, notify, pr
                robotcheck, roster, store, guardlink)
 from . import looks
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
+from . import now                         # 🕒 Mind M3 (2026-11-27)
 from . import scene
 from . import video as videomod             # 🛤 video paths (2026-11-24)
 from .keys import KeyMissing
@@ -272,6 +273,31 @@ class App:
         if g("open"):
             return 200, {"ok": True, **mind.open_subject(g("open"), aud, g("ask")[:2000])}
         return 200, {"ok": True, **mind.view(g("ask")[:2000], g("project")[:120], aud, g("portal") or "http")}
+
+    # ---- 🕒 Now (Mind M3, 2026-11-27): pictures → plain lines every chat can see ----
+    def now_get(self, q: dict) -> tuple[int, dict]:
+        if not self.cfg["flags"].get("memory"):
+            return _off("memory")
+        return 200, {"ok": True, "now": now.view()}
+
+    def now_post(self, op: str, b: dict) -> tuple[int, dict]:
+        if not self.cfg["flags"].get("memory"):
+            return _off("memory")
+        if op == "picture":
+            try:
+                raw = now.decode(str(b.get("data") or ""))
+            except ValueError as e:
+                return 400, {"ok": False, "code": "bad_args", "message": str(e)}
+            r = now.observe(self, raw, str(b.get("where") or "lab-chat"), str(b.get("note") or ""))
+            return 200, {"ok": True, "row": {k: r.get(k) for k in ("id", "state", "where")}}
+        if op == "note":
+            text = str(b.get("text") or "").strip()
+            if not text:
+                return 400, {"ok": False, "code": "bad_args", "message": "Nothing to note."}
+            return 200, {"ok": True, "row": now.add(text, str(b.get("where") or "note"))}
+        if op == "forget":
+            return 200, {**now.forget(str(b.get("id") or "")), "now": now.view()}
+        return 404, {"ok": False, "code": "not_found"}
 
     def mind_post(self, op: str, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"].get("memory"):
@@ -873,7 +899,7 @@ class App:
             if str(b.get("text") or "").strip():
                 c = LC.send(self, c["id"], str(b["text"]))
         elif what == "send":
-            c = LC.send(self, cid, str(b.get("text") or ""))
+            c = LC.send(self, cid, str(b.get("text") or ""), pics=b.get("pics") if isinstance(b.get("pics"), list) else None)
         elif what == "stop":
             c = LC.stop(cid)
         elif what == "undo":
@@ -1670,6 +1696,15 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.memory_get, q)
             if u.path == "/api/mind":
                 return self._run(app.mind_get, q)
+            if u.path == "/api/now/pic":                   # 🕒 M3: an attached picture, for its own thumbnail only
+                r = now.get((q.get("id") or [""])[0]) if app.cfg["flags"].get("memory") else None
+                fp = now.pic_path(r) if r else None
+                if not fp:
+                    return self._send(404, b"No such picture.", "text/plain; charset=utf-8")
+                kind = {".png": "image/png", ".webp": "image/webp"}.get(fp.suffix, "image/jpeg")
+                return self._send(200, fp.read_bytes(), kind)
+            if u.path == "/api/now":
+                return self._run(app.now_get, q)
             if u.path == "/api/video_paths":               # 🛤 ⚙️ video paths: switch on/off + ⭐ default (2026-11-24)
                 return self._run(lambda: (200, {"ok": True, "paths": videomod.all_paths(), "kinds": videomod.KINDS}))
             if u.path == "/api/picture_first":             # 🏠/🌐 picture route (local pictures M3, 2026-11-24)
@@ -1815,7 +1850,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return
             n = int(self.headers.get("Content-Length") or 0)
             p = urlparse(self.path).path
-            if n > (MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload") else MAX_BODY):
+            if n > (MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture") else MAX_BODY):
                 return self._send(413, {"ok": False, "code": "too_big"})
             if (self.headers.get("Origin") and urlparse(self.headers["Origin"]).netloc != self.headers.get("Host")) \
                     or self._foreign():
@@ -1891,6 +1926,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.memory_post, p[len("/api/memory/"):], b)
             if p.startswith("/api/mind/"):
                 return self._run(app.mind_post, p[len("/api/mind/"):], b)
+            if p.startswith("/api/now/"):
+                return self._run(app.now_post, p[len("/api/now/"):], b)
             if p.startswith("/api/lchat/"):                # 💬 Lab chat
                 return self._run(app.lchat_post, p[len("/api/lchat/"):], b)
             if p in ("/api/improve/start", "/api/improve/wrap"):     # 🛠 Improve the Lab

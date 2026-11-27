@@ -1381,7 +1381,27 @@ function memoryView() {
         h("span", { class: "st" }, `${r.always_chars} letters · ${r.index.length} subjects it can open`)),
       h("p", { class: "note" }, "A model on gandalf gets all of this. A hosted model gets your rules and only the lines that fit the task."),
       h("pre", { style: "white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:0" }, r.always || "(empty)"));
-    mindBox.append(cons, first);
+    /* 🕒 Mind M3: what every chat knows is happening now (pictures looked at on gandalf, notes) — ✗ forgets one */
+    const n = await api("/api/now");
+    const rows = (n.ok && n.now) || [];
+    const list = h("div", {});
+    rows.slice(0, 12).forEach(x => {
+      const when = new Date(x.at * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      const txt = x.text || (x.state === "looking" ? "👁 gandalf is looking at it…" : "✗ no description" + (x.why ? " — " + x.why : ""));
+      const del = h("button", { class: "btn", type: "button", style: big, "aria-label": "Forget this", onclick: async () => {
+        const w = await api("/api/now/forget", { id: x.id }); say(w.ok ? "🗑 Forgotten (picture deleted too)." : "✗ " + (w.message || w.code)); loadMind();
+      } }, "✗");
+      list.append(h("div", { class: "keyrow", style: "display:flex;gap:8px;align-items:center" },
+        x.pic ? h("img", { src: "/api/now/pic?id=" + encodeURIComponent(x.id), alt: "📸", loading: "lazy",
+          style: "width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none" }) : h("span", { style: "font-size:1.6em;flex:none" }, "📝"),
+        h("span", { style: "flex:1;min-width:0;overflow-wrap:anywhere" }, h("span", { class: "st" }, `${when} · ${x.where} `), txt), del));
+    });
+    if (!rows.length) list.append(h("p", { class: "note" }, "Nothing yet. 📎 a screenshot in 🛠 Lab chat."));
+    const nowCard = h("details", { class: "keyrow", style: "display:block" },
+      h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🕒 Now"), " ",
+        h("span", { class: "st" }, `${rows.length} in the last 7 days`)),
+      h("p", { class: "note" }, "Iris and every chat see these lines, never the pictures. Hosted models only when you ask about now."), list);
+    mindBox.append(cons, first, nowCard);
   }
   box.append(h("div", { class: "hint" }, imp, dl, up, undo, file), msg, diff, mindBox, q, list);
 

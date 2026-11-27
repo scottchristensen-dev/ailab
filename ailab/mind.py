@@ -21,7 +21,7 @@ import json
 import re
 import uuid
 
-from . import config, memory
+from . import config, memory, now
 
 CONSTITUTION = "constitution"
 CONST_DESC = "Scott's hard rules — loaded first everywhere; only Scott adds or changes a line"
@@ -117,6 +117,14 @@ def context(portal: str, ask: str = "", project: str = "", aud: str = "cloud", b
     else:
         body, tused = _task_cloud(project, ask, budget_chars)
         task = ("What fits this task:\n" + body) if body else ""
+    try:                                                  # 🕒 M3: what Scott has been doing (never in the cached always block)
+        nb = now.block(ask, aud)
+    except Exception:                                     # noqa: BLE001 — now is a help, never a blocker
+        nb = ""
+    if nb:
+        body = task.replace("What fits this task:\n", "", 1) if task else ""   # now first: portals cut the task block short
+        task = "What fits this task:\n" + nb + (("\n\n" + body) if body else "")
+        used = used + ["now"]
     return {"always": always, "task": task, "text": "\n\n".join(x for x in (always, task) if x),
             "used": used + [u for u in tused if u not in used], "audience": aud, "portal": str(portal or "")[:40]}
 

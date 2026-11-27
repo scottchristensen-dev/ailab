@@ -164,8 +164,11 @@
     </div>
     <div class="composer">
       <textarea id="msgin" rows="2" placeholder="💬 What should the Lab get better at?" aria-label="Message"></textarea>
+      <div id="attached" class="row" style="flex-wrap:wrap;gap:6px" hidden></div>
       <div class="row">
         <button class="btn pri iconbtn" id="send" type="button" title="Send">▶</button>
+        <button class="btn iconbtn" id="attachc" type="button" title="Attach a screenshot (looked at on gandalf, $0)" aria-label="Attach a screenshot">📎</button>
+        <input type="file" id="attachin" accept="image/png,image/jpeg,image/webp" multiple hidden>
         <button class="btn iconbtn" id="stopc" type="button" title="Stop" hidden>🛑</button>
         <button class="btn iconbtn" id="buildc" type="button" title="Build it (Lab agent → ✅ Review)" hidden>🔨</button>
         <button class="btn iconbtn" id="wrapc" type="button" title="Wrap up: handoff + continue line" hidden>🏁</button>
@@ -395,7 +398,9 @@ function roadInto(el, bar, n) {
   bar.style.width = (Math.min(n, 4) / 4 * 80) + "%";
 }
 function turnView(c, t, last) {
-  const out = [h("div", { class: "bub me" }, t.user)];
+  const out = [h("div", { class: "bub me" }, t.user, ...((t.pics || []).length ? [h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" },
+    ...t.pics.map(id => h("img", { src: "/api/now/pic?id=" + encodeURIComponent(id), alt: "📸", loading: "lazy",
+      style: "max-width:96px;max-height:96px;border-radius:8px;object-fit:cover" })))] : []))];
   const lab = h("div", { class: "bub lab" }, h("span", { class: "who2" }, (t.engine === "cc" ? "🧠" : "🧪") + " " + (t.brain_name || "")));
   if (t.todos && t.todos.length) lab.append(h("div", { class: "chips" }, ...t.todos.map(x => h("span", { class: "chip " + (x.status === "completed" ? "done" : x.status === "in_progress" ? "doing" : "left") },
     (x.status === "completed" ? "✅ " : x.status === "in_progress" ? "🔨 " : "⏳ ") + x.text))));
@@ -449,13 +454,41 @@ async function openChat(id, quiet) {
 }
 function showPicker() { clearTimeout(C.timer); C.id = ""; store.set("chat.id", ""); $("picker").hidden = false; $("chatview").hidden = true;
   ["stopc", "buildc", "wrapc", "restartc"].forEach(x => $(x).hidden = true); $("send").disabled = false; paintPicker(); loadChats(); }
+/* 🕒 Mind M3 (2026-11-27): 📎 screenshots — each is looked at on gandalf ($0) and becomes a few plain lines every chat sees */
+C.pics = [];
+function paintAttached() {
+  const box = $("attached"); box.hidden = !C.pics.length;
+  box.replaceChildren(...C.pics.map(p => h("span", { style: "position:relative;display:inline-block" },
+    h("img", { src: p.url, alt: "📸", style: "width:64px;height:64px;object-fit:cover;border-radius:8px" }),
+    h("button", { type: "button", class: "btn", "aria-label": "Remove picture", style: "position:absolute;top:-8px;right:-8px;min-width:44px;min-height:44px;padding:0;background:transparent;border:0",
+      onclick: () => { C.pics = C.pics.filter(x => x !== p); paintAttached(); } }, "✗"))));
+}
+function readPic(f) {
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+}
+$("attachc").onclick = () => $("attachin").click();
+$("attachin").onchange = async () => {
+  const files = [...$("attachin").files].slice(0, 4 - C.pics.length); $("attachin").value = "";
+  for (const f of files) {
+    if (f.size > 8e6) { say("⚠️ " + f.name + " is over 8 MB"); continue; }
+    say("⏳ 📸");
+    const data = await readPic(f).catch(() => "");
+    const r = data ? await api("/api/now/picture", { data, where: "lab-chat" }) : { ok: false, message: "Couldn't read it" };
+    if (!r.ok) { say("⚠️ " + (r.message || "Picture not sent")); continue; }
+    C.pics.push({ id: r.row.id, url: URL.createObjectURL(f) }); say("📸 👁 gandalf is looking at it ($0)");
+  }
+  paintAttached();
+};
 async function sendMsg(text) {
-  text = String(text || "").trim(); if (!text) return say("💬 ?");
+  text = String(text || "").trim(); if (!text && !C.pics.length) return say("💬 ?");
+  const pics = C.pics.map(p => p.id);
+  if (pics.length && !C.id) return say("💬 Start the chat with a message first, then 📎.");
   $("send").disabled = true; say("⏳");
-  const r = C.id ? await api("/api/lchat/send", { id: C.id, text }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
+  const r = C.id ? await api("/api/lchat/send", { id: C.id, text, pics }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
     return api("/api/lchat/new", { brain: b.id, page: C.page, text }); })();
   $("send").disabled = false;
   if (!r.ok) return say("⚠️ " + (r.message || "Didn't send"));
+  C.pics = []; paintAttached();
   say(""); $("msgin").value = ""; store.set("chat.draft", ""); paintChat(r.chat); window.scrollTo({ top: document.body.scrollHeight });
 }
 async function loadChats() {

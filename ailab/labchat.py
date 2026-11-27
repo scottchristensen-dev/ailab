@@ -202,7 +202,8 @@ def cc_prompt(c: dict, text: str) -> str:
 def cc_cmd(c: dict, prompt: str, claude: str) -> list[str]:
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
            "--allowedTools", ",".join(ALLOW + [a for a in c.get("allow_extra", []) if a]), "--append-system-prompt", RULES]
-    for d in (Path.home() / "hermes", Path.home() / "hermes-forge"):
+    from . import now                                    # noqa: PLC0415 — 🕒 M3: so it can Read an attached picture
+    for d in (Path.home() / "hermes", Path.home() / "hermes-forge", now.pics()):
         if d.is_dir():
             cmd += ["--add-dir", str(d)]
     if c.get("cc_session"):
@@ -224,9 +225,27 @@ def alive(pid: int) -> bool:
         return False
 
 
-def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen) -> dict:
+def _pics_note(ids: list, cc: bool) -> str:
+    """🕒 M3: pictures Scott attached to this message → what the model is told (Claude Code reads the file itself)."""
+    from . import now                                    # noqa: PLC0415
+    out = []
+    for i in ids[:4]:
+        r = now.get(str(i))
+        if not r:
+            continue
+        p = now.pic_path(r)
+        if cc and p:
+            out.append(f"- picture: {p} (Read it — it is a screenshot Scott just took)")
+        else:
+            out.append(f"- picture: {r.get('text') or 'still being looked at — ask Scott what it shows if it matters'}")
+    return ("\n\n📸 Scott attached:\n" + "\n".join(out)) if out else ""
+
+
+def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics: list | None = None) -> dict:
     from . import brains
     text = (text or "").strip()
+    if not text and pics:
+        text = "📸 (see the picture)"
     if not text:
         raise ChatError("Type or say something first.")
     if len(text) > MAX_MSG:
@@ -239,7 +258,8 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen) -> d
     n = len(c["turns"]) + 1
     t = {"n": n, "user": text, "at": time.time(), "brain_id": b["id"], "brain_name": b["name"], "engine": b["engine"],
          "state": "running", "pid": 0, "start_head": head(), "text": "", "tools": [], "todos": [], "cost": 0.0,
-         "denials": [], "commits": [], "run": "", "error": "", "shots": {}, "page": c.get("page", "/")}
+         "denials": [], "commits": [], "run": "", "error": "", "shots": {}, "page": c.get("page", "/"),
+         "pics": [str(i)[:12] for i in (pics or [])][:4]}
     c["turns"].append(t)
     if not c["title"]:
         c["title"] = text[:80]
@@ -256,7 +276,8 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen) -> d
         env = {**os.environ, "PATH": os.pathsep.join([str(Path.home() / ".npm-global/bin"), str(Path.home() / ".local/bin"),
                                                        "/usr/local/bin", "/usr/bin", "/bin"])}
         with open(out, "w") as fo, open(err, "w") as fe:
-            p = launcher(_scoped(cc_cmd(c, cc_prompt(c, text), claude), f"ailab-chat-{cid}-{n}"), cwd=str(improve.repo()),
+            p = launcher(_scoped(cc_cmd(c, cc_prompt(c, text) + _pics_note(t["pics"], True), claude), f"ailab-chat-{cid}-{n}"),
+                         cwd=str(improve.repo()),
                          stdout=fo, stderr=fe, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         t["pid"] = p.pid
         save(c)
@@ -302,7 +323,7 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
             msgs.append({"role": "user", "content": old["user"]})
             if old.get("text"):
                 msgs.append({"role": "assistant", "content": old["text"]})
-        msgs.append({"role": "user", "content": t["user"]})
+        msgs.append({"role": "user", "content": t["user"] + _pics_note(t.get("pics") or [], False)})
         r = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, b["provider"], b["model"], msgs, 2048,
                          task="lab:improve-chat")
         c = load(cid)
