@@ -37,10 +37,11 @@ ALLOW = ["Read", "Edit", "Write", "MultiEdit", "Glob", "Grep", "TodoWrite", "Web
          "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)",
          "Bash(git commit:*)", "Bash(git revert:*)", "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(rg:*)",
          "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(sed -n:*)", "Bash(node --check:*)", "Bash(bash -n:*)",
-         "Bash(find:*)", "Bash(git --no-optional-locks:*)", "Bash(GIT_OPTIONAL_LOCKS=0 git:*)"]
+         "Bash(find:*)", "Bash(git --no-optional-locks:*)", "Bash(GIT_OPTIONAL_LOCKS=0 git:*)",
+         "Bash(test:*)", "Bash(git -C:*)"]                     # 2026-11-26 Undo test: both came back as 🔓 denials
 TOOL_ICON = {"Read": "📖", "Edit": "✏️", "MultiEdit": "✏️", "Write": "✍️", "Bash": "🧪", "Grep": "🔎", "Glob": "🔎",
              "TodoWrite": "🗒", "WebSearch": "🌐", "WebFetch": "🌐", "Task": "🤝"}
-PAGES = {"/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁"}
+PAGES = {"/": "🏠", "/improve": "🛠", "/craft": "📓", "/loop": "🔁", "none": "🚫"}   # 🚫 = no 📸 (Hermes work)
 MAX_MSG = 8000
 HISTORY = 12
 
@@ -193,7 +194,7 @@ def cc_prompt(c: dict, text: str) -> str:
     if c.get("cc_session"):
         return text
     first = not c["turns"][:-1]
-    starter = improve.starter(text if first else "", "chat")
+    starter = improve.chat_starter(text if first else "")      # lean (2026-11-27): a one-line job cost $0.28 on the full one
     if first:
         return starter
     return starter + "\n\n## Conversation so far (another brain)\n" + _transcript(c, len(c["turns"]) - 1) + f"\n\n## Scott now\n{text}"
@@ -486,6 +487,8 @@ def restart_lab(launcher=subprocess.Popen) -> str:
 
 # ── 📸 before | after ────────────────────────────────────────────────────────────────────────────────────────────────
 def _shoot(app, c: dict, t: dict, side: str) -> None:
+    if t.get("page", "/") not in PAGES or t.get("page") == "none":
+        return                                                  # 🚫 no picture (the work isn't on a Lab page)
     try:
         from . import chatshots
         port = getattr(app, "bind_port", 0) or app.cfg.get("port", 8850)

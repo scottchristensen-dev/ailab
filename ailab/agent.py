@@ -172,6 +172,23 @@ def approvals(state: str | None = "waiting") -> list[dict]:
 def set_approval_state(aid: str, state: str, **extra) -> None:
     with open(_approvals() / "items.jsonl", "a") as fh:
         fh.write(json.dumps({"id": aid, "state": state, "decided_at": time.time(), **extra}) + "\n")
+    if state == "applied":
+        _prove_builder(aid)
+
+
+def _prove_builder(aid: str) -> None:
+    """2026-11-27: Scott ✅'d a change a model made → that model's 🔨 badge turns ✔ (brains proof "<provider>:<model>")."""
+    try:
+        item = next((r for r in approvals(None) if r.get("id") == aid), None)
+        if not item or not item.get("run") or not item.get("project"):
+            return
+        meta = config.home() / "projects" / str(item["project"]) / "agent" / f"{item['run']}.meta.json"
+        m = json.loads(meta.read_text())
+        if m.get("provider") and m.get("model"):
+            from . import brains                                    # noqa: PLC0415 — brains imports the Lab, not agent
+            brains.prove(f"{m['provider']}:{m['model']}", True, f"✅ {Path(str(item.get('path') or '')).name} applied")
+    except Exception:                                               # noqa: BLE001 — a badge never blocks an apply
+        pass
 
 
 def make_diff(name: str, before: str | None, after: str, cap: int = 12000) -> str:

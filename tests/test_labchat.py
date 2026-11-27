@@ -95,6 +95,21 @@ class Brains(Base):
         BR._cache["at"] = 0
         self.assertEqual(BR.catalog(self.app.lab)["slots"]["uncontrolled"]["quick"]["pick"]["code"], "✔")
 
+    def test_applied_build_proves_the_builder(self):
+        # 2026-11-27: Scott ✅ a change a model made → its 🔨 badge turns ✔
+        from ailab import agent, config
+        meta = config.home() / "projects" / "p1" / "agent"
+        meta.mkdir(parents=True)
+        (meta / "r9.meta.json").write_text(json.dumps({"provider": "ollama", "model": "dolphin3:8b"}))
+        item = agent.hold_for_approval("p1", "r9", "/x/web/page.html", "hi")
+        BR._cache["at"] = 0
+        self.assertEqual(BR.catalog(self.app.lab, refresh=True)["slots"]["uncontrolled"]["quick"]["pick"]["code"], "❔")
+        agent.set_approval_state(item["id"], "applied", target="/x/web/page.html")
+        BR._cache["at"] = 0
+        pk = BR.catalog(self.app.lab)["slots"]["uncontrolled"]["quick"]["pick"]
+        self.assertEqual(pk["code"], "✔")
+        self.assertIn("page.html", pk["proof"]["note"])
+
     def test_probe_proof_shows(self):
         # the server's 🧪 probe writes "<id>:talk" — it must show as 🗣✔, not leave the tile at ❔ (bug 2026-11-26)
         BR._cache["at"] = 0
@@ -180,7 +195,7 @@ class Turns(Base):
             c = LC.send(self.app, c["id"], "make it calmer", shooter=lambda *a: None, launcher=self.launch())
         c = LC.load(c["id"])
         t = c["turns"][0]
-        self.assertIn("## Module 0", self.cmd[self.cmd.index("-p") + 1])              # first turn carries the starter
+        self.assertIn("## Pick the size first", self.cmd[self.cmd.index("-p") + 1])   # first turn carries the lean starter
         self.assertEqual(t["state"], "done")
         self.assertEqual(c["cc_session"], "s-1")
         self.assertEqual([x["subject"] for x in t["commits"]], ["calmer page"])     # never the other session's
@@ -258,3 +273,30 @@ class Api(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LeanStarter(unittest.TestCase):
+    """2026-11-27: a one-line Claude Code job cost $0.28 on the full starter — the chat's first message is lean now."""
+
+    def st(self):
+        return {"handoff": "docs/HANDOFF_x.md", "craft": {"live": 3}}
+
+    def test_quick_hint_and_no_pasted_lists(self):
+        q = IM.chat_starter("rename the 🧪 tip", self.st())
+        self.assertIn("quick job", q)
+        self.assertIn("docs/HANDOFF_x.md", q)
+        self.assertNotIn("Recent commits", q)
+        self.assertNotIn("quick job**.", IM.chat_starter("x" * (IM.QUICK_CHARS + 1), self.st()))
+        self.assertLess(len(q), len(IM.starter("rename the 🧪 tip", "chat", {**self.st(), "handoff_continue": "", "commits": [],
+                                                                            "dirty": [], "dirty_n": 0,
+                                                                            "craft": {"live": 3, "proposed": 0, "build": []}})) + 400)
+
+    def test_no_picture_page(self):
+        self.assertIn("none", LC.PAGES)
+        from ailab import chatshots
+        took = []
+        with mock.patch.object(chatshots, "take", lambda *a, **k: took.append(a) or True):
+            LC._shoot(mock.Mock(bind_port=1), {"id": "c"}, {"n": 1, "page": "none"}, "before")
+            self.assertEqual(took, [])                                   # 🚫 = no picture
+        self.assertTrue(callable(chatshots.take))
+

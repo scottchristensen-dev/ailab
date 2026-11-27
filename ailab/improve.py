@@ -155,6 +155,40 @@ The Lab's 🛠 page picks the handoff up and shows Scott the continue line.
 """
 
 
+QUICK_CHARS = 400
+
+
+def chat_starter(ask: str, st: dict | None = None) -> str:
+    """💬 Lab chat's first message to Claude Code (2026-11-27). Lean: pointers, not pasted lists — Claude reads what it needs.
+    A quick job (one small change Scott spelled out) skips the inbox/ledger reads and the handoff; that's where a
+    one-line commit's $0.28 went."""
+    st = st or state()
+    day = time.strftime("%Y-%m-%d")
+    top = slug(ask) if ask.strip() else "lab-improve"
+    want = ask.strip() or "Scott didn't say yet. Ask what to improve — a numbered single-digit menu of 3–5 ideas, one ⭐."
+    looks = "This looks like a **quick job**." if ask.strip() and len(ask) <= QUICK_CHARS else ""
+    return f"""# 🛠 Improve the AI Lab — {day} (💬 Lab chat, background — Scott reads on his phone)
+
+## What Scott wants
+{want}
+
+## Pick the size first {looks}
+- ⚡ **Quick job** = one small change he spelled out (a word, a line, one file). Skip the task inbox / ledger reads and the
+  handoff. Do it, run the check that covers it, commit (named paths), reply in ≤3 short lines with the hash.
+- 🛠 **Real work** = anything else. First follow `~/ailab/CLAUDE.md` first actions (task inbox, then
+  `~/hermes/SESSION-LEDGER.md`; `~/hermes/HERMES_IRIS_MIND.md` by section only), then outline + ask
+  "Would you like me to proceed with the final build based on this outline?"
+- Latest handoff: `{st['handoff'] or 'none found'}` · `git log --oneline -8` and `git status --short` show the rest —
+  other sessions' uncommitted files are not yours. Craft Book: {st['craft']['live']} live notes (the 📓 /craft page).
+
+## Rules
+- Edit ~/ailab directly. Never restart the Lab — say "🔄 restart needed" (Scott taps 🔄).
+- Commits: named paths only, one category per commit, never `git add -A`. Visuals first; phone UI changes get the Argus touch test.
+- Real work finishes with `docs/HANDOFF_{day}_{top}.md` (commits, proven, left, `night` + `craft` blocks) and the last line
+  `continue: continue {top} from the {day} handoff`.
+"""
+
+
 # ── sessions ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _f(sid: str) -> Path:
     if not re.fullmatch(r"[a-z0-9]{6,16}", sid or ""):

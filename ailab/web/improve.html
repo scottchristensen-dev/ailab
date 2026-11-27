@@ -89,7 +89,8 @@
   .chip.done { border-color: var(--ok); } .chip.doing { border-color: var(--accent); animation: pulse 1.8s ease-in-out infinite; } .chip.left { opacity: .65; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .tile { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 4px; display: grid; justify-items: center; gap: 2px; text-align: center; }
-  .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .62rem; color: var(--dim); }
+  .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .8rem; color: var(--dim); line-height: 1.15; }
+  button.tile { cursor: pointer; color: inherit; font: inherit; } button.tile:active { transform: scale(.97); }
   .contbox { border: 2px dashed var(--accent); border-radius: 14px; padding: 10px; display: grid; gap: 8px; animation: pop .35s ease-out; }
   .contbox code { overflow-wrap: anywhere; font-size: .85rem; }
   .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .75rem; max-height: 40vh; overflow: auto; }
@@ -268,12 +269,20 @@ function paintRoad(n) {
     h("div", { class: "dot" }, h("span", {}, i < n ? (i === 4 ? "🏁" : "✔") : ic)), h("small", {}, w))));
   bar.style.width = (Math.min(n, 4) / 4 * 80) + "%";
 }
-function paintNow(st) {
+function paintNow(st) {   // 2026-11-27 (phone shots): words said what each number is; each tile does something
   const c = st.craft || {};
-  const t = (ic, n, w, tip) => h("div", { class: "tile", title: tip }, h("span", { class: "ic", "aria-hidden": "true" }, ic), h("b", {}, String(n)), h("small", {}, w));
-  $("now").replaceChildren(t("📄", st.handoff_name ? "✔" : "—", "handoff", st.handoff_name || "no handoff"),
-    t("✏️", st.dirty_n, "unsaved", "uncommitted files"), t("📓", c.live || 0, "live", "Craft Book notes in use"),
-    t("⏳", c.proposed || 0, "waiting", "Craft Book notes waiting for you"));
+  const t = (ic, n, w, tip, tap) => h(tap ? "button" : "div", { class: "tile", title: tip, ...(tap ? { type: "button", onclick: tap } : {}) },
+    h("span", { class: "ic", "aria-hidden": "true" }, ic), h("b", {}, String(n)), h("small", {}, w));
+  $("now").replaceChildren(
+    t("📄", st.handoff_name ? "✔" : "—", st.handoff_continue ? "last handoff · 📋" : "last handoff", st.handoff_name || "no handoff",
+      st.handoff_continue ? () => copy(st.handoff_continue, "📋 ✔ continue line") : null),
+    t("✏️", st.dirty_n, "files not committed", (st.dirty || []).join("\n") || "none",
+      () => { const d = $("dirtylist"); d.hidden = !d.hidden; }),
+    t("📓", c.live || 0, "craft notes in use", "Craft Book notes the Lab follows", () => { location.href = "/craft"; }),
+    t("⏳", c.proposed || 0, "notes to check", "Craft Book notes waiting for your ✅", () => { location.href = "/craft"; }));
+  let dl = $("dirtylist");
+  if (!dl) { dl = h("pre", { id: "dirtylist", class: "dim", hidden: true, style: "white-space:pre-wrap;font-size:.85rem" }); $("now").after(dl); }
+  dl.textContent = (st.dirty || []).join("\n") || "—";
   $("commits").textContent = (st.commits || []).join("\n") || "—";
 }
 function paintPast(rows) {
@@ -349,11 +358,11 @@ function paintPicker() {
     if (bs.length > 1) tile.append(h("span", { class: "mini", role: "button", tabindex: "0", title: "Swap model (" + bs.length + ")", onclick: e => {
       e.stopPropagation(); const i = bs.indexOf(b); C.swap[C.type + "." + k] = bs[(i + 1) % bs.length].id; store.set("chat.swap", C.swap); paintPicker(); } }, "🔄"));
     if (b && b.engine === "lab" && b.talk !== "✔") tile.append(h("span", { class: "mini", role: "button", tabindex: "0", style: "left:auto;right:4px;top:auto;bottom:4px",
-      title: "Test that it answers", onclick: async e => { e.stopPropagation(); say("🧪 ⏳"); const r = await api("/api/lchat/probe", { brain: b.id }); say((r.icon || "") + " " + (r.message || ""));
+      title: "🧪 Test that this model answers", onclick: async e => { e.stopPropagation(); say("🧪 ⏳"); const r = await api("/api/lchat/probe", { brain: b.id }); say((r.icon || "") + " " + (r.message || ""));
         try { C.cat = await api("/api/brains"); paintPicker(); } catch (_) {} } }, "🧪"));
     return tile; }));
-  const pg = (el) => el.replaceChildren(h("span", { "aria-hidden": "true" }, "👀"), ...Object.entries(C.pages).map(([u, ic]) => h("button", { type: "button",
-    class: "pg" + (u === C.page ? " on" : ""), title: "Picture this page before and after: " + u, onclick: async () => { C.page = u; store.set("chat.page", u);
+  const pg = (el) => el.replaceChildren(h("span", { title: "📸 before / after picture of" }, "📸"), ...Object.entries(C.pages).map(([u, ic]) => h("button", { type: "button",
+    class: "pg" + (u === C.page ? " on" : ""), title: u === "none" ? "No picture — the work isn't on a Lab page" : "Picture this page before and after: " + u, onclick: async () => { C.page = u; store.set("chat.page", u);
       if (C.id) await api("/api/lchat/page", { id: C.id, page: u }); paintPicker(); } }, ic)));
   pg($("ppages")); pg($("cpages"));
 }
