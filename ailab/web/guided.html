@@ -235,8 +235,9 @@
   function drawRecipes() {
     const row = $('recipelist'); row.innerHTML = '';
     for (const r of recipes) { const bt = el('button', 'btn', `${r.icon} ${r.name}`);
-      bt.onclick = () => startRecipe(r.id, $('box').value.trim()); row.appendChild(bt); }
+      bt.onclick = () => startRecipe(r.id, $('box').value.trim() || lastWords()); row.appendChild(bt); }
   }
+  function lastWords() { const m = (chat ? chat.messages : []).filter(x => x.role === 'user').pop(); return m ? m.content : ''; }
   $('recipebtn').onclick = () => { $('recipes').hidden = !$('recipes').hidden; };
   async function startRecipe(rid, words) {
     try {
