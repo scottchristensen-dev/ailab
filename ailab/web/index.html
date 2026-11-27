@@ -1401,7 +1401,27 @@ function memoryView() {
       h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🕒 Now"), " ",
         h("span", { class: "st" }, `${rows.length} in the last 7 days`)),
       h("p", { class: "note" }, "Iris and every chat see these lines, never the pictures. Hosted models only when you ask about now."), list);
-    mindBox.append(cons, first, nowCard);
+    /* 🗄 Mind M4: search earlier handoffs, plans and chats — the same search the Lab agent and Claude (MCP) use */
+    const sq = h("input", { type: "search", placeholder: "🗄 Search earlier work (handoffs, plans, chats)", "aria-label": "Search earlier work",
+      style: "width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:inherit;padding:8px 10px;font:inherit" });
+    const sres = h("div", {});
+    let st = 0;
+    sq.oninput = () => { clearTimeout(st); st = setTimeout(async () => {
+      const term = sq.value.trim(); sres.textContent = ""; if (term.length < 3) return;
+      sres.textContent = "⏳";
+      const r = await api("/api/mind?audience=local&portal=memory-page&limit=8&search=" + encodeURIComponent(term));
+      sres.textContent = "";
+      if (!r.ok) { sres.textContent = "✗ " + (r.message || r.code); return; }
+      if (!r.hits.length) { sres.append(h("p", { class: "note" }, "Nothing found.")); return; }
+      const icon = { docs: "📄", "iris-chat": "💬", "lab-chat": "🛠" };
+      r.hits.forEach(x => sres.append(h("div", { class: "keyrow", style: "display:block;overflow-wrap:anywhere" },
+        h("div", {}, `${icon[x.kind] || "📄"} `, h("b", {}, x.file), " ", h("span", { class: "st" }, x.date)),
+        h("div", { class: "note" }, x.snippet))));
+    }, 350); };
+    const arch = h("details", { class: "keyrow", style: "display:block" },
+      h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🗄 Earlier work"), " ", h("span", { class: "st" }, "search")),
+      h("p", { class: "note" }, "Handoffs, plans and chats. Hosted models only ever get handoffs and plans, never chats."), sq, sres);
+    mindBox.append(cons, first, nowCard, arch);
   }
   box.append(h("div", { class: "hint" }, imp, dl, up, undo, file), msg, diff, mindBox, q, list);
 

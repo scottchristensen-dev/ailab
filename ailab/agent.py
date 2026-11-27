@@ -883,6 +883,8 @@ class Run:
         if kind == "memory":                                  # 🧠 Mind M1: open one subject named in the index
             if not (self.cfg.get("flags") or {}).get("memory"):
                 return {"error": "Memory is switched off."}
+            if a.get("search"):                               # 🗄 M4: search earlier handoffs, plans, chats
+                return mind.search(str(a.get("search")), getattr(self, "mind_aud", "cloud"))
             return mind.open_subject(str(a.get("open") or ""), getattr(self, "mind_aud", "cloud"), self.task)
         if kind == "run":
             return run_in_sandbox(self.root, str(a.get("cmd") or "true")[:2000])

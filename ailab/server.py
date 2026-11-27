@@ -272,6 +272,8 @@ class App:
         aud = "local" if g("audience") == "local" else "cloud"       # unknown caller → the smaller block
         if g("open"):
             return 200, {"ok": True, **mind.open_subject(g("open"), aud, g("ask")[:2000])}
+        if g("search"):                                              # 🗄 M4 archive search
+            return 200, {"ok": True, **mind.search(g("search")[:500], aud, min(12, int(g("limit") or 6)) if g("limit").isdigit() else 6)}
         return 200, {"ok": True, **mind.view(g("ask")[:2000], g("project")[:120], aud, g("portal") or "http")}
 
     # ---- 🕒 Now (Mind M3, 2026-11-27): pictures → plain lines every chat can see ----

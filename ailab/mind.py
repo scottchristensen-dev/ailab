@@ -21,7 +21,7 @@ import json
 import re
 import uuid
 
-from . import config, memory, now
+from . import archive, config, memory, now
 
 CONSTITUTION = "constitution"
 CONST_DESC = "Scott's hard rules — loaded first everywhere; only Scott adds or changes a line"
@@ -31,7 +31,8 @@ ALWAYS_CHARS = 9000                   # the always block never grows past this (
 INDEX_MAX = 80
 PROPOSE_FROM = ("claude-preferences", "claude-standing-rules", "claude-design-rules", "claude-ai-lab", memory.LEARNED)
 RULE_RX = re.compile(r"\b(never|always|must|only (?:when|after|if|scott)|not? .{0,30}without)\b", re.I)
-OPEN_HINT = 'To read one whole: {"action":"memory","open":"NAME"}'
+OPEN_HINT = ('To read one whole: {"action":"memory","open":"NAME"} · to search earlier handoffs, plans and chats: '
+             '{"action":"memory","search":"WORDS"}')
 
 
 def audience(local: bool) -> str:
@@ -127,6 +128,15 @@ def context(portal: str, ask: str = "", project: str = "", aud: str = "cloud", b
         used = used + ["now"]
     return {"always": always, "task": task, "text": "\n\n".join(x for x in (always, task) if x),
             "used": used + [u for u in tused if u not in used], "audience": aud, "portal": str(portal or "")[:40]}
+
+
+def search(q: str, aud: str = "cloud", limit: int = 6) -> dict:
+    """🗄 M4: earlier handoffs / plans / chats that match. Hosted → docs only, never a sensitive piece."""
+    aud = _aud(aud)
+    try:
+        return {"query": str(q)[:200], "hits": archive.search(str(q)[:500], aud, limit), "audience": aud}
+    except Exception as e:                                # noqa: BLE001 — search is a help, never a blocker
+        return {"query": str(q)[:200], "hits": [], "audience": aud, "error": str(e)[:160]}
 
 
 def open_subject(name: str, aud: str = "cloud", ask: str = "") -> dict:
