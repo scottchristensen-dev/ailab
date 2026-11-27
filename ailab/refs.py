@@ -41,9 +41,11 @@ def _ok(root, rel: str) -> bool:
 
 
 MAX_ACTIVE = 12                       # 🗂 M4: pictures in use at once; each run still sends ≤ MAX_REFS (Venice ≤ 3)
-ROLES = ("start", "who", "style", "scene", "auto")
-ROLE_NAME = {"start": "🖼 Start from", "who": "👤 Who", "style": "🎨 Style", "scene": "🧱 Scene", "auto": "❔ Lab decides"}
-ROLE_ORDER = {"start": 0, "who": 1, "style": 2, "scene": 3, "auto": 4}
+ROLES = ("start", "who", "style", "scene", "auto", "pose")
+ROLE_NAME = {"start": "🖼 Start from", "who": "👤 Who", "style": "🎨 Style", "scene": "🧱 Scene", "auto": "❔ Lab decides",
+             "pose": "🦴 Pose"}
+ROLE_ORDER = {"start": 0, "who": 1, "style": 2, "scene": 3, "auto": 4, "pose": 5}
+ONE_ONLY = ("start", "pose")          # 🦴 mage M4: one pose source at a time, like one 🖼 Start from
 
 
 def _load(root) -> dict:
@@ -84,9 +86,9 @@ def pin(root, rel: str, role: str = "", frm: str = "") -> dict:
     if frm:
         e["from"] = frm
     if role in ROLES:
-        if role == "start":                                       # only one 🖼 Start from — the old one goes back to ❔
+        if role in ONE_ONLY:                                      # only one 🖼 Start from / 🦴 Pose — the old one goes back to ❔
             for k, v in pool.items():
-                if k != rel and v.get("role") == "start":
+                if k != rel and v.get("role") == role:
                     v["role"] = "auto"
                     v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
         e["role"] = role
@@ -107,9 +109,9 @@ def set_role(root, rel: str, role: str) -> dict:
     d = _load(root)
     if rel not in d["pool"]:
         return {"ok": False, "icon": "🗂", "message": "That picture isn't in the source pool."}
-    if role == "start":
+    if role in ONE_ONLY:
         for v in d["pool"].values():
-            if v.get("role") == "start":
+            if v.get("role") == role:
                 v["role"] = "auto"
                 v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
     d["pool"][rel]["role"] = role
@@ -186,12 +188,20 @@ def pick(rels: list[str], pool: dict, cap: int = MAX_REFS) -> list[str]:
         return (ROLE_ORDER.get(e.get("role") or "auto", 4), -(a if a is not None else 3.0), -(e.get("at") or 0))
     out, start = [], False
     for r in sorted(rels, key=key):
+        if (pool.get(r) or {}).get("role") == "pose":            # 🦴 a pose source steers the skeleton — never sent as a picture
+            continue
         if (pool.get(r) or {}).get("role") == "start":
             if start:
                 continue
             start = True
         out.append(r)
     return out[:cap]
+
+
+def pose_source(root) -> str:
+    """🦴 The pose source in use, or "" (mage M4)."""
+    d, on = _load(root), set(get(root))
+    return next((k for k, v in d["pool"].items() if k in on and v.get("role") == "pose"), "")
 
 
 def start_source(root) -> str:

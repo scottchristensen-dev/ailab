@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, edits, eyes, handles, looks, memory, picture_route, scene, tag_prompt
+from . import creation, edits, eyes, handles, looks, memory, picture_route, pose_copy, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -493,7 +493,22 @@ def run(run) -> None:
             run._record({"action": "refs", "why": "🎭 no picture model here can use reference pictures (start the local picture "
                          "service or turn Venice on) — made from your words only", "result": {"refs": []}, "usd": 0.0})
             ref_paths = []
-    pose0, pose_retried = (getattr(run, "batch", None) or {}).get("pose_abs") or "", False
+    run._pose_abs = ""
+    pose_src = "" if ed or (getattr(run, "batch", None) or {}).get("pose_abs") else pose_copy.source(run)
+    if pose_src:                                             # 🦴 mage M4: a picture's pose steers this one (local SDXL)
+        sk, why = pose_copy.skeleton(run, pose_src)
+        if sk:
+            run._pose_abs = sk
+            dropped = [Path(x).name for x in ref_paths]
+            run._record({"action": "pose", "why": f"🦴 pose copied from {Path(pose_src).name}"
+                         + (f" — the pose wins, so {', '.join(dropped)} aren't sent this time (your words still describe them)"
+                            if dropped else ""),
+                         "result": {"src": pose_src, "skeleton": sk, "dropped_refs": dropped}, "usd": 0.0})
+            ref_paths = []
+        else:
+            run._record({"action": "pose", "why": f"🦴 no pose copied from {Path(pose_src).name} — {why}. Made from your words.",
+                         "result": {"src": pose_src}, "usd": 0.0})
+    pose0, pose_retried = (getattr(run, "batch", None) or {}).get("pose_abs") or run._pose_abs, False
     if pose0 and not ref_paths:                              # 🏃 a pose only steers local SDXL — put one first (M6 live: plain words routed to FLUX and dropped it)
         sdxl = next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
             next((m for k in ("photo", "drawn", "anime") for m in picture_route.ROUTES[k]
@@ -542,7 +557,7 @@ def run(run) -> None:
             args["speed"] = "full" if args.get("reference_images") else speed      # ⚡ 8 steps washes a source out
         else:
             args.pop("speed", None)
-        pose = (getattr(run, "batch", None) or {}).get("pose_abs") or ""     # 🏃 Motion Presets: a key moment's skeleton
+        pose = (getattr(run, "batch", None) or {}).get("pose_abs") or getattr(run, "_pose_abs", "")   # 🏃 / 🦴 skeleton
         if pose and pmodel.startswith("local/") and "flux" not in pmodel and not args.get("reference_images"):
             if isinstance(pose, list):                       # 🏃 proof 3: several motions side by side, '' = empty column
                 args["pose_image"], args["pose_images"] = next((x for x in pose if x), ""), pose
@@ -583,7 +598,9 @@ def run(run) -> None:
             if args.get("pose_image") and e.code in ("not_installed", "bad_path", "bad_args"):
                 run._record({"action": "pose", "why": f"🦴 pose not used — {e.message} Made from the words only.",
                              "result": {"fix": getattr(e, "fix", "") or ""}, "usd": 0.0})
-                run.batch.pop("pose_abs", None)
+                if getattr(run, "batch", None):
+                    run.batch.pop("pose_abs", None)
+                run._pose_abs = ""
                 args.pop("pose_image", None)
                 queue.insert(0, pmodel)
                 continue

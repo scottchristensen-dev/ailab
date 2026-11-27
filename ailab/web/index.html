@@ -1691,6 +1691,18 @@ function editDialog(pid, rel) {
     h("div", { class: "runbar" }, takes, go, h("button", { class: "btn", type: "button", onclick: () => { d.close(); d.remove(); } }, "✕ Close")), note);
   document.body.append(d); sync(); d.showModal(); words.focus();
 }
+/* 🦴 Copy pose (mage M4, 2026-11-27): this picture becomes the 🦴 Pose source — new pictures copy its pose (local SDXL, $0). */
+function poseBtn(pid, rel) {
+  const b = h("button", { class: "btn", type: "button", title: "New pictures copy this picture's pose (local, $0). Change it in 📥 Source." }, "🦴 Copy pose");
+  b.onclick = async () => {
+    b.disabled = true;
+    const r = await api("/api/refs/pin", { project: pid, path: rel, role: "pose" });
+    b.disabled = false;
+    b.textContent = r.ok ? "🦴 Pose set ✓ — type what to make" : `${r.icon || "⚠️"} ${r.message || "Couldn't set it."}`;
+    if (r.ok && typeof rateNotify === "function") rateNotify(pid);
+  };
+  return b;
+}
 /* ✨ Enhance (mage M3, 2026-11-27): faces + 2× detailed / 4× fast on the model that made the picture — local, $0.
    Rides the edit route: batch {edit: {src, finish: {face, upscale}}} → Hermes image_make finish_image. */
 function enhanceBtn(pid, rel) {
@@ -2141,7 +2153,7 @@ function libraryBox(p, hooks) {
         if (!x.ok) { note.textContent = `${x.icon || "⚠️"} ${x.message || "Couldn't do that."}`; return; } refs = x.refs; paintCast(); open(f); } }, on ? "📌 Reference ✓" : "📌 Use as reference");
     const sheet = hooks && hooks.sheet ? h("button", { class: "btn", type: "button", title: "Front, side, three-quarter, back and face expressions of this person — 👁 checks each is the same face",
       onclick: () => { hooks.sheet(f.path); note.textContent = "🎭 Character sheet started — 5 views, watch 🤖 Make."; } }, "🎭 Character sheet") : null;
-    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), editBtn(p.id, f.path), enhanceBtn(p.id, f.path), note);
+    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), editBtn(p.id, f.path), enhanceBtn(p.id, f.path), poseBtn(p.id, f.path), note);
   }
   /* 🎨 R2 (Scott 2026-11-25): official styles — 🔒 lock a kept result's Look + model + this project's lessons; choose one here. */
   const styleBox = h("details", { class: "libtoss", id: "libstyles", hidden: true });
@@ -2737,7 +2749,7 @@ function madeCard(pid, run) {
       body,
       run.folder ? h("div", { class: "note wherepath", title: "Where this file is" }, `📍 ${run.folder}/${m.path}`) : null,
       h("div", { class: "runbar" }, h("a", { class: "btn" + (m.kind === "page" ? " pri" : ""), href: url, target: "_blank", rel: "noopener" }, open),
-        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null, m.kind === "picture" ? editBtn(pid, m.path) : null, m.kind === "picture" ? enhanceBtn(pid, m.path) : null));
+        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null, m.kind === "picture" ? editBtn(pid, m.path) : null, m.kind === "picture" ? enhanceBtn(pid, m.path) : null, m.kind === "picture" ? poseBtn(pid, m.path) : null));
   });
   return h("section", { class: "madecard", "aria-label": "What was made" }, h("h3", {}, `📦 What was made (${made.length})`), h("div", { class: "mtiles" }, tiles));
 }
@@ -2791,6 +2803,7 @@ function batchGrid(pid, run, startWith) {
       h("div", { class: "runbar" }, h("a", { class: "btn", href: url, download: name }, "⬇ Download"), pen, star,
         it.kind === "picture" ? editBtn(pid, it.path) : null,
         it.kind === "picture" ? enhanceBtn(pid, it.path) : null,
+        it.kind === "picture" ? poseBtn(pid, it.path) : null,
         it.kind === "picture" ? charBtn(pid, it.path) : h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", title: "Read all" }, "⤢")));
   };
   /* 👁 M1: once the vision model has checked them, best match first */
@@ -3902,7 +3915,7 @@ function sourcePicker(p, onAdd) {
   const btn = h("button", { class: "btn", type: "button", id: "agsrcbtn", onclick: () => file.click() }, "📥 Source");
   let refs = [], pool = [];
   const pic = r => `/preview/${p.id}/${encodeURI(r)}`;
-  const ROLE_OPTS = [["start", "🖼 Start from"], ["who", "👤 Who"], ["style", "🎨 Style"], ["scene", "🧱 Scene"], ["auto", "❔ Lab decides"]];
+  const ROLE_OPTS = [["start", "🖼 Start from"], ["who", "👤 Who"], ["style", "🎨 Style"], ["scene", "🧱 Scene"], ["auto", "❔ Lab decides"], ["pose", "🦴 Pose"]];
   /* 🕶 battery 2026-11-26 (Scott pick 1): a hat / sunglasses / thing in the hand in a 👤 Who photo rides into the picture */
   let propTimer = 0, propTries = 0;
   function propNote(x) {
@@ -3962,7 +3975,7 @@ function sourcePicker(p, onAdd) {
     btn.title = onRows.length ? `${onRows.length} picture${onRows.length > 1 ? "s" : ""} of yours in use — each new 🖼 picture takes the best 4 (🖼 Start from first). Tap to add another.` : "Upload your own picture to work on — the next 🖼 picture starts from it";
     strip.hidden = !onRows.length && !offRows.length && !note.textContent;
     strip.replaceChildren(file,
-      ...(onRows.length ? [h("div", { class: "note" }, `✅ In use (${onRows.length}) — each new 🖼 picture in this project takes the best 4: one 🖼 Start from, then 👤 Who, 🎨 Style, 🧱 Scene; higher ★ first.`),
+      ...(onRows.length ? [h("div", { class: "note" }, `✅ In use (${onRows.length}) — each new 🖼 picture in this project takes the best 4: one 🖼 Start from, then 👤 Who, 🎨 Style, 🧱 Scene; higher ★ first. A 🦴 Pose picture is never sent — its pose steers a local SDXL picture.`),
         h("div", { class: "srcrow" }, ...onRows.map(x => card(x, true)))] : []),
       ...(offRows.length ? [h("details", { class: "srcpool" }, h("summary", {}, `🗂 Pool (${offRows.length}) — not in use`), h("div", { class: "srcrow" }, ...offRows.map(x => card(x, false))))] : []),
       note);
