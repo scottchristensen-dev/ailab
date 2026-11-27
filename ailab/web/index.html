@@ -1691,6 +1691,42 @@ function editDialog(pid, rel) {
     h("div", { class: "runbar" }, takes, go, h("button", { class: "btn", type: "button", onclick: () => { d.close(); d.remove(); } }, "✕ Close")), note);
   document.body.append(d); sync(); d.showModal(); words.focus();
 }
+/* ✨ Enhance (mage M3, 2026-11-27): faces + 2× detailed / 4× fast on the model that made the picture — local, $0.
+   Rides the edit route: batch {edit: {src, finish: {face, upscale}}} → Hermes image_make finish_image. */
+function enhanceBtn(pid, rel) {
+  const b = h("button", { class: "btn", type: "button", title: "Fix faces and make it bigger (local, $0)" }, "✨ Enhance");
+  b.onclick = () => enhanceDialog(pid, rel);
+  return b;
+}
+function enhanceDialog(pid, rel) {
+  const old = document.getElementById("enhdlg"); if (old) old.remove();
+  const note = h("span", { class: "note", role: "status" });
+  const face = h("input", { type: "checkbox", checked: true, "aria-label": "Fix faces" });
+  const ups = [[1, "Same size"], [2, "⬆ 2× detailed (~3–6 min)"], [4, "⬆ 4× fast (~1 min)"]].map(([v, t]) =>
+    h("label", { class: "tchip", style: "display:inline-flex;gap:6px;align-items:center;min-height:44px" },
+      h("input", { type: "radio", name: "enhup", value: String(v), checked: v === 2 }), t));
+  const words = rel.split("/").pop().replace(/\.[a-z]+$/i, "").replace(/^\d{8}-\d{6}-/, "").replace(/[-_]+/g, " ").trim() || "the picture";
+  const go = h("button", { class: "btn pri", type: "button" }, "✨ Enhance it");
+  go.onclick = async () => {
+    const up = Number((document.querySelector('input[name="enhup"]:checked') || {}).value || 2);
+    if (up === 1 && !face.checked) { note.textContent = "Pick faces, a bigger size, or both."; return; }
+    if (!EDIT_START) { note.textContent = "Open the 🖼 workbench first."; return; }
+    go.disabled = true; note.textContent = "⏳";
+    const r = await EDIT_START(`${words} (enhanced)`, { n: 1, edit: { src: rel, finish: { face: face.checked, upscale: up } } });
+    go.disabled = false;
+    if (r && r.ok === false) { note.textContent = `${r.icon || "⚠️"} ${r.message || "Didn't start."}`; return; }
+    d.close(); d.remove();
+  };
+  const d = h("dialog", { id: "enhdlg", "aria-label": "Enhance this picture", style: "max-width:min(96vw,560px)" },
+    h("h3", {}, "✨ Enhance this picture"),
+    h("img", { src: `/preview/${pid}/${encodeURI(rel)}?v=${Date.now()}`, alt: "The picture to enhance",
+               style: "max-width:100%;max-height:36vh;display:block;margin:0 auto;border-radius:8px" }),
+    h("p", { class: "note" }, "Redone on the model that made it, on gandalf, $0. The original stays; the new one is saved beside it."),
+    h("label", { style: "display:flex;gap:8px;align-items:center;min-height:44px" }, face, "🙂 Fix faces"),
+    h("div", { class: "runbar" }, ...ups),
+    h("div", { class: "runbar" }, go, h("button", { class: "btn", type: "button", onclick: () => { d.close(); d.remove(); } }, "✕ Close")), note);
+  document.body.append(d); d.showModal();
+}
 function charBtn(pid, rel, onDone) {
   const b = h("button", { class: "btn", type: "button", title: "Save this person as a character card — reuse the face in any project" }, "⭐ Make a character");
   b.onclick = () => {
@@ -2105,7 +2141,7 @@ function libraryBox(p, hooks) {
         if (!x.ok) { note.textContent = `${x.icon || "⚠️"} ${x.message || "Couldn't do that."}`; return; } refs = x.refs; paintCast(); open(f); } }, on ? "📌 Reference ✓" : "📌 Use as reference");
     const sheet = hooks && hooks.sheet ? h("button", { class: "btn", type: "button", title: "Front, side, three-quarter, back and face expressions of this person — 👁 checks each is the same face",
       onclick: () => { hooks.sheet(f.path); note.textContent = "🎭 Character sheet started — 5 views, watch 🤖 Make."; } }, "🎭 Character sheet") : null;
-    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), editBtn(p.id, f.path), note);
+    return h("div", { class: "runbar" }, pin, sheet, charBtn(p.id, f.path, () => { if (shelfBox) shelfBox.refresh(); }), editBtn(p.id, f.path), enhanceBtn(p.id, f.path), note);
   }
   /* 🎨 R2 (Scott 2026-11-25): official styles — 🔒 lock a kept result's Look + model + this project's lessons; choose one here. */
   const styleBox = h("details", { class: "libtoss", id: "libstyles", hidden: true });
@@ -2701,7 +2737,7 @@ function madeCard(pid, run) {
       body,
       run.folder ? h("div", { class: "note wherepath", title: "Where this file is" }, `📍 ${run.folder}/${m.path}`) : null,
       h("div", { class: "runbar" }, h("a", { class: "btn" + (m.kind === "page" ? " pri" : ""), href: url, target: "_blank", rel: "noopener" }, open),
-        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null, m.kind === "picture" ? editBtn(pid, m.path) : null));
+        h("a", { class: "btn", href: url, download: name }, "⬇ Download"), m.kind === "picture" ? charBtn(pid, m.path) : null, m.kind === "picture" ? editBtn(pid, m.path) : null, m.kind === "picture" ? enhanceBtn(pid, m.path) : null));
   });
   return h("section", { class: "madecard", "aria-label": "What was made" }, h("h3", {}, `📦 What was made (${made.length})`), h("div", { class: "mtiles" }, tiles));
 }
@@ -2754,6 +2790,7 @@ function batchGrid(pid, run, startWith) {
       run.folder ? h("div", { class: "note wherepath", title: "Where this file is" }, `📍 ${run.folder}/${it.path}`) : null,
       h("div", { class: "runbar" }, h("a", { class: "btn", href: url, download: name }, "⬇ Download"), pen, star,
         it.kind === "picture" ? editBtn(pid, it.path) : null,
+        it.kind === "picture" ? enhanceBtn(pid, it.path) : null,
         it.kind === "picture" ? charBtn(pid, it.path) : h("a", { class: "btn", href: url, target: "_blank", rel: "noopener", title: "Read all" }, "⤢")));
   };
   /* 👁 M1: once the vision model has checked them, best match first */

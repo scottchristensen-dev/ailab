@@ -147,3 +147,32 @@ class MadeWith(Edits):
         r.loop()
         (a,) = self.imgs(m)
         self.assertEqual(a["model"], "local/juggernaut-xl-v9")
+
+
+class Enhance(Edits):
+    def test_norm_finish(self):
+        e = edits.norm({"src": "pictures/a.png", "mask": "x.png", "strength": 0.9, "finish": {"face": False, "upscale": 4}})
+        self.assertEqual((e["mask"], e["strength"], e["finish"]), ("", None, {"face": False, "upscale": 4}))
+        self.assertEqual(edits.norm({"src": "a.png", "finish": {"upscale": 9}})["finish"]["upscale"], 2)
+        self.assertIsNone(edits.norm({"src": "a.png", "finish": {"face": False, "upscale": 1}}))
+
+    def test_enhance_run_sends_finish_on_its_own_model(self):
+        self.ready = {"local/flux2-klein-4b", "local/juggernaut-xl-v9", "local/illustrious-xl-v0.1"}
+        m = RefMCP()
+        r = self.run_(m, {"n": 1, "edit": {"src": "pictures/a.png", "finish": {"face": True, "upscale": 2}}},
+                      task="anime girl (enhanced)")
+        (r.root / "pictures").mkdir(parents=True, exist_ok=True)
+        (r.root / "pictures/a.png").write_bytes(_comfy_png("Illustrious-XL-v0.1.safetensors"))
+        r.loop()
+        self.assertEqual(r.state, "done", r.why)
+        (a,) = self.imgs(m)
+        self.assertEqual(a["model"], "local/illustrious-xl-v0.1")
+        self.assertTrue(a["finish_image"].endswith("pictures/a.png") and a["finish_face"] is True and a["finish_upscale"] == 2)
+        self.assertNotIn("edit_image", a)
+        self.assertNotIn("reference_images", a)
+        self.assertTrue(any(s.get("action") == "edit" and s["why"].startswith("✨ Enhance: 🙂 faces + ⬆ 2× detailed") for s in r.steps))
+
+    def test_page_has_enhance(self):
+        self.assertIn("function enhanceDialog(pid, rel)", HTML)
+        self.assertEqual(HTML.count("? enhanceBtn(") + HTML.count("enhanceBtn(p.id, f.path)"), 3)   # next to every ✏️ Edit
+        self.assertIn("finish: { face: face.checked, upscale: up }", HTML)

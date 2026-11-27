@@ -17,7 +17,9 @@ from pathlib import Path
 PIC = (".png", ".jpg", ".jpeg", ".webp")
 MAX_MASK = 8_000_000
 MIN_S, MAX_S = 0.15, 1.0
-WORDS = {"refine": "🔁 Refine — the whole picture redrawn from itself", "paint": "🖌 Only the painted part redrawn"}
+WORDS = {"refine": "🔁 Refine — the whole picture redrawn from itself", "paint": "🖌 Only the painted part redrawn",
+         "finish": "✨ Enhance"}
+UPSCALES = (1, 2, 4)        # ✨ M3: 1 = faces only · 2 = detailed · 4 = fast (RealESRGAN ×4)
 
 
 def _inside(root: Path, rel: str, folder_ok=None) -> Path | None:
@@ -44,6 +46,16 @@ def norm(e) -> dict | None:
     out["strength"] = None if s is None else round(max(MIN_S, min(MAX_S, s)), 2)
     if ".." in Path(out["src"]).parts or ".." in Path(out["mask"]).parts:
         return None
+    f = e.get("finish")
+    if isinstance(f, dict):                                    # ✨ M3 Enhance: no mask, no strength
+        try:
+            up = int(f.get("upscale", 2))
+        except (TypeError, ValueError):
+            up = 2
+        out.update(mask="", strength=None, finish={"face": f.get("face", True) not in (False, 0, "0", "false"),
+                                                   "upscale": up if up in UPSCALES else 2})
+        if out["finish"]["upscale"] == 1 and not out["finish"]["face"]:
+            return None
     return out
 
 
@@ -77,11 +89,22 @@ def of(run) -> dict | None:
     mask = _inside(root, e.get("mask", "")) if e.get("mask") else None
     if e.get("mask") and not mask:
         return {"error": "🖌 The painted mask is missing — paint the part again."}
+    if isinstance(e.get("finish"), dict):
+        return {"src": str(src), "mask": "", "strength": None, "mode": "finish", "src_rel": e["src"], "finish": e["finish"]}
     return {"src": str(src), "mask": str(mask or ""), "strength": e.get("strength"), "mode": "paint" if mask else "refine",
             "src_rel": e["src"]}
 
 
+def finish_words(f: dict) -> str:
+    """✨ the Steps line: what Enhance does."""
+    up = {1: "", 2: "⬆ 2× detailed", 4: "⬆ 4× fast"}[f["upscale"]]
+    return " + ".join(x for x in ("🙂 faces" if f["face"] else "", up) if x)
+
+
 def args_for(ed: dict) -> dict:
+    if ed.get("finish"):                                       # ✨ M3: Hermes image_make finish_image
+        return {"finish_image": ed["src"], "finish_face": bool(ed["finish"]["face"]),
+                "finish_upscale": int(ed["finish"]["upscale"])}
     a = {"edit_image": ed["src"]}
     if ed.get("mask"):
         a["edit_mask"] = ed["mask"]

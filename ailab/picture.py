@@ -363,7 +363,9 @@ def run(run) -> None:
     edit_src = _start_src(run) if not run.cfg.get("picture_model") and not ed else ""
     if ed:                                                   # ✏️ his words say what it becomes — no writer re-describing it
         prompt = f"{own_words(words).rstrip('.')}.{(' ' + style + '.') if style else ''}"
-        run._record({"action": "edit", "why": f"✏️ {edits.WORDS[ed['mode']]} ({Path(ed['src']).name}) — your words only",
+        run._record({"action": "edit", "why": (f"✨ Enhance: {edits.finish_words(ed['finish'])} ({Path(ed['src']).name})"
+                                                if ed.get("finish") else
+                                                f"✏️ {edits.WORDS[ed['mode']]} ({Path(ed['src']).name}) — your words only"),
                      "result": {"text": prompt, "src": ed["src_rel"], "mode": ed["mode"], "strength": ed["strength"]}, "usd": 0.0})
     elif edit_src:                                             # 🖼 editing his picture: no writer re-describing the subject
         prompt = f"{own_words(words).rstrip('.')}.{(' ' + style + '.') if style else ''}"
