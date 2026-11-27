@@ -107,13 +107,21 @@ def add(text: str, where: str = "", kind: str = "note", **extra) -> dict:
     return row
 
 
+def _settle(r: dict) -> dict:
+    """A row still 'looking' long after the look's own time limit was cut off (Lab restarted mid-look) → failed."""
+    if r.get("state") == "looking" and time.time() - r.get("at", 0) > MAX_WAIT_S + 120:
+        return {**r, "state": "failed", "why": "the Lab restarted while gandalf was looking — 📎 it again"}
+    return r
+
+
 def recent(hours: float = 24, limit: int = 30) -> list[dict]:
     cut = time.time() - hours * 3600
-    return [r for r in _read() if r.get("at", 0) >= cut][-limit:]
+    return [_settle(r) for r in _read() if r.get("at", 0) >= cut][-limit:]
 
 
 def get(rid: str) -> dict | None:
-    return next((r for r in _read() if r["id"] == rid), None)
+    r = next((r for r in _read() if r["id"] == rid), None)
+    return _settle(r) if r else None
 
 
 def forget(rid: str) -> dict:

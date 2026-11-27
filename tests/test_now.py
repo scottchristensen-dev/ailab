@@ -78,6 +78,13 @@ class Observe(Base):
             with self.assertRaises(ValueError):
                 now.decode(bad)
 
+    def test_a_look_cut_off_by_a_restart_shows_failed(self):
+        r = now.add("", "lab-chat", "picture", state="looking")
+        now._update(r["id"], at=time.time() - now.MAX_WAIT_S - 200)
+        self.assertEqual(now.get(r["id"])["state"], "failed")
+        self.assertIn("restarted", now.view()[0]["why"])
+        self.assertEqual(now.block("what is on the screen now", "local"), "")
+
     def test_forget_and_roll_off(self):
         r = now.observe(app(FakeMCP()), PNG, wait=True)
         p = now.pic_path(r)
