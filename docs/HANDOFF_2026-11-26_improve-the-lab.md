@@ -95,6 +95,21 @@ Scott: "use the AI Lab like I use Cowork now to edit and add features to the AI 
 - Most of the $0.21 is Claude Code's own fixed start-up; the prompt can't cut much more.
 - Needs `safe_restart.sh ailab` for the -q fix.
 
+## Round 10 (2026-11-27 04:50, d5509f5) — Argus touch test of /improve
+- Argus (Pixel 5, real Chrome, http://10.0.2.2:8850/improve, 393×722): found + fixed — tiles were 79×182 px (4 across) → 2×2 at ≤600 px (166×161);
+  🚫 chip never showed (page list came from a hard-coded copy) → the server's list wins; 🔄/🧪 badges 40 → 44 px;
+  "files not committed" tap showed "—" (/api/improve didn't send the list) → sends it. After: 0 controls under 44 px, 🚫 tap → C.page "none", 0 console errors.
+- Scott's 04:42 shot: 9 🔓 buttons (cd ×5) buried the choices → one button per rule, folded under "🔓 N blocked"; cd/mkdir/pwd/echo allowed.
+- Needs `safe_restart.sh ailab` (server + labchat); the page itself is live.
+
+## Next — 🎙 voice for the Lab chat (Scott 04:44) — OUTLINE, waiting for his go
+Ask: audio-playback style + live-call style (conversational, mic mutable, answers only his voice, wakes on "Hey Iris"), plus ⏸ pause/▶ resume and ⏹ halt.
+Iris already has call mode, the "Hey Iris" wake model, voice lock (voice_id enforce 0.30) and talk-back — reuse, don't rebuild.
+- V1 ⏸/▶/⏹ on the chat: pause = SIGSTOP/SIGCONT the Claude scope (UNVERIFIED: a long pause may drop Claude's connection → show ⚠️ after 5 min), Lab runs hold before their next step; ⏹ = existing stop.
+- V2 🔊 playback: each finished reply read aloud (short spoken summary, not the code), ⏸/⏭ on the audio; voice from Hermes TTS, phone voice as fallback.
+- V3 📞 live call: Iris call mode gets a "Lab" target — "Hey Iris, tell the Lab …" sends to the open Lab chat, Iris speaks the answer, choices by voice ("one", "the star one"), "Hey Iris, pause / resume / stop the Lab".
+- V4 tests + Argus touch test + one real call.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
