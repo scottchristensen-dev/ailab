@@ -131,6 +131,11 @@ Iris already has call mode, the "Hey Iris" wake model, voice lock (voice_id enfo
 - UNVERIFIED: which mics Android's WebView lists, and whether picking the phone mic keeps Bluetooth sound in the headphones. Not touch-tested (APK UI).
 - Gandalf: `systemctl --user restart iris-receiver` · `cd ~/hermes/companion-app && IRIS_WAKEWORD=1 bash build-apk.sh` → install → call again.
 
+## Round 14 (06:25) — mic routing (hermes 0cd6c411 · 2222892c)
+- 06:01 live: picking "Speakerphone" through the browser moved the SOUND to the speaker (Android pairs call input/output). Android lists "Speakerphone · Headset earpiece · Bluetooth headset". Yesterday's phone-mic "Hey Iris" clip measures 0.0011 vs today's headset 0.0012 → the band verdict was wrong; now a number only.
+- Iris 1.22.0: native `CallMicPlugin` (android-overrides/java, registered in MainActivity): AudioRecord VOICE_RECOGNITION, built-in mic preferred, 100 ms PCM16 chunks as base64 "pcm" events → the call socket. No call mode → sound should stay on the headphones. Default when Earbud says earbuds are on; picks cycle 🎙📱+🎧 / 🎧 Auto / 📱 Phone speaker; falls back to Auto if it can't open. Wake listener released before the mic opens.
+- NOT compiled here (no JDK in the Cowork VM) — gandalf's build-apk.sh is the compile check. UNVERIFIED: A2DP stays on while recording; no echo cancelling on this path (headphones only).
+
 ```craft
 kind: build
 when: page, screen, ui, layout
