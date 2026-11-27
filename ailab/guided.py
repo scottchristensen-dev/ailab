@@ -22,6 +22,7 @@ POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/ap
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
     ("portfolio_reel", re.compile(r"\b(reel|clip|film|record|screen ?record|video of (my|the) app|portfolio video)\b", re.I)),
+    ("local_art", re.compile(r"\b(nsfw|nude|naked|explicit|adult|erotic|lewd|lustify|pony|illustrious|local (art|pictures?)|uncensored)\b", re.I)),
     ("picture_set", re.compile(r"\b(pictures?|images?|photos?|pics?|art|artwork|draw\w*|illustrat\w*|paint\w*|render\w*|"
                                r"portraits?|wallpapers?|posters?|takes|stills?|shots? of)\b", re.I)),   # live 2026-11-27: "three takes" missed
 ]

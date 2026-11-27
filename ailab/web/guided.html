@@ -194,7 +194,7 @@
       const c = el('div', 'card step broken');
       c.appendChild(el('div', '', `⚠ ${b.label} broke: ${b.why}`));
       const row = el('div', 'row');
-      const lab = { again: '🔁 Try again', another: '🔀 Another way', skip: '⏭ Skip' };
+      const lab = { again: '🔁 Try again', another: b.another || '🔀 Another way', skip: '⏭ Skip' };
       for (const ch of b.choices) { const bt = el('button', 'btn' + (ch === b.choices[0] ? ' pri' : ''), lab[ch] || ch);
         bt.onclick = () => act('fix', { choice: ch }); row.appendChild(bt); }
       c.appendChild(row); box.appendChild(c);
