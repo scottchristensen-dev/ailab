@@ -124,6 +124,13 @@ Iris already has call mode, the "Hey Iris" wake model, voice lock (voice_id enfo
 - Argus (real taps): 🔇 chip 46×44 → 🔊 starts reading; ⏸ did nothing on Android (Chrome ignores speechSynthesis.pause) → ⏸ now cancels and ▶️ carries on from the last word reported (the emulator reports none, so it starts the reply over there); ⏸/⏭ were stretched 305/340 px wide → 64/57. ⏸/🛑 hidden while idle. 0 console errors.
 - iris-receiver restarted by Scott 05:04. Left: one real call — "Hey Iris, talk to the Lab" → a quick job → "the star one" → "Hey Iris, pause the Lab". APK rebuild only adds the 🧪 lines on the call screen.
 
+## Round 13 (05:45) — first real call + headset mic (hermes 3080ed92 · 80b6423c)
+- 05:28 call: "Hey Iris" fired (0.991) but the words came back "Epoch, Epoch, Epoch, Epoch," (Whisper stuck on the word list over a Bluetooth headset mic) → the chat answered it; the Lab never got the ask. Fix: a one-word-repeated transcript is dropped ("unclear audio — say it again").
+- Scott: the headset mic does worse than yesterday's phone mic. Iris 1.21.1: 🎙 Phone mic (default, even with headphones) / 🎧 Headset mic pick on the call screen (headset → Iris's echo/noise cleanup off); Hermes measures each turn's band (`forge/research_chat/micquality.py`, share of energy above 4.3 kHz; THRESHOLD 0.004 UNVERIFIED) → "✅ full quality" / "📉 phone-call quality · <ratio>"; mic + quality in call_log.jsonl.
+- versionName 1.21.1 / code 51 set in the (git-ignored) android/app/build.gradle on gandalf.
+- UNVERIFIED: which mics Android's WebView lists, and whether picking the phone mic keeps Bluetooth sound in the headphones. Not touch-tested (APK UI).
+- Gandalf: `systemctl --user restart iris-receiver` · `cd ~/hermes/companion-app && IRIS_WAKEWORD=1 bash build-apk.sh` → install → call again.
+
 ```craft
 kind: build
 when: page, screen, ui, layout
