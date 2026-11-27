@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, eyes, looks, memory, picture_route, scene, tag_prompt
+from . import creation, eyes, handles, looks, memory, picture_route, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -326,7 +326,11 @@ def run(run) -> None:
         run.why = "🔌 Pictures are made by Hermes (it holds the OpenRouter key) — switch the Lab to connected mode."
         return
     words = picture_words(run.task)
-    if words != (run.task or "") and own_words(words):                # 🧱 a build prompt in the 🖼 box: say what was kept
+    raw_words = words                                        # 🏷 @name handles (mage M1): resolved now, @ dropped below
+    if handles.find(words):
+        handles.resolve(run, words)
+        words = handles.plain(words)
+    if words != handles.plain(run.task or "") and own_words(words):                # 🧱 a build prompt in the 🖼 box: say what was kept
         run._record({"action": "prompt", "why": f"🧱 That was a build prompt — the picture uses only: “{own_words(words)[:120]}”",
                      "result": {"kept": words, "dropped_chars": len(run.task or "") - len(words)}, "usd": 0.0})
     look, look_notes = looks.normalize(looks.from_task(words))          # 🎨 Look line (2026-11-24)
@@ -392,6 +396,9 @@ def run(run) -> None:
                      "result": {"layout": lay}, "usd": 0.0})
     stars = scene.leads(run, words)                          # 🎭 the tapped leads star: their pictures ride as references
     prompt, scene_info = scene.apply(prompt, own_words(words), words, avoid=" ".join(c["brief"] for c in stars))   # 🎬 Production (2026-11-26)
+    prompt, _m, h_info = handles.apply(run, prompt, own_words(words), raw_words)
+    if h_info and handles.why(h_info):
+        run._record({"action": "handles", "why": handles.why(h_info), "result": h_info, "usd": 0.0})
     if scene_info:
         scene_info["leads"] = [c["name"] for c in stars]
         run._record({"action": "scene", "why": f"🎬 Scene: {scene.summary(words)}", "result": scene_info, "usd": 0.0})

@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import config, eyes, looks, makers, picture, scene
+from . import config, eyes, handles, looks, makers, picture, scene
 from .mcp_client import HermesRefused
 
 VIDEO_SYS = ("You help write prompts for a text-to-video model. " + makers.KEEP_WORDS + " Reply ONLY with extra detail to "
@@ -253,6 +253,10 @@ def _free(run, pic: Path | None, secs: int, aspect: str, words: str) -> None:
 def run(run) -> None:
     """The whole video run. Raises Stopped / SpendBlocked like the agent loop (handled by Run.loop)."""
     words = picture.picture_words(run.task)
+    raw_words = words                                        # 🏷 @name handles (mage M1): their look words ride in the prompts
+    if handles.find(words):
+        handles.resolve(run, words)
+        words = handles.plain(words)
     # 🎨 Look for video (2026-11-25, Scott: "I need access to the mood/theme options"): the same Look line pictures use.
     look, look_notes = looks.normalize(looks.from_task(words))
     if not look:                                             # 🎨 R2: the project's official style supplies the Look
@@ -303,6 +307,7 @@ def run(run) -> None:
         p = picture.write_prompt(run, scene.for_writer(words) + f"\nShape: {ch.get('shape', '')}")
         p = with_look(p, picture.own_words(words), look)             # first frame: medium/style up front, mood/light at the end
         p, _si = scene.apply(p, picture.own_words(words), words)     # 🎬 the first frame is set by the crew answers too
+        p = handles.apply(run, p, picture.own_words(words), raw_words)[0]
         made = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
                                    "the first frame")
         if made.get("error"):
@@ -314,6 +319,10 @@ def run(run) -> None:
     prompt = _prompt(run, scene.for_writer(words), MOTION_SYS if pic else VIDEO_SYS, f"\nLength: {secs} s\nShape: {aspect}")
     prompt = with_look(prompt, picture.own_words(words), look)       # the clip itself carries the mood/theme too
     prompt, scene_info = scene.apply(prompt, picture.own_words(words), words, kind="video")   # 🎬 camera motion + sound ride here
+    prompt, _m, h_info = handles.apply(run, prompt, picture.own_words(words), raw_words)
+    if h_info and handles.why(h_info):
+        run._record({"action": "handles", "why": handles.why(h_info).replace("their character pictures lead the references",
+                     "their look words ride in the clip prompt"), "result": h_info, "usd": 0.0})
     if scene_info:
         run._record({"action": "scene", "why": f"🎬 Scene: {scene.summary(words)}", "result": scene_info, "usd": 0.0})
     args = {"prompt": prompt, "duration": f"{secs}s", "resolution": str(run.cfg.get("video_resolution") or "720p"),

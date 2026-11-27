@@ -448,6 +448,14 @@ def for_run(run) -> list[str]:
             if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
                 raise
             stars = []
+        try:                                                      # 🏷 @name handles (mage M1) lead, then Production leads
+            from . import handles
+            called = handles.refs(run, picture.picture_words(run.task))
+        except Exception as x:                                    # noqa: BLE001 — a bonus, never a blocker
+            if type(x).__name__ in ("Stopped", "SpendBlocked", "PrivacyRefused"):
+                raise
+            called = []
+        stars = called + [s for s in stars if s not in called]
         if stars:
             mine = [str((root / r).resolve()) for r in rels]
             return (stars + [m for m in mine if m not in stars])[:MAX_REFS]

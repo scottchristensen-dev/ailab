@@ -1606,6 +1606,8 @@ function charShelf(pid) {
       h("span", { class: "note" }, used.length ? `Used in: ${used.join(" · ")}` : "Not used in a project yet."),
       h("div", { class: "runbar" }, on ? h("button", { class: "btn", type: "button", onclick: () => act("/api/cast/leave", `✕ ${c.name} is off this project's cast (the card stays).`) }, "✕ Take off this project")
         : h("button", { class: "btn pri", type: "button", onclick: () => act("/api/cast/use", `📌 ${c.name} is in this project's cast — new pictures keep this face.`) }, "📌 Use in this project"),
+        h("button", { class: "btn", type: "button", title: "Type it in any picture or video prompt — the Lab keeps this face (🏷 mage M1)",
+          onclick: () => copyText("@" + full.name.replace(/\s+/g, ""), note) }, `🏷 @${full.name.replace(/\s+/g, "")}`),
         h("button", { class: "btn", type: "button", onclick: () => { openId = ""; paint(); } }, "✕ Close")));
     return d;
   }
