@@ -440,6 +440,14 @@
     for (const m of (chat ? chat.messages : [])) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
       if (m.role === 'term') { if (window.HermesTerm) th.appendChild(HermesTerm.bubble(m, t => send(t), TM)); continue; }   /* ⌨️ */
+      if (m.role === 'context') {                                        /* v7: handoff → continue */
+        const d = el('div', 'msg context');
+        d.appendChild(el('span', 'who', '📝 Handoff from previous chat'));
+        const det = el('details'); det.appendChild(el('summary', '', m.note || 'Already read — expand to see'));
+        const pre = el('pre'); pre.textContent = m.content || ''; det.appendChild(pre); d.appendChild(det);
+        if (m.continue_phrase) { const cp = el('button', 'btn', '📋 Continue phrase'); cp.onclick = () => copy(m.continue_phrase, cp); d.appendChild(cp); }
+        th.appendChild(d); continue;
+      }
       const d = el('div', 'msg ' + m.role);
       if (m.role === 'assistant') d.appendChild(el('span', 'who', `${name}${m.model ? ' · ' + m.model : ''}`));
       if (m.kind === 'buildprompt') {
@@ -561,7 +569,21 @@
   $('offerno').onclick = () => { $('offer').hidden = true; };
 
   /* ---------- chat ---------- */
-  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); drawAttach(); drawReady(); watchBuild(); meterSoon(); }
+  function setChat(v) {
+    chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); drawAttach(); drawReady(); watchBuild(); meterSoon();
+    // v7: handoff → continue — auto-navigate to the new chat
+    if (v.continue_chat && !v.busy) {
+      store(KEY, v.continue_chat);
+      setTimeout(async () => {
+        try {
+          const nc = await api('GET', 'chat?id=' + encodeURIComponent(v.continue_chat));
+          setChat(nc); $('status').textContent = '📝 Handoff loaded — continuing from where you left off.';
+          const g = await api('GET', 'guide?id=' + encodeURIComponent(nc.id));
+          guide = g.guide; drawGuide(); loadPickup();
+        } catch (e) { oops(e); }
+      }, 1200);                                            // brief pause so Scott sees the prompt was written
+    }
+  }
   async function refresh() {
     setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id)));
     if (!chat.busy && /📸|🧾/.test($('status').textContent)) $('status').textContent = '';
