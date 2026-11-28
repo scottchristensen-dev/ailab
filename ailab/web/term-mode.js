@@ -60,6 +60,7 @@
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function badge(m) {
+    if (m.status === 'running' && m.waiting) return el('span', 'ht-bad', '⌨️ waiting for typed input? ' + (m.secs || 0) + 's · tap ^C');  // Gate 2
     if (m.status === 'running') return el('span', 'ht-wait', '⏳ running ' + (m.secs || 0) + 's');
     if (m.status === 'left') return el('span', 'ht-wait', '… still in the chat tab');
     return m.rc === 0 ? el('span', 'ht-ok', '✅ ok · ' + (m.secs || 0) + 's') : el('span', 'ht-bad', '❌ exit ' + m.rc + ' · ' + (m.secs || 0) + 's');
