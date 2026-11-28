@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/term-mode.js"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -679,7 +680,9 @@ async function addPic(f) {
   C.pics.push({ id: r.row.id, url: data }); say("📸 👁 gandalf is looking at it ($0)");   // data: — the page CSP allows no blob:
 }
 async function sendMsg(text) {
-  text = String(text || "").trim(); if (!text && !C.pics.length && !C.docs.length) return say("💬 ?");
+  text = String(text || "").trim();
+  const tp = HT ? HT.takePending() : "";              // ⌨️ B1: the brain sees what the terminal printed since the last send
+  if (tp) text = text ? tp + "\n\n" + text : tp; if (!text && !C.pics.length && !C.docs.length) return say("💬 ?");
   if (C.docs.some(f => f.state === "reading")) return say("📎 still reading — send when it shows ✅");
   const akey = C.docs.length ? C.akey : "";
   const pics = C.pics.map(p => p.id);
@@ -741,6 +744,10 @@ if (ASK) { C.id = ""; store.set("chat.id", ""); $("msgin").value = ASK; store.se
   $("msgin").scrollIntoView({ block: "center" }); say("🚨 Error typed in 👉 pick a brain, then ▶"); }
 api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else if (ASK) { showPicker(); $("msgin").value = ASK; } else loadChats(); });
 
+/* ⌨️ Terminal Everywhere (2026-11-28): ⌨️ next to ▶ turns the box into a command line on gandalf (tmux phone · chat tab) */
+var HT = null;
+try { if (window.HermesTerm) HT = HermesTerm.mount({ base: "/api/guided/term/", box: $("msgin"), send: $("send"), row: $("send").parentNode,
+  source: "improve", key: "ailab.improve.term", ask: t => sendMsg(t) }); } catch (e) {}
 /* 🎯 G6 (2026-11-27): the shared Focus bar — the Lab chat and Improve start aimed at the area's real files */
 var FB = null;
 try {

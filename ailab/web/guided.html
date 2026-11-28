@@ -331,6 +331,7 @@
     <div class="note" id="status"></div>
   </div>
 </footer>
+<script src="/term-mode.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -406,6 +407,7 @@
     const name = chat && chat.card ? chat.card.name : 'Lab';
     for (const m of (chat ? chat.messages : [])) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
+      if (m.role === 'term') { if (window.HermesTerm) th.appendChild(HermesTerm.bubble(m, t => send(t))); continue; }   /* ⌨️ */
       const d = el('div', 'msg ' + m.role);
       if (m.role === 'assistant') d.appendChild(el('span', 'who', `${name}${m.model ? ' · ' + m.model : ''}`));
       if (m.kind === 'buildprompt') {
@@ -555,6 +557,11 @@
     } catch (e) { oops(e); } finally { $('send').disabled = false; }
   }
   $('send').onclick = () => send();
+  /* ⌨️ Terminal Everywhere (2026-11-28): the ⌨️ toggle turns the box into a command line on gandalf (tmux phone · chat tab).
+     Results are saved into this chat on Hermes, so the AI reads them on the next turn. */
+  try { if (window.HermesTerm) HermesTerm.mount({ base: '/api/guided/term/', box: $('box'), send: $('send'), row: $('box').parentNode,
+    chatId: () => (chat ? chat.id : ''), source: 'guided', ask: t => send(t), key: 'ailab.guided.term',
+    onDone: () => { if (chat) refresh().catch(() => {}); } }); } catch (e) {}
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
   function active() { return (chat && chat.busy) || buildLive || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&

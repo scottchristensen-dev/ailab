@@ -167,3 +167,19 @@ def test_build_routes_pass_through(iris):
     """🚀 2026-11-28: 1-click build + its progress reach Iris."""
     assert GD.call("POST", "build", None, {"id": "abc"})[0] == 200
     assert GD.call("GET", "build", {"bid": "x-1"})[0] == 200
+
+
+def test_term_routes_pass_through():
+    """⌨️ Terminal Everywhere: the Guided/Improve pages reach Hermes's /iris/chat/term/* (token added on loopback)."""
+    from ailab import guided as GD
+    assert {"term/run", "term/keys"} <= GD.POSTS and {"term/peek", "term/screen", "term/log"} <= GD.GETS
+    assert GD.call("POST", "term/nope")[0] == 404
+
+
+def test_pages_load_term_mode():
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[1] / "ailab" / "web"
+    for page in ("guided.html", "improve.html"):
+        t = (web / page).read_text()
+        assert '<script src="/term-mode.js"></script>' in t and "HermesTerm.mount(" in t
+    assert "window.HermesTerm" in (web / "term-mode.js").read_text()

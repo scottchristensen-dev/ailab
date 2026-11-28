@@ -1855,6 +1855,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 except LCmod.ChatError:
                     fp = None
                 return self._send(200, fp.read_bytes(), "image/png") if fp else self._send(404, b"No such picture.", "text/plain; charset=utf-8")
+            if u.path == "/term-mode.js":                  # ⌨️ Terminal Everywhere drop-in (Guided, Improve)
+                return self._send(200, (WEB / "term-mode.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/improve":                       # 🛠 Improve the Lab page (2026-11-26)
                 return self._send(200, (WEB / "improve.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/improve":

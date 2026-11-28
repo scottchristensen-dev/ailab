@@ -15,14 +15,16 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
-        "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight"}             # 🎯 guided focus · 🚀 build progress
+        "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
+        "term/peek", "term/screen", "term/log"}                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
-         "xattach", "xattach/remove", "xattach/list", "xattach/take"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "xattach", "xattach/remove", "xattach/list", "xattach/take",
+         "term/run", "term/keys"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
@@ -106,6 +108,8 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
             d = json.loads(e.read() or b"{}")
         except ValueError:
             d = {}
+        if d.get("needs_confirm"):                      # ⌨️ a risky command: the screen shows the second-tap strip
+            return e.code, {**d, "ok": False}
         return e.code, {"ok": False, "error": d.get("error") or f"Iris answered {e.code}"}
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         why = getattr(e, "reason", e)
