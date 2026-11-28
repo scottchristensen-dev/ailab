@@ -62,7 +62,10 @@
   .focus { display: grid; gap: 10px; }
   .focus .sum { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .focus .sum b { flex: 1 1 200px; }
-  .modes, .presets, .starts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .modes, .presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  .starts { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }   /* one line — the bar stays short on a phone */
+  .starts::-webkit-scrollbar { display: none; }
+  .starts .chip { flex: 0 0 auto; }
   .chip { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
   .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--calm); font-weight: 600; }
   .chip.small { min-height: 44px; font-size: .95rem; }
@@ -565,6 +568,12 @@
       rec.start(); $('mic').classList.add('rec'); $('mic').textContent = '⏹';
     } catch (e) { rec = null; oops(new Error('The microphone is blocked — allow it for this page.')); }
   };
+
+  /* the fixed bottom bar changes height (starters, wrapping) — keep page content and scrollIntoView clear of it */
+  try { new ResizeObserver(() => { const h = document.querySelector('footer').offsetHeight;
+    document.querySelector('main').style.paddingBottom = (h + 24) + 'px';
+    document.documentElement.style.scrollPaddingBottom = (h + 12) + 'px';
+    document.documentElement.style.scrollPaddingTop = '64px'; }).observe(document.querySelector('footer')); } catch (e) {}
 
   async function boot() {
     try {

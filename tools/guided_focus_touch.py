@@ -14,7 +14,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guided_touch as GT                            # noqa: E402 — same phone helpers as the G5b test
 
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-focus"
-ev, tap, check, wait_for, shot = GT.ev, GT.tap, GT.check, GT.wait_for, GT.shot
+ev, check, wait_for, shot = GT.ev, GT.check, GT.wait_for, GT.shot
+import json                                          # noqa: E402
+
+
+def tap(sel: str, i: int = 0, label: str = "") -> bool:
+    """Like guided_touch.tap, but waits until the element and Chrome's toolbar stop moving before measuring."""
+    q = f"document.querySelectorAll({json.dumps(sel)})[{i}]"
+    ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'center',behavior:'instant'}}); return 1}})()")
+    rect = f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio]}})()"
+    last, top = None, None
+    for _ in range(6):
+        time.sleep(0.6)
+        r, t = ev(rect), GT.webview_top()
+        if r == last and t == top:
+            break
+        last, top = r, t
+    if not isinstance(last, list):
+        return check(f"tap {label or sel}", False, "not on screen")
+    x, y, w, h, dpr = last
+    hidden = ev(f"(()=>{{const e={q}, b=e.getBoundingClientRect(), f=document.querySelector('footer').getBoundingClientRect();"
+                f" return e.closest('footer') ? false : b.y + b.height/2 > f.y}})()")
+    if hidden:
+        return check(f"tap {label or sel}", False, "hidden behind the bottom bar")
+    xd, yd = round((x + w / 2) * dpr), round(top + (y + h / 2) * dpr)
+    GT.TG._adb("shell", "input", "tap", str(xd), str(yd), timeout=10)
+    time.sleep(1.5)
+    return check(f"tap {label or sel}", True, f"{w:.0f}×{h:.0f} css px at ({xd},{yd})")
 
 LAYOUT = """(()=>{const s=[...document.querySelectorAll('button,select,textarea,input,a.ib,label.btn')].filter(e=>e.offsetParent);
   const small=s.filter(e=>{const b=e.getBoundingClientRect();return b.height<44||b.width<44}).map(e=>(e.id||e.textContent||'').trim().slice(0,20));
