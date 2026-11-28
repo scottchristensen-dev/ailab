@@ -18,7 +18,7 @@ TIMEOUT_S = 20
 SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
-        "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build"}             # 🎯 guided focus · 🚀 build progress
+        "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight"}             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
          "attach", "attach/remove", "build",                                             # 🚀 1-click build

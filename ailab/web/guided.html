@@ -97,6 +97,31 @@
   .bar.broken > i { background: var(--bad); }
   .ready .btn.go { font-weight: 700; white-space: nowrap; }
   .ready .btn.go.hot { animation: glow 1.8s ease-in-out infinite; }
+  /* ❓ tap question card + 🚦 gates (2026-11-28) */
+  .askc { border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); padding: 10px 12px; display: grid; gap: 8px; margin-right: 6%; }
+  .askc .q { font-weight: 600; }
+  .askc .opts { display: grid; gap: 6px; }
+  .askc .opt { text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
+    cursor: pointer; display: flex; gap: 8px; align-items: center; }
+  .askc .opt .k { font-weight: 700; min-width: 1.4em; color: var(--dim); }
+  .askc .opt.rec { border-color: var(--accent); background: var(--calm); font-weight: 600; }
+  .askc .opt:disabled { opacity: .55; }
+  .askc .wr { display: flex; gap: 6px; }
+  .askc .wr input { flex: 1 1 auto; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
+    color: var(--text); padding: 8px 10px; font: inherit; }
+  .gates { display: flex; gap: 4px; flex-wrap: wrap; }
+  .gate { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .85rem; background: var(--panel2); white-space: nowrap; }
+  .gate.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 22%, var(--panel2)); }
+  .gate.part { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 18%, var(--panel2)); }
+  .bar.c-red > i { background-color: var(--bad); } .bar.c-amber > i { background-color: var(--warn); } .bar.c-green > i { background-color: var(--ok); }
+  .ready.c-green { border: 2px solid var(--ok); border-radius: 12px; padding: 6px; background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .ready .btn.go.safe { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .pfl summary { cursor: pointer; font-size: .9rem; color: var(--dim); min-height: 32px; display: flex; align-items: center; }
+  .pfl div { font-size: .9rem; }
+  .ready { flex-wrap: wrap; }
+  .gates { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .gate { flex: 0 0 auto; padding: 2px 6px; font-size: .8rem; }
+  .gates { gap: 3px; }
   .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; position: relative; margin: 6px 0 2px; }
   .stages::before { content: ""; position: absolute; left: 10%; right: 10%; top: 22px; height: 4px; background: var(--line); border-radius: 4px; }
   .stages .fill { position: absolute; left: 10%; top: 22px; height: 4px; background: var(--accent); border-radius: 4px; transition: width .8s ease; }
@@ -265,7 +290,9 @@
   <div class="in">
     <div class="ready" id="ready" hidden>
       <div class="meter2"><span class="lbl" id="readylbl"></span><div class="bar" id="readybar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-        <span class="note" id="readymiss"></span></div>
+        <span class="note" id="readymiss"></span>
+        <div class="gates" id="gates" aria-label="Plan gates"></div>
+        <details class="pfl" id="pfl" hidden><summary id="pflsum"></summary><div id="pflrows"></div></details></div>
       <button class="btn pri go" id="gobuild" type="button" title="Write the build prompt and start Claude Code on its own branch">🚀 Build it</button>
     </div>
     <div class="starts" id="starts"></div>
@@ -336,8 +363,26 @@
     catch (e) { oops(e); } };
 
   /* ---------- thread ---------- */
+  function askCard(a) {          /* ❓ tap an option (⭐ = the AI's pick) or write your own */
+    const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
+    c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
+    const os = el('div', 'opts');
+    for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' rec' : '')); b.type = 'button';
+      b.append(el('span', 'k', o.n + '.'), el('span', '', o.label + (o.rec ? '  ⭐' : '')));
+      b.onclick = () => { c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(`${o.n}. ${o.label}`); };
+      os.appendChild(b); }
+    c.appendChild(os);
+    const wr = el('div', 'wr'), inp = el('input'); inp.type = 'text'; inp.placeholder = '✏ Or write your own answer…'; inp.setAttribute('aria-label', 'Your own answer');
+    const go = el('button', 'btn pri', 'Send'); go.type = 'button';
+    const fire = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(t); };
+    go.onclick = fire; inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fire(); } });
+    wr.append(inp, go); c.appendChild(wr);
+    return c;
+  }
   function drawThread() {
     const th = $('thread'); th.innerHTML = '';
+    const msgs = chat ? chat.messages : [], talk = msgs.filter(x => x.role === 'user' || x.role === 'assistant'),
+      lastA = talk.length && talk[talk.length - 1].role === 'assistant' ? talk[talk.length - 1] : null;   /* notices don't hide the card */
     const name = chat && chat.card ? chat.card.name : 'Lab';
     for (const m of (chat ? chat.messages : [])) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
@@ -351,6 +396,7 @@
         row.append(cp, dl); d.appendChild(row);
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') d.appendChild(md(m.content || ''));
+      if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
       else d.appendChild(document.createTextNode(m.content || ''));
       if (m.files && m.files.length) { const row = el('div', 'fthumbs'); m.files.forEach(f => row.appendChild(thumbEl(f))); d.appendChild(row);
         d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · '))); }
@@ -470,15 +516,15 @@
   }
   $('newchat').onclick = () => newChat().catch(oops);
 
-  async function send() {
-    const text = $('box').value.trim(), att = (chat && chat.pending) || [];
+  async function send(override) {
+    const text = (typeof override === 'string' ? override : $('box').value).trim(), att = (chat && chat.pending) || [];
     if ((!text && !att.length) || !chat) return;
     if (att.some(a => a.state === 'reading')) { oops(new Error('📎 Still reading your file — Send when it shows ✅.')); return; }
     $('send').disabled = true;
     try {
       clear(); sentText = text || ('📎 ' + att.map(a => a.name).join(', '));
       setChat(await api('POST', 'send', { id: chat.id, text }));
-      $('box').value = '';
+      if (typeof override !== 'string') $('box').value = '';
       if (text && (!guide || guide.status === 'done' || guide.status === 'stopped')) {
         const s = await api('GET', 'suggest?text=' + encodeURIComponent(text));
         const r = recipes.find(x => x.id === s.recipe);
@@ -488,7 +534,7 @@
       tick();
     } catch (e) { oops(e); } finally { $('send').disabled = false; }
   }
-  $('send').onclick = send;
+  $('send').onclick = () => send();
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
   function active() { return (chat && chat.busy) || buildLive || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
@@ -642,24 +688,51 @@
   /* ---------- 🚀 build coach + 1-click build + progress (2026-11-28) ---------- */
   const READY_AT = 80, STG = { plan: ['📋', 'Plan'], build: ['🔨', 'Build'], test: ['🧪', 'Test'], handoff: ['📝', 'Handoff'], ok: ['✅', 'Your OK'] };
   let buildLive = false, buildId = '', buildSeen = 0, buildT = 0, armed = false;
+  const GICON = { ok: '🟢', part: '🟡', no: '⚪' }, GSHORT = { goal: 'Goal', project: 'Project', done: 'Done', module: 'Module', risks: 'Risks' };
+  let pf = null, pfAt = 0, pfKey = '';
+  function safe() { const g = chat && chat.gates; return !!(g && g.all && pf && pf.all); }
   function drawReady() {
-    const r = chat && chat.readiness, said = ((chat && chat.messages) || []).filter(m => m.role === 'user').length;
+    const r = chat && chat.readiness, g = chat && chat.gates, said = ((chat && chat.messages) || []).filter(m => m.role === 'user').length;
     $('ready').hidden = !chat || (!r && said < 2);
     if ($('ready').hidden) return;
-    const pct = r ? r.pct : 0, hot = pct >= READY_AT;
-    $('readylbl').textContent = r ? `🎯 ${pct}% ready · ${r.title || 'this build'}` : '🎯 Readiness — keep talking it through';
-    $('readybar').querySelector('i').style.width = pct + '%'; $('readybar').setAttribute('aria-valuenow', pct);
-    $('readymiss').textContent = r ? (r.missing ? '⏳ Still missing: ' + r.missing : '✅ Ready to build') : '';
-    const live = buildLive || (chat && chat.busy);
-    $('gobuild').disabled = !!live;
-    if (!armed) $('gobuild').textContent = live ? '⏳ Building…' : hot ? '🚀 Build it' : '🚀 Build anyway';
-    $('gobuild').classList.toggle('hot', hot && !live);
+    const pct = r ? r.pct : 0, color = safe() ? 'green' : g ? (g.color === 'green' ? 'amber' : g.color) : (pct >= READY_AT ? 'amber' : 'red');
+    $('ready').className = 'ready c-' + color;
+    $('readylbl').textContent = (safe() ? '🟢 Safe to build · ' : color === 'amber' ? '🟠 Getting close · ' : '🔴 Planning · ') +
+      (r ? `${pct}% · ${r.title || 'this build'}` : 'keep talking it through');
+    const bar = $('readybar'); bar.className = 'bar c-' + color;
+    bar.querySelector('i').style.width = (g ? Math.max(pct, 20 * g.green) : pct) + '%'; bar.setAttribute('aria-valuenow', pct);
+    $('readymiss').textContent = r ? (r.missing ? '⏳ Still missing: ' + r.missing : '✅ Plan complete') : '';
+    const gb = $('gates'); gb.innerHTML = '';
+    for (const x of (g ? g.rows : [])) { const c = el('span', 'gate ' + x.state, `${GICON[x.state] || '⚪'} ${GSHORT[x.id] || x.label}`);
+      c.title = `${x.label} — ${x.state === 'ok' ? 'agreed' : x.state === 'part' ? 'partly agreed' : 'not settled yet'}`;
+      c.setAttribute('aria-label', c.title); gb.appendChild(c); }
+    drawPreflight();
+    const live = buildLive || (chat && chat.busy), blocked = pf && !pf.all;
+    $('gobuild').disabled = !!live || !!blocked;
+    $('gobuild').classList.toggle('safe', safe() && !live);
+    $('gobuild').classList.toggle('hot', safe() && !live);
+    if (!armed) $('gobuild').textContent = live ? '⏳ Building…' : blocked ? '✈ Pre-flight not clear' : safe() ? '🚀 Build it' : '🚀 Build anyway';
+    const k = chat.id + '|' + (g ? g.green : 0);
+    if (g && (Date.now() - pfAt > 30000 || k !== pfKey)) { pfKey = k; loadPreflight(); }
+  }
+  async function loadPreflight() {
+    pfAt = Date.now();
+    try { pf = await api('GET', 'preflight?id=' + encodeURIComponent(chat.id)); } catch (e) { pf = null; }
+    drawReady();
+  }
+  function drawPreflight() {
+    const box = $('pfl'); box.hidden = !pf; if (!pf) return;
+    const n = pf.rows.filter(x => x.ok).length;
+    $('pflsum').textContent = `✈ Pre-flight ${n}/${pf.rows.length}${pf.all ? ' — clear' : ' — ' + (pf.rows.find(x => !x.ok) || {}).label + ' not ready'}`;
+    const rb = $('pflrows'); rb.innerHTML = '';
+    for (const x of pf.rows) rb.appendChild(el('div', '', `${x.ok ? '✅' : '⛔'} ${x.label}${x.ok ? '' : ' — ' + x.why}`));
   }
   async function goBuild() {
     if (!chat) return;
-    const r = chat.readiness;
-    if (r && r.pct < READY_AT && !armed) {          /* second tap builds — no browser pop-up (it blocks the phone) */
-      armed = true; $('gobuild').textContent = `Tap again — only ${r.pct}%`; setTimeout(() => { armed = false; drawReady(); }, 4000); return; }
+    const g = chat.gates;
+    if (!safe() && !armed) {                         /* second tap builds — no browser pop-up (it blocks the phone) */
+      armed = true; $('gobuild').textContent = `Tap again — ${g ? g.green + '/5 gates' : 'plan not done'}`;
+      setTimeout(() => { armed = false; drawReady(); }, 4000); return; }
     armed = false;
     try { clear(); setChat(await api('POST', 'build', { id: chat.id })); $('status').textContent = '🚀 Writing the build prompt, then starting Claude Code…'; tick(); }
     catch (e) { oops(e); }
