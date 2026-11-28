@@ -131,3 +131,24 @@ def test_media_only_hermes_videos(tmp_path, monkeypatch):
     assert GD.media(str(other))[0] == 404
     (tmp_path / "a.png").write_bytes(b"x")
     assert GD.media(str(tmp_path / "a.png"))[0] == 404
+
+
+def test_focus_routes_pass_through(iris):
+    """🎯 guided focus 2026-11-27: the new Focus routes reach Iris; nothing else opened up."""
+    for sub in ("focus", "focus/areas", "pickup", "estimate"):
+        assert GD.call("GET", sub, {"project": "ailab"})[0] == 200
+    for sub in ("focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear"):
+        assert GD.call("POST", sub, None, {"id": "abc"})[0] == 200
+    assert GD.call("POST", "askall", None, {})[0] == 404
+
+
+def test_media_serves_focus_shots_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_DATA", str(tmp_path))
+    s = tmp_path / "chat" / "shots" / "c-1.png"
+    s.parent.mkdir(parents=True)
+    s.write_bytes(b"\x89PNG")
+    code, body, hd = GD.media(str(s))
+    assert code == 200 and hd["Content-Type"] == "image/png"
+    (tmp_path / "captures").mkdir()
+    (tmp_path / "captures" / "b.png").write_bytes(b"x")
+    assert GD.media(str(tmp_path / "captures" / "b.png"))[0] == 404

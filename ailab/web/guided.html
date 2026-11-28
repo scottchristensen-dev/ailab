@@ -28,7 +28,7 @@
   .ib { background: none; border: 0; border-radius: 10px; min-width: 44px; height: 44px; font-size: 1.15rem; display: inline-flex;
     align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; }
   .ib:hover { background: var(--panel2); }
-  main { max-width: 760px; margin: 0 auto; padding: 10px 12px 170px; display: grid; gap: 12px; }
+  main { max-width: 760px; margin: 0 auto; padding: 10px 12px 240px; display: grid; gap: 12px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .chips select { flex: 1 1 150px; }
   .btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
@@ -58,6 +58,31 @@
   footer .in { max-width: 760px; margin: 0 auto; display: grid; gap: 8px; }
   footer .row .btn { flex: 0 1 auto; }
   footer .row textarea { flex: 1 1 200px; min-height: 48px; max-height: 30vh; }
+  /* 🎯 Focus layer (guided focus 2026-11-27) */
+  .focus { display: grid; gap: 10px; }
+  .focus .sum { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .focus .sum b { flex: 1 1 200px; }
+  .modes, .presets, .starts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--calm); font-weight: 600; }
+  .chip.small { min-height: 40px; font-size: .95rem; }
+  input[type=search], input[type=text] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
+  .alist { display: grid; gap: 4px; max-height: 40vh; overflow-y: auto; }
+  .alist button { text-align: left; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; overflow-wrap: anywhere; }
+  .alist button[aria-pressed="true"] { border-color: var(--accent); }
+  .shotwrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); cursor: crosshair; touch-action: manipulation; }
+  .shotwrap img { display: block; width: 100%; max-height: 70vh; object-fit: contain; object-position: top; background: var(--panel2); }
+  .dot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--accent);
+    color: var(--accent-ink); font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); pointer-events: none; }
+  .marklist { display: grid; gap: 4px; font-size: .95rem; }
+  .msg pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; overflow-x: auto; white-space: pre; margin: 6px 0; font-size: .9rem; }
+  .msg code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .copy { float: right; min-height: 40px; }
+  .meter { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .meter .note { flex: 1 1 160px; }
+  details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+  .rec { border-color: var(--bad) !important; background: var(--calm) !important; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -76,6 +101,42 @@
   </div>
   <div class="note" id="tiersay"></div>
   <div id="err" class="err" hidden></div>
+
+  <section class="card focus" id="focus" aria-label="Focus — what this chat is about">
+    <div class="sum" id="fsum" hidden><b id="flabel"></b><button class="btn" id="fchange" type="button">🎯 Change</button></div>
+    <div id="fedit" class="focus">
+      <h2>🎯 What are we working on?</h2>
+      <div class="note">Pick before you type — the AI gets the real files for it, so answers are about your code, not stock advice.</div>
+      <select id="fproj" aria-label="Project"></select>
+      <input type="search" id="fsearch" placeholder="🔎 Page or folder… (blank = whole project)" aria-label="Find a page or folder">
+      <div class="alist" id="flist"></div>
+      <div class="modes" id="fmodes" aria-label="Mode"></div>
+      <div class="row"><button class="btn pri" id="fgo" type="button">🎯 Set focus</button>
+        <button class="btn" id="fsave" type="button" title="Save this as a one-tap preset">⭐ Save preset</button></div>
+      <div class="presets" id="fpresets"></div>
+    </div>
+  </section>
+
+  <section class="card" id="pick" hidden>
+    <h2>↩ Pick up where you left off</h2>
+    <div id="pickbody" style="display:grid;gap:8px"></div>
+  </section>
+
+  <section class="card" id="work" hidden>
+    <h2>📸 Working on</h2>
+    <div class="row"><input type="text" id="wurl" placeholder="http://127.0.0.1:…/page" aria-label="Page address on gandalf">
+      <select id="wvp" aria-label="Phone or desktop size"><option value="phone">📱 Phone</option><option value="desktop">🖥 Desktop</option></select></div>
+    <div class="row">
+      <button class="btn pri" id="wshot" type="button">📸 Take picture</button>
+      <label class="btn" style="display:inline-flex;align-items:center;justify-content:center">🖼 Add picture<input type="file" id="wfile" accept="image/*" hidden></label>
+      <button class="btn" id="wclear" type="button">🧽 Clear marks</button>
+    </div>
+    <div class="shotwrap" id="wwrap" hidden><img id="wimg" alt="Picture of the page being worked on — tap to mark a spot"></div>
+    <div class="note" id="whint" hidden>Tap the picture to mark a spot — the AI gets the exact button or text there with your next message.</div>
+    <div class="row" id="wnote" hidden><input type="text" id="wnotetext" placeholder="What about this spot? (optional)" aria-label="Note for the marked spot">
+      <button class="btn pri" id="wnoteok" type="button">📍 Mark</button><button class="btn" id="wnoteno" type="button">✕</button></div>
+    <div class="marklist" id="wmarks"></div>
+  </section>
 
   <section class="card" id="guide" hidden>
     <h2 id="gname"></h2>
@@ -101,10 +162,17 @@
 </main>
 <footer>
   <div class="in">
+    <div class="starts" id="starts"></div>
     <div class="row">
       <button class="btn" id="recipebtn" type="button" title="Pick a recipe" aria-label="Pick a recipe">🧭</button>
+      <button class="btn" id="mic" type="button" title="Talk — tap to start, tap again to stop" aria-label="Voice to text" hidden>🎤</button>
       <textarea id="box" rows="1" placeholder="Say what you want made…" aria-label="Message"></textarea>
       <button class="btn pri" id="send" type="button">Send</button>
+    </div>
+    <div class="meter">
+      <button class="btn" id="parkbtn" type="button" title="Save the box as an idea for later, without sending">💡 Park</button>
+      <button class="btn" id="bpbtn" type="button" title="Turn this chat into a .md build prompt for Claude Code">🧾 Build prompt</button>
+      <span class="note" id="meter"></span>
     </div>
     <div class="note" id="status"></div>
   </div>
@@ -166,12 +234,20 @@
       if (m.role === 'panel' || m.role === 'stitch') continue;
       const d = el('div', 'msg ' + m.role);
       if (m.role === 'assistant') d.appendChild(el('span', 'who', `${name}${m.model ? ' · ' + m.model : ''}`));
-      d.appendChild(document.createTextNode(m.content || ''));
+      if (m.kind === 'buildprompt') {
+        d.appendChild(el('div', '', `🧾 Build prompt saved on gandalf: ${(m.file || '').split('/').pop()}`));
+        const row = el('div', 'row');
+        const cp = el('button', 'btn pri', '📋 Copy'); cp.onclick = () => copy(m.content, cp);
+        const dl = el('button', 'btn', '⬇ .md'); dl.onclick = () => download((m.file || 'BUILD_PROMPT.md').split('/').pop(), m.content);
+        row.append(cp, dl); d.appendChild(row);
+        const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
+      } else if (m.role === 'assistant') d.appendChild(md(m.content || ''));
+      else d.appendChild(document.createTextNode(m.content || ''));
       th.appendChild(d);
     }
     if (chat && chat.busy) th.appendChild(el('div', 'msg notice', `⏳ ${name} is answering…`));
     if (!chat || !chat.messages.length) th.appendChild(el('div', 'note',
-      'Say what you want made — a reel of an app, a set of pictures — or tap 🧭 for a recipe. Spending and sending always wait for your ✋.'));
+      chat && chat.focus ? 'Focus is set — tap a starter above the box, or say it in your words.' : 'Pick 🎯 what you are working on above, or say what you want made — a reel, a set of pictures — or tap 🧭 for a recipe. Spending and sending always wait for your ✋.'));
   }
 
   /* ---------- guide ---------- */
@@ -265,15 +341,19 @@
   $('offerno').onclick = () => { $('offer').hidden = true; };
 
   /* ---------- chat ---------- */
-  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); }
+  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); meterSoon(); }
   async function refresh() {
     setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id)));
+    if (!chat.busy && /📸|🧾/.test($('status').textContent)) $('status').textContent = '';
     const g = await api('GET', 'guide?id=' + encodeURIComponent(chat.id));
     guide = g.guide; drawGuide();
   }
   async function newChat() {
-    const v = await api('POST', 'new', { face: 'lab', project: 'portfolio' });
-    store(KEY, v.id); guide = null; setChat(v); drawGuide();
+    let last = null; try { last = JSON.parse(read(FKEY) || 'null'); } catch (e) {}
+    let v = await api('POST', 'new', { face: 'lab', project: last ? last.project : '' });
+    store(KEY, v.id); guide = null;
+    if (last) { try { v = await api('POST', 'focus', { id: v.id, ...last, auto_tier: true }); } catch (e) {} }
+    setChat(v); drawGuide(); loadPickup();
   }
   $('newchat').onclick = () => newChat().catch(oops);
 
@@ -305,12 +385,193 @@
     timer = setTimeout(async () => { try { await refresh(); } catch (e) { oops(e); } tick(); }, 2500);
   }
 
+
+  /* ---------- 🎯 focus (guided focus 2026-11-27) ---------- */
+  const FKEY = 'ailab.guided.focus', PKEY = 'ailab.guided.presets';
+  let projects = [], modes = [], areaRows = [], pickArea = 'all', pickMode = '', editing = false, meterT = 0, est = null;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function inline(t) { return esc(t).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
+  function md(text) {          /* tiny safe Markdown: ``` blocks with Copy, **bold**, `code`, # headings */
+    const box = el('div'); const parts = String(text).split(/```[^\n]*\n?/);
+    parts.forEach((part, i) => {
+      if (i % 2) { const pre = el('pre'); const b = el('button', 'btn copy', '📋'); b.title = 'Copy';
+        const code = part.replace(/\n$/, ''); b.onclick = () => copy(code, b); pre.appendChild(b); pre.appendChild(document.createTextNode(code)); box.appendChild(pre); return; }
+      const span = el('span'); span.innerHTML = part.split('\n').map(l => /^#{1,4}\s/.test(l) ? '<b>' + inline(l.replace(/^#{1,4}\s/, '')) + '</b>' : inline(l)).join('\n');
+      box.appendChild(span);
+    });
+    return box;
+  }
+  async function copy(t, btn) { try { await navigator.clipboard.writeText(t); const o = btn.textContent; btn.textContent = '✔ Copied'; setTimeout(() => { btn.textContent = o; }, 1500); }
+    catch (e) { oops(new Error('Copy needs https or localhost — long-press the text to copy.')); } }
+  function download(name, text) { const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+  function drawProjects() {
+    const sel = $('fproj'); sel.innerHTML = '';
+    for (const p of projects) { const o = el('option', '', `${p.icon} ${p.label}`); o.value = p.id; sel.appendChild(o); }
+    const f = chat && chat.focus; if (f) sel.value = f.project;
+    loadAreas().catch(oops);
+  }
+  async function loadAreas() {
+    if (!$('fproj').value) return;
+    $('flist').innerHTML = ''; $('flist').appendChild(el('div', 'note', '⏳ Reading the project…'));
+    const d = await api('GET', 'focus/areas?project=' + encodeURIComponent($('fproj').value));
+    areaRows = d.areas || []; drawAreas();
+  }
+  function drawAreas() {
+    const q = $('fsearch').value.trim().toLowerCase(), box = $('flist'); box.innerHTML = '';
+    const rows = areaRows.filter(a => !q || a.label.toLowerCase().includes(q)).slice(0, q ? 40 : 12);
+    for (const a of rows) { const b = el('button', '', a.label); b.type = 'button'; b.setAttribute('aria-pressed', a.id === pickArea);
+      b.onclick = () => { pickArea = a.id; drawAreas(); }; box.appendChild(b); }
+    const more = areaRows.filter(a => !q || a.label.toLowerCase().includes(q)).length - rows.length;
+    if (more > 0) box.appendChild(el('div', 'note', `${more} more — type to find a page or folder.`));
+  }
+  function drawModes() {
+    const box = $('fmodes'); box.innerHTML = '';
+    for (const m of modes) { const b = el('button', 'chip', `${m.icon} ${m.label}`); b.type = 'button'; b.setAttribute('aria-pressed', m.id === pickMode);
+      b.title = m.tier === 'indie' ? 'Uses 🎸 Indie (cheap) — you can change it' : 'Uses 🏛 Licensed for code — you can change it';
+      b.onclick = () => { pickMode = pickMode === m.id ? '' : m.id; drawModes(); }; box.appendChild(b); }
+  }
+  function presets() { try { return JSON.parse(read(PKEY) || '[]'); } catch (e) { return []; } }
+  function drawPresets() {
+    const box = $('fpresets'); box.innerHTML = '';
+    for (const pr of presets()) { const b = el('button', 'chip small', `⭐ ${pr.name}`); b.type = 'button';
+      b.onclick = () => applyFocus(pr);
+      b.oncontextmenu = e => { e.preventDefault(); store(PKEY, JSON.stringify(presets().filter(x => x.name !== pr.name))); drawPresets(); };
+      b.title = 'One tap sets it · long-press to delete'; box.appendChild(b); }
+  }
+  $('fsave').onclick = () => { const a = areaRows.find(x => x.id === pickArea), m = modes.find(x => x.id === pickMode);
+    const name = `${(projects.find(p => p.id === $('fproj').value) || {}).label || ''} ${a && a.id !== 'all' ? a.label.slice(2) : ''} ${m ? m.icon : ''}`.replace(/\s+/g, ' ').trim();
+    const list = presets().filter(x => x.name !== name); list.unshift({ name, project: $('fproj').value, area: pickArea, mode: pickMode });
+    store(PKEY, JSON.stringify(list.slice(0, 10))); drawPresets(); };
+  $('fproj').onchange = () => { pickArea = 'all'; $('fsearch').value = ''; loadAreas().catch(oops); };
+  $('fsearch').oninput = drawAreas;
+  $('fgo').onclick = () => applyFocus({ project: $('fproj').value, area: pickArea, mode: pickMode });
+  $('fchange').onclick = () => { editing = true; drawFocus(); };
+  async function applyFocus(f) {
+    if (!chat || !f.project) return;
+    try { clear(); $('fgo').disabled = true; $('status').textContent = '⏳ Reading the files for this…';
+      const v = await api('POST', 'focus', { id: chat.id, project: f.project, area: f.area || 'all', mode: f.mode || '', auto_tier: true });
+      store(FKEY, JSON.stringify({ project: f.project, area: f.area || 'all', mode: f.mode || '' })); editing = false; setChat(v); loadPickup();
+    } catch (e) { oops(e); } finally { $('fgo').disabled = false; $('status').textContent = ''; }
+  }
+  function drawFocus() {
+    const f = chat && chat.focus, show = !f || editing;
+    $('fsum').hidden = show; $('fedit').hidden = !show;
+    if (f) { $('flabel').textContent = `🎯 ${f.label} · ≈${f.tokens} tokens`;
+      if (!editing) { pickArea = f.area; pickMode = f.mode;
+        if ($('fproj').value !== f.project && projects.length) { $('fproj').value = f.project; loadAreas().catch(() => {}); }
+        drawModes(); } }
+    const m = modes.find(x => x.id === (f && f.mode)), st = $('starts'); st.innerHTML = '';
+    if (m && f) for (const t of m.starts) { const b = el('button', 'chip small', t); b.type = 'button';
+      b.onclick = () => { $('box').value = t.replace(/…/g, '').replace(/\s+/g, ' ').trim() + (t.includes('…') ? ' ' : ''); $('box').focus(); meterSoon(); }; st.appendChild(b); }
+  }
+
+  /* ---------- 📸 working on ---------- */
+  let pendingMark = null;
+  function drawWork() {
+    const f = chat && chat.focus;
+    $('work').hidden = !f;
+    if (!f) return;
+    if (document.activeElement !== $('wurl')) $('wurl').value = (f.shot && f.shot.url) || f.url || '';
+    const sh = f.shot;
+    $('wwrap').hidden = !sh; $('whint').hidden = !sh;
+    if (sh) {
+      const src = '/api/guided/media?path=' + encodeURIComponent(sh.path) + '&t=' + Math.round(sh.ts || 0);
+      if ($('wimg').dataset.src !== src) { $('wimg').src = src; $('wimg').dataset.src = src; }
+      $('wwrap').querySelectorAll('.dot').forEach(d => d.remove());
+      const im = $('wimg'), place = () => {
+        $('wwrap').querySelectorAll('.dot').forEach(d => d.remove());
+        const g = geom(); if (!g) return;
+        (f.marks || []).forEach((k, i) => { const d = el('div', 'dot', String(i + 1));
+          d.style.left = (g.left + k.x * g.w) + 'px'; d.style.top = (k.y * g.h) + 'px'; $('wwrap').appendChild(d); });
+      };
+      if (im.complete && im.naturalWidth) place(); else im.onload = place;
+    }
+    const ml = $('wmarks'); ml.innerHTML = '';
+    (f.marks || []).forEach((k, i) => ml.appendChild(el('div', '', `📍${i + 1} ${k.el ? (k.el.text ? '“' + k.el.text + '”' : k.el.sel) : Math.round(k.x * 100) + '% across, ' + Math.round(k.y * 100) + '% down'}${k.note ? ' — ' + k.note : ''}`)));
+  }
+  function geom() {          /* object-fit: contain, top-aligned — where the picture really sits in its box */
+    const im = $('wimg'), r = im.getBoundingClientRect();
+    if (!im.naturalWidth || !r.width) return null;
+    const sc = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+    return { r, w, h, left: (r.width - w) / 2 };
+  }
+  $('wimg').onclick = e => {
+    const g = geom(); if (!g) return;
+    const x = (e.clientX - g.r.left - g.left) / g.w, y = (e.clientY - g.r.top) / g.h;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    pendingMark = { x, y }; $('wnote').hidden = false; $('wnotetext').value = ''; $('wnotetext').focus();
+  };
+  $('wnoteno').onclick = () => { pendingMark = null; $('wnote').hidden = true; };
+  $('wnoteok').onclick = async () => { if (!pendingMark) return;
+    try { const v = await api('POST', 'mark', { id: chat.id, ...pendingMark, note: $('wnotetext').value.trim() }); setChat(v); } catch (e) { oops(e); }
+    pendingMark = null; $('wnote').hidden = true; };
+  $('wnotetext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('wnoteok').click(); } });
+  $('wclear').onclick = async () => { try { setChat(await api('POST', 'marks/clear', { id: chat.id })); } catch (e) { oops(e); } };
+  $('wshot').onclick = async () => { try { clear(); setChat(await api('POST', 'shot', { id: chat.id, url: $('wurl').value.trim(), viewport: $('wvp').value }));
+    $('status').textContent = '📸 Taking the picture…'; tick(); } catch (e) { oops(e); } };
+  $('wfile').onchange = async () => {
+    const f = $('wfile').files[0]; $('wfile').value = ''; if (!f) return;
+    try { clear(); $('status').textContent = '⏳ Adding the picture…';
+      const url = await shrink(f); setChat(await api('POST', 'picture', { id: chat.id, image_b64: url }));
+    } catch (e) { oops(e); } finally { $('status').textContent = ''; }
+  };
+  function shrink(file) {      /* phone photos → ≤1600 px JPEG so the upload stays small */
+    return new Promise((ok, bad) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const cv = el('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(im.src); ok(cv.toDataURL('image/jpeg', 0.85)); }; im.onerror = () => bad(new Error('That file is not a picture.')); im.src = URL.createObjectURL(file); });
+  }
+
+  /* ---------- ↩ pick up · 💡 park · 🧾 build prompt · 💵 meter · 🎤 voice ---------- */
+  async function loadPickup() {
+    const f = chat && chat.focus; $('pick').hidden = true; if (!f || (chat.messages || []).some(m => m.role === 'user')) return;
+    try { const d = await api('GET', 'pickup?project=' + encodeURIComponent(f.project)); const b = $('pickbody'); b.innerHTML = '';
+      if (d.next) { const det = el('details'); det.appendChild(el('summary', '', `📋 Last handoff — ${d.handoff}`));
+        const pre = el('div', 'note', d.next); pre.style.whiteSpace = 'pre-wrap'; det.appendChild(pre); b.appendChild(det); }
+      for (const t of d.ideas || []) { const r = el('div', 'row'); const sp = el('span', '', '💡 ' + t); sp.style.flex = '1 1 200px'; r.appendChild(sp);
+        const u = el('button', 'btn', '✏ Use'); u.onclick = () => { $('box').value = t; $('box').focus(); meterSoon(); }; r.appendChild(u); b.appendChild(r); }
+      for (const c of (d.chats || []).filter(c => c.id !== chat.id)) { const u = el('button', 'btn', `💬 ${c.title}`); u.style.textAlign = 'left';
+        u.onclick = async () => { store(KEY, c.id); chat = { id: c.id }; try { await refresh(); } catch (e) { oops(e); } $('pick').hidden = true; }; b.appendChild(u); }
+      $('pick').hidden = !b.children.length;
+    } catch (e) { /* pick-up helps, never blocks */ }
+  }
+  $('parkbtn').onclick = async () => { const t = $('box').value.trim(); if (!t) { oops(new Error('Type the idea in the box, then 💡 Park.')); return; }
+    try { clear(); setChat(await api('POST', 'park', { id: chat.id, text: t })); $('box').value = ''; } catch (e) { oops(e); } };
+  $('bpbtn').onclick = async () => { try { clear(); setChat(await api('POST', 'buildprompt', { id: chat.id })); $('status').textContent = '🧾 Writing the build prompt…'; tick(); } catch (e) { oops(e); } };
+  function meterSoon() { clearTimeout(meterT); meterT = setTimeout(meter, 500); }
+  async function meter() {
+    if (!chat || chat.busy || !chat.messages) { $('meter').textContent = ''; return; }
+    try { const k = `${chat.id}|${chat.tier}|${chat.messages.length}|${(chat.focus || {}).tokens}|${((chat.focus || {}).marks || []).length}`;
+      if (!est || est.k !== k) est = { k, ...(await api('GET', 'estimate?id=' + encodeURIComponent(chat.id))) };
+      const tok = est.tokens + Math.round($('box').value.length / 4);
+      const usd = est.usd && est.tokens ? est.usd * tok / est.tokens : 0;
+      $('meter').textContent = `💵 ≈${tok >= 1000 ? (tok / 1000).toFixed(1) + 'k' : tok} tokens · ${usd ? '$' + usd.toFixed(usd < 0.01 ? 4 : 3) : 'free'}${est.focus_tokens ? ` (🎯 ${est.focus_tokens})` : ''}`;
+    } catch (e) { $('meter').textContent = ''; }
+  }
+  $('box').addEventListener('input', meterSoon);
+  let rec = null, chunks = [];
+  if (navigator.mediaDevices && window.MediaRecorder && window.isSecureContext) $('mic').hidden = false;
+  $('mic').onclick = async () => {
+    if (rec) { rec.stop(); return; }
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks = []; rec = new MediaRecorder(st);
+      rec.ondataavailable = e => chunks.push(e.data);
+      rec.onstop = async () => { st.getTracks().forEach(t => t.stop()); $('mic').classList.remove('rec'); $('mic').textContent = '🎤';
+        const mime = rec.mimeType, blob = new Blob(chunks, { type: mime }); rec = null; $('status').textContent = '⏳ Hearing you…';
+        try { const b64 = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); });
+          const d = await api('POST', 'hear', { audio_b64: b64, mime }); $('box').value = ($('box').value + ' ' + d.heard).trim(); meterSoon();
+        } catch (e) { oops(e); } finally { $('status').textContent = ''; } };
+      rec.start(); $('mic').classList.add('rec'); $('mic').textContent = '⏹';
+    } catch (e) { rec = null; oops(new Error('The microphone is blocked — allow it for this page.')); }
+  };
+
   async function boot() {
     try {
-      const [t, c, r] = await Promise.all([api('GET', 'tiers'), api('GET', 'cards'), api('GET', 'recipes')]);
+      const [t, c, r, f] = await Promise.all([api('GET', 'tiers'), api('GET', 'cards'), api('GET', 'recipes'),
+        api('GET', 'focus').catch(() => ({ projects: [], modes: [] }))]);
       tiers = t.tiers || []; cards = c.cards || []; recipes = r.recipes || []; drawRecipes();
+      projects = f.projects || []; modes = f.modes || []; drawProjects(); drawModes(); drawPresets();
       const id = read(KEY);
-      if (id) { try { chat = { id }; await refresh(); } catch (e) { await newChat(); } } else await newChat();
+      if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat();
       tick();
     } catch (e) { oops(e); drawThread(); }
   }

@@ -15,9 +15,12 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
+SLOW = {"hear": 90, "focus": 45, "focus/areas": 45}          # local Whisper and a first area scan take longer
 
-GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards"}
-POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add"}
+GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
+        "focus", "focus/areas", "pickup", "estimate"}                                    # 🎯 guided focus 2026-11-27
+POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
+         "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear"}
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
@@ -67,7 +70,7 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
                                  headers={"Content-Type": "application/json", "X-Iris-Token": tok})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # loopback never through a proxy
     try:
-        with opener.open(req, timeout=TIMEOUT_S) as r:                       # noqa: S310 — loopback Iris
+        with opener.open(req, timeout=SLOW.get(sub, TIMEOUT_S)) as r:                       # noqa: S310 — loopback Iris
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:
@@ -83,6 +86,7 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
 
 
 VIDEO = {".mp4": "video/mp4", ".webm": "video/webm"}
+PICS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}   # 🎯 focus shots only
 
 
 def media(rel: str, rng: str = "") -> tuple[int, bytes, dict]:
@@ -93,6 +97,8 @@ def media(rel: str, rng: str = "") -> tuple[int, bytes, dict]:
     except (OSError, RuntimeError):
         return 404, b"No such video.", {}
     ct = VIDEO.get(p.suffix.lower())
+    if not ct and p.suffix.lower() in PICS and (base / "chat" / "shots") in p.parents and p.is_file():
+        return 200, p.read_bytes(), {"Content-Type": PICS[p.suffix.lower()], "Cache-Control": "max-age=3600"}
     if not ct or base not in p.parents or not p.is_file():
         return 404, b"Not a Hermes video.", {}
     size = p.stat().st_size
