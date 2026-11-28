@@ -1111,7 +1111,8 @@ class App:
             kind, req["n"] = "story", nb["n"]
         if nb["kind"] in ("motion", "motionfill"):                 # 🏃 Motion Presets: priced by plan in the run (Venice card)
             kind = nb["kind"]
-        est = B.estimate(kind, max(1, min(B.MAX_N, int(req.get("n") or 1))), self.cfg, self.spend()["today_usd"] or 0.0)
+        local, speed = self._pic_local(b) if kind == "picture" else (False, "")   # ⏳ M7: 🏠 local = writer only
+        est = B.estimate(kind, max(1, min(B.MAX_N, int(req.get("n") or 1))), self.cfg, self.spend()["today_usd"] or 0.0, local, speed)
         if not est["fits"]:
             return 200, {"ok": False, "code": "cap", "icon": "💲", "estimate": est,
                          "message": f"That batch is about ${est['est_usd']:.2f}, but only ${est['left_usd']:.2f} is left of today's "
@@ -1138,7 +1139,36 @@ class App:
             n = max(1, min(B.MAX_N, int(b.get("n") or 1)))
         except (TypeError, ValueError):
             n = 1
-        return 200, {"ok": True, **B.estimate(kind, n, self.cfg, self.spend()["today_usd"] or 0.0)}
+        local, speed = self._pic_local(b) if kind == "picture" else (False, "")
+        return 200, {"ok": True, **B.estimate(kind, n, self.cfg, self.spend()["today_usd"] or 0.0, local, speed)}
+
+    def _pic_local(self, b: dict) -> tuple[bool, str]:
+        """⏳ M7: 🏠 will these pictures be made on gandalf, and at which speed (LoRAs → 🎨 full, ⚡ quick look → fast)."""
+        from . import batch as B
+        from . import picture_route
+        local = (self.cfg.get("picture_first") or picture_route.first()) == "local" and not self.cfg.get("picture_model")
+        root = None
+        try:
+            root = preview.ensure_site(store.project(self._pid(b.get("project")))["id"]).resolve() if b.get("project") else None
+        except Exception:                                      # noqa: BLE001 — no project: no LoRA check
+            root = None
+        return local, B.local_speed(self.cfg, root, bool(b.get("quick") or (b.get("batch") or {}).get("quick")))
+
+    def batch_sheet(self, b: dict) -> tuple[int, dict]:
+        """🖼 M7: one contact-sheet picture of a finished 🎛 batch (numbered like the tiles), saved in the project."""
+        from . import batch as B
+        try:
+            r = self.agents.get(str(b.get("run") or ""))
+        except KeyError:
+            return 200, {"ok": False, "icon": "🖼", "message": "Can't find that batch — it may be from before a Lab restart."}
+        bt = getattr(r, "batch", None) or {}
+        try:
+            rel = B.contact_sheet(r.root, (bt.get("items") or []) + (bt.get("earlier") or []), (r.task or "").split("\n")[0][:80])
+        except ValueError as e:
+            return 200, {"ok": False, "icon": "🖼", "message": str(e)}
+        bt["sheet_path"] = rel
+        r.save()
+        return 200, {"ok": True, "path": rel, "url": f"/preview/{r.project['id']}/{rel}"}
 
     def batch_keep(self, b: dict) -> tuple[int, dict]:
         """⭐ Keep / un-keep one batch result (kept.json in the project folder)."""
@@ -2000,6 +2030,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.batch_estimate, b)
             if p == "/api/batch/keep":
                 return self._run(app.batch_keep, b)
+            if p == "/api/batch/sheet":                    # 🖼 mage M7 contact sheet
+                return self._run(app.batch_sheet, b)
             if p in ("/api/capture/recipe", "/api/capture/use"):     # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.run if p.endswith("recipe") else CR.use)(app, b))

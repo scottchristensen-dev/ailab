@@ -12,6 +12,7 @@ Video stays later — the Lab can't make video yet.
 from __future__ import annotations
 
 import re
+import secrets
 import time
 
 from . import creation, eyes, looks, makers, picture
@@ -145,6 +146,43 @@ def with_variation(task: str, v: str) -> str:
     return "\n".join(lines[:i] + [f"Variation: {v}"] + lines[i:])
 
 
+def seed0(v=None) -> int:
+    """⏳ M7: one base seed per batch; tile k uses seed0 + k, so a liked tile can be made again."""
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        v = 0
+    return v if 0 < v < 2**31 - 1000 else secrets.randbelow(2**31 - 1000) + 1
+
+
+def remake_norm(rows) -> dict:
+    """🎨 M7: [{k, sent, seed, model}] from ticked ⚡ tiles → {"k": {...}}. Bad rows dropped; ≤ MAX_N."""
+    out: dict = {}
+    if isinstance(rows, dict):                                 # already normed ({"k": {...}}) — norm runs twice
+        rows = [{"k": k, **v} for k, v in rows.items() if isinstance(v, dict)]
+    for r in rows if isinstance(rows, list) else []:
+        try:
+            k, seed = int(r["k"]), int(r["seed"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        sent, model = str(r.get("sent") or "").strip()[:4000], str(r.get("model") or "")
+        if 0 <= k < 10_000 and 0 < seed < 2**31 and sent and model.startswith("local/") and str(k) not in out:
+            out[str(k)] = {"sent": sent, "seed": seed, "model": model}
+        if len(out) >= MAX_N:
+            break
+    return out
+
+
+def tile_args(b: dict | None) -> dict:
+    """⏳ M7: what a 🎛 batch tile adds to image_make — its seed and its Kairos lane + name."""
+    if not b or b.get("kind") != "picture" or "k" not in b:
+        return {}
+    k = int(b["k"])
+    rm = (b.get("remake") or {}).get(str(k))
+    return {"seed": rm["seed"] if rm else int(b.get("seed0") or 0) + k, "lane": 3,
+            "queue_title": f"🎛 Lab batch {min(b['now'] + 1, b['n'])} of {b['n']}"}
+
+
 def norm(b, ctypes) -> dict | None:
     """The batch part of a start request, cleaned. None = an ordinary single run."""
     if not isinstance(b, dict):
@@ -201,9 +239,17 @@ def norm(b, ctypes) -> dict | None:
     ed = edits.norm(b.get("edit"))
     if ed and kind != "picture":
         return None
-    if not kind or n < 2 and not start and not ed:
+    rm = remake_norm(b.get("remake")) if kind == "picture" and not sheet and not ed else {}
+    if rm:                                                     # 🎨 M7: remake the ticked ⚡ tiles at full, same words + seed
+        n, start = len(rm), 0
+    elif not kind or n < 2 and not start and not ed:
         return None
-    out = {"kind": kind, "n": n, "dial": dial, "start": start, "earlier": [], "items": [], "failed": 0, "now": 0}
+    out = {"kind": kind, "n": n, "dial": dial, "start": start, "earlier": [], "items": [], "failed": 0, "now": 0,
+           "seed0": seed0(b.get("seed0"))}
+    if kind == "picture" and b.get("quick") and not rm:        # ⚡ M7: a quick look first, LoRAs or not
+        out["quick"] = True
+    if rm:
+        out["remake"], out["ks"] = rm, [int(k) for k in rm]
     if sheet:
         out["sheet"] = sheet
     if ed:
@@ -228,13 +274,29 @@ def price(kind: str, cfg: dict) -> float:
     return float(cfg.get("batch_picture_usd", PICTURE_USD) if kind == "picture" else cfg.get("batch_doc_usd", DOC_USD))
 
 
-def estimate(kind: str, n: int, cfg: dict, spent: float) -> dict:
-    per = price(kind, cfg)
+LOCAL_PICTURE_USD = 0.002  # 🏠 gandalf picture is $0; the writer's few hundred tokens remain — shown as "about"
+PER_S = {"fast": 40, "full": 55}   # ⏳ M7: Lab seconds per local picture on gandalf (2026-11-28: card 16–25 s ⚡ / 33–36 s 🎨, + writer & save)
+
+
+def local_speed(cfg: dict, root=None, quick: bool = False) -> str:
+    """The speed a local 🖼 batch will really run at: his ⚡/🎨 setting, 🎨 full when LoRAs are picked (M5), ⚡ for a quick look."""
+    from . import loras, picture_route
+    if quick:
+        return "fast"
+    sp = str(cfg.get("picture_speed") or "") or picture_route.speed()
+    return "full" if sp == "full" or (root is not None and loras.picks(root)) else sp
+
+
+def estimate(kind: str, n: int, cfg: dict, spent: float, local: bool = False, speed: str = "") -> dict:
+    """$ (and for 🏠 local pictures, time) before a batch runs. Local pictures cost only the writer."""
+    local = local and kind == "picture"
+    per = LOCAL_PICTURE_USD if local else price(kind, cfg)
     cap = float(cfg.get("daily_cap_usd", 2.0))
     left = max(0.0, cap - spent)
     est = round(per * n, 4)
     return {"kind": kind, "n": n, "per_usd": per, "est_usd": est, "today_usd": round(spent, 4), "cap_usd": cap,
-            "left_usd": round(left, 4), "fits": est <= left, "max_n": max(0, min(MAX_N, int(left / per))) if per else MAX_N}
+            "left_usd": round(left, 4), "fits": est <= left, "max_n": max(0, min(MAX_N, int(left / per))) if per else MAX_N,
+            **({"local": True, "speed": speed or "fast", "per_s": PER_S.get(speed, 40), "est_s": PER_S.get(speed, 40) * n} if local else {})}
 
 
 def view(run) -> dict | None:
@@ -242,6 +304,7 @@ def view(run) -> dict | None:
     if not b:
         return None
     return {**{k: b[k] for k in ("kind", "n", "dial", "start", "failed", "now")}, "level": level(b["dial"]),
+            "quick": bool(b.get("quick")), "remake": bool(b.get("remake")), "sheet_path": b.get("sheet_path", ""),
             "level_words": LEVEL_WORDS[level(b["dial"])], "items": b["items"], "earlier": b.get("earlier", []),
             "next_start": b["start"] + b["n"], "kept": kept(run.root),
             **({"briefs": b.get("briefs", []), "apart": b.get("apart", []), "saved": b.get("saved", [])} if b["kind"] == "cast" else {}),
@@ -273,9 +336,12 @@ def pictures(run) -> None:
     run.cap_usd = max(run.cap_usd, price("picture", run.cfg) * b["n"] * 1.5)
     stop_reason = ""
     try:
-        for i in range(b["n"]):
-            b["now"] = i
-            k = b["start"] + i
+        ks = b.get("ks") or [b["start"] + i for i in range(b["n"])]
+        done = {it.get("k") for it in b["items"]}
+        for i, k in enumerate(ks):
+            if k in done:                                         # ⏳ M7: resumed after a restart — keep what's made
+                continue
+            b["now"], b["k"] = i, k
             if b.get("sheet"):
                 from . import refs
                 if "who" not in b:                                # 🎭 name who she is + her art style before the views
@@ -298,7 +364,9 @@ def pictures(run) -> None:
                 pic = run.pictures[-1]
                 shown = v + (f" · 🎨 {looks.SEP.join(look)}" if look else "")
                 pic.update(k=k, variation=shown)
-                b["items"].append({"path": pic["path"], "k": k, "variation": shown, "usd": pic.get("usd", 0), "kind": "picture"})
+                b["items"].append({"path": pic["path"], "k": k, "variation": shown, "usd": pic.get("usd", 0), "kind": "picture",
+                                   **{f: pic[f] for f in ("seed", "model", "speed") if pic.get(f)},
+                                   "sent": pic.get("sent") or pic.get("prompt") or ""})   # 🎨 M7: enough to remake it at full
             else:
                 b["failed"] += 1
                 if not run.connected or "cap" in (run.why or "").lower() or b["failed"] >= 3 and not b["items"]:
@@ -472,3 +540,45 @@ def set_kept(root, path: str, keep: bool) -> list[str]:
     tmp.write_text(json.dumps(cur, indent=1))
     os.replace(tmp, f)
     return cur
+
+
+# ---- 🖼 M7 contact sheet: the whole grid as one picture, numbered like the tiles ----
+SHEET_TILE = 384
+
+
+def contact_sheet(root, items: list[dict], title: str = "") -> str:
+    """Pictures of a batch → one JPEG in pictures/ (numbers = tile #). Returns the project path. ValueError if none."""
+    from pathlib import Path
+
+    from PIL import Image, ImageDraw, ImageFont
+    root = Path(root)
+    pics = []
+    for it in items:
+        rel = str(it.get("path") or "")
+        f = (root / rel).resolve()
+        if it.get("kind", "picture") == "picture" and rel and f.is_file() and root.resolve() in f.parents:
+            pics.append((int(it.get("k") or 0), f))
+    if not pics:
+        raise ValueError("No pictures in this batch yet.")
+    pics.sort()
+    cols = min(4, len(pics)) if len(pics) != 6 else 3
+    rows = -(-len(pics) // cols)
+    T, head, lab = SHEET_TILE, 56 if title else 0, 40
+    sheet = Image.new("RGB", (cols * T, head + rows * (T + lab)), (13, 21, 32))
+    d = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 28)
+    except OSError:
+        font = ImageFont.load_default()
+    if title:
+        d.text((12, 12), title[:90], fill=(232, 223, 200), font=font)
+    for i, (k, f) in enumerate(pics):
+        with Image.open(f) as im:
+            im = im.convert("RGB")
+            im.thumbnail((T, T))
+            x, y = (i % cols) * T, head + (i // cols) * (T + lab)
+            sheet.paste(im, (x + (T - im.width) // 2, y + lab + (T - im.height) // 2))
+        d.text((x + 10, y + 6), f"#{k + 1}", fill=(201, 165, 74), font=font)
+    rel = picture.claim(root, f"pictures/{time.strftime('%Y%m%d-%H%M%S')}-contact-sheet.jpg")
+    sheet.save(root / rel, "JPEG", quality=88)
+    return rel

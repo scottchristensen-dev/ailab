@@ -167,6 +167,7 @@ class ServerBatch(Base):
 
     def test_estimate_and_cap_refusal_before_anything_runs(self):
         a = self.app(spent=1.95)
+        a.cfg["picture_first"] = "venice"                  # ⏳ M7: the cloud price is what the cap guards
         code, e = a.batch_estimate({"ctypes": ["image"], "n": 8})
         self.assertTrue(e["ok"])
         self.assertFalse(e["fits"])
@@ -177,6 +178,9 @@ class ServerBatch(Base):
         self.assertIn("4 or fewer", r["message"])
         code, e = a.batch_estimate({"ctypes": ["website"], "n": 8})
         self.assertEqual(e["kind"], "")
+        a.cfg["picture_first"] = "local"                   # 🏠 gandalf pictures: only the writer costs, so 8 fit
+        code, e = a.batch_estimate({"ctypes": ["image"], "n": 8})
+        self.assertTrue(e["fits"] and e["local"] and e["est_s"] > 0)
 
     def test_make_more_carries_earlier_and_continues(self):
         import time

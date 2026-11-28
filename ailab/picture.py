@@ -367,7 +367,13 @@ def run(run) -> None:
         run.state, run.why = "failed", ed["error"]
         return
     edit_src = _start_src(run) if not run.cfg.get("picture_model") and not ed else ""
-    if ed:                                                   # ✏️ his words say what it becomes — no writer re-describing it
+    bt = getattr(run, "batch", None) or {}
+    rm = (bt.get("remake") or {}).get(str(bt.get("k"))) if bt.get("kind") == "picture" else None   # 🎨 M7 remake at full
+    if rm:
+        prompt = rm["sent"]
+        run._record({"action": "prompt", "why": f"🎨 remade at full steps — the same words and seed {rm['seed']} as the ⚡ quick look (no writer)",
+                     "result": {"text": prompt, "seed": rm["seed"], "model": rm["model"]}, "usd": 0.0})
+    elif ed:                                                 # ✏️ his words say what it becomes — no writer re-describing it
         prompt = f"{own_words(words).rstrip('.')}.{(' ' + style + '.') if style else ''}"
         run._record({"action": "edit", "why": (f"✨ Enhance: {edits.finish_words(ed['finish'])} ({Path(ed['src']).name})"
                                                 if ed.get("finish") else
@@ -444,8 +450,12 @@ def run(run) -> None:
     asp = aspect_from(shape)
     if asp:
         args["aspect_ratio"] = asp
+    from . import batch as _batch                            # (batch imports this module at the top)
+    args.update(_batch.tile_args(bt))                        # ⏳ M7: 🎛 tile seed + Kairos lane 3 + "3 of 10"
     queue, res, out, model, est, t0, pmodel, venice_off, refused = list(plan["models"]), {}, {}, "?", 0.0, time.time(), "", None, None
     base_prompt, base_neg, tagged = args["prompt"], args["negative_prompt"], None
+    if rm:                                                   # 🎨 M7: the sent prompt already has its tags — no tag writer
+        tagged = ([], "remake", rm["sent"], "")
     ref_paths, ref_added = ([] if forced or ed else _refs(run)), False   # 🎭 M2: the cast strip / a character sheet's source
     style_abs = ""                                           # 🎨 only 🎨 Style sources in use → the look, not a face lock
     roles0 = getattr(run, "src_roles", None) or {}
@@ -556,6 +566,8 @@ def run(run) -> None:
             return
         queue = [sdxl]
         run._record({"action": "edit", "why": f"✏️ → {sdxl.split('/')[-1]} on gandalf ($0)", "result": {"model": sdxl}, "usd": 0.0})
+    if rm:                                                   # 🎨 M7: the model that made the quick look, only
+        queue = [rm["model"]]
     while queue:
         pmodel = args["model"] = queue.pop(0)
         if ref_paths and pmodel in _REF_MODELS:
@@ -576,6 +588,12 @@ def run(run) -> None:
             args.pop("style_weight", None)
         if pmodel.startswith("local/"):
             args["speed"] = "full" if args.get("reference_images") else speed      # ⚡ 8 steps washes a source out
+            if args["speed"] == "fast" and "illustrious" in pmodel and not bt.get("quick"):   # 🎨 M7 A/B 2026-11-28
+                args["speed"] = "full"
+                if not getattr(run, "_ill_full_said", False):
+                    run._ill_full_said = True
+                    run._record({"action": "route", "why": "🎨 full steps on the anime model — ⚡ fast cracks busy scenes there (about 12 s more)",
+                                 "result": {"speed": "full", "model": pmodel}, "usd": 0.0})
         else:
             args.pop("speed", None)
         pose = (getattr(run, "batch", None) or {}).get("pose_abs") or getattr(run, "_pose_abs", "")   # 🏃 / 🦴 skeleton
@@ -599,7 +617,7 @@ def run(run) -> None:
             if lora_rows and pmodel.startswith("local/") and "flux" not in pmodel and not args.get("reference_images") else []
         if use_loras:
             args["loras"] = [{"name": r["name"], "strength": r["strength"]} for r in use_loras]
-            if args.get("speed") == "fast":                  # 🧩 M5 A/B 2026-11-28: ⚡ 8-step + style LoRAs → crackled mosaic
+            if args.get("speed") == "fast" and not bt.get("quick"):   # 🧩 M5 A/B 2026-11-28: ⚡ 8-step + LoRAs → cracked texture
                 args["speed"] = "full"
                 if not lora_said:
                     run._record({"action": "route", "why": "🎨 full steps — your LoRAs' look comes out clean only at full steps (⚡ fast gives a cracked texture)",
@@ -615,7 +633,7 @@ def run(run) -> None:
                              + (" (simple rules — no writer helped)" if tagged[1] == "rules" else f" (tags by {tagged[1].split('/')[-1]})"),
                              "result": {"tags": tagged[0], "by": tagged[1], "prompt": tagged[2]}, "usd": 0.0})
                 run._check_stop()
-            med_p, med_add = looks.with_medium(tagged[2], looks.medium_tags(t_names, words))   # 🖌 M5: medium as a booru tag
+            med_p, med_add = looks.with_medium(tagged[2], [] if rm else looks.medium_tags(t_names, words))   # 🖌 M5 medium tag
             if med_add and not med_said:
                 med_said = True
                 run._record({"action": "tags", "why": "🖌 medium tag added for the anime model: " + ", ".join(med_add),
@@ -633,6 +651,10 @@ def run(run) -> None:
             lora_said = True
             run._record({"action": "loras", "why": f"🧩 none of your LoRAs fit {pmodel.split('/')[-1]} — made without them",
                          "result": {"model": pmodel}, "usd": 0.0})
+        if rm:                                               # 🎨 M7: exactly what the quick look was sent, at full steps
+            args.update(prompt=rm["sent"], seed=rm["seed"], speed="full")
+        elif bt.get("quick") and pmodel.startswith("local/"):   # ⚡ M7 quick look: fast steps, remake the keepers at full
+            args["speed"] = "fast"
         stage(run, "🎨", "Asking Hermes to make the picture")
         try:
             start = run.lab.mcp.call("image_make", args)
@@ -767,6 +789,7 @@ def run(run) -> None:
         run.usd += usd
         pic = {"path": rel, "prompt": prompt, "model": out.get("model", model), "usd": round(usd, 4),
                "sent": sent_prompt(prompt, args.get("prompt")),     # 🧩 M5: tags + LoRA trigger words as sent (2026-11-28)
+               **({"seed": args["seed"], "speed": args.get("speed") or ""} if args.get("seed") else {}),   # ⏳ M7
                "seconds": int(time.time() - t0), "library": out.get("library") or "", "style": style, "shape": shape,
                "look": look, "keys": picture_route.keys_line(run, pmodel or "")}
         try:                                                 # ⭐ which model made it — ratings steer the route

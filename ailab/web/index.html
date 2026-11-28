@@ -347,7 +347,10 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .batchrow .dialword { flex-basis: 100%; font-size: .98rem; }
   .btile.kept { outline: 2px solid var(--accent, #2f5d8a); }
   .btile input[type=text] { min-height: 44px; font-size: 1rem; border-radius: 8px; border: 1px solid var(--line); padding: 0 10px; }
-  .batchgrid .btn { min-height: 44px; display: inline-flex; align-items: center; }   /* ➕ Make more measured 42 px */
+  .batchgrid .btn { min-height: 44px; display: inline-flex; align-items: center; }
+  .btickl { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; }
+  .btick, #agbatchquick { width: 28px; height: 28px; accent-color: var(--accent, #c9a54a); }
+  .bquick { display: flex; align-items: center; gap: 8px; min-height: 48px; flex-wrap: wrap; }   /* ➕ Make more measured 42 px */
   .docview.short { max-height: 40vh; }
   .changebox textarea { width: 100%; min-height: 66px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line);
     background: var(--panel2); color: inherit; padding: 10px; font: inherit; }
@@ -2776,6 +2779,7 @@ function eyesBox(e, fix) {
     miss.length && fix && e.fix_task ? h("button", { class: "btn" + (e.low ? " pri" : ""), type: "button", title: "Your words stay the same; the missing things are spelled out. Starts a new run.", onclick: () => fix(e.fix_task) }, "🔁 Fix and try again") : null,
     e.caption ? h("details", {}, h("summary", {}, "👁 What it saw"), h("p", {}, e.caption)) : null);
 }
+const BATCH_TICKS = {};
 function batchGrid(pid, run, startWith) {
   const b = run.batch; if (!b || b.kind === "motionfill") return null;   /* 🏃 a fill run shows its draft card instead */
   const kept = new Set(b.kept || []);
@@ -2783,8 +2787,13 @@ function batchGrid(pid, run, startWith) {
   const pics = run.pictures || [], last = pics[pics.length - 1] || {};
   const keep = (last.style ? `\nStyle: ${last.style}` : "") + (last.shape ? `\nShape: ${last.shape}` : "");
   const ids = run.ctypes && run.ctypes.length ? run.ctypes : null;
+  const ticked = BATCH_TICKS[run.id] || (BATCH_TICKS[run.id] = new Map());   /* ☑ M7: picks survive the grid redrawing */
+  let tickPaint = () => {};
   const tile = it => {
     const url = `/preview/${pid}/${it.path}`, name = it.path.split("/").pop();
+    const tick = it.kind === "picture" && run.state !== "running" ? h("input", { type: "checkbox", class: "btick", "aria-label": `Pick number ${it.k + 1}` }) : null;
+    if (tick) tick.checked = ticked.has(it.path);
+    if (tick) tick.onchange = () => { if (tick.checked) ticked.set(it.path, it); else ticked.delete(it.path); tickPaint(); };
     const body = it.kind === "picture"
       ? h("a", { href: url, target: "_blank", rel: "noopener", title: "Full size" }, h("img", { src: url, alt: it.variation || "Batch picture", loading: "lazy" }))
       : it.kind === "video" ? h("video", { src: url, controls: true, playsinline: true, preload: "metadata", "aria-label": it.variation || "Clip" })
@@ -2802,7 +2811,8 @@ function batchGrid(pid, run, startWith) {
     chg.onkeydown = e => { if (e.key === "Enter") chgGo(); };
     const pen = h("button", { class: "btn", type: "button", onclick: () => { if (chg.hidden) { chg.hidden = false; chg.focus(); } else chgGo(); } }, "✏️ Change it");
     return h("div", { class: "mtile btile" + (kept.has(it.path) ? " kept" : "") },
-      h("div", { class: "mhd" }, h("b", {}, `#${it.k + 1}${it.best ? " ⭐ best match" : ""}`), h("span", { class: "note" }, it.variation || "your words as typed")),
+      h("div", { class: "mhd" }, tick ? h("label", { class: "btickl" }, tick, h("b", {}, `#${it.k + 1}${it.best ? " ⭐ best match" : ""}`)) : h("b", {}, `#${it.k + 1}${it.best ? " ⭐ best match" : ""}`),
+        h("span", { class: "note" }, (it.speed === "fast" ? "⚡ " : it.speed === "full" ? "🎨 " : "") + (it.variation || "your words as typed"))),
       body, eyesBox(it.eyes, run.state !== "running" && startWith ? t => startWith(t, ids, false) : null),
       it.path && run.state !== "running" ? rateRow(pid, { path: it.path, kind: it.kind === "picture" ? "pic" : it.kind === "video" ? "vid" : LIB_KIND(it.path) || "doc", run: run.id,
         task: `${base}${it.variation ? `\nVariation: ${it.variation}` : ""}${keep}`, sources: (pics.find(x => x.path === it.path) || {}).sources || [] },
@@ -2819,8 +2829,31 @@ function batchGrid(pid, run, startWith) {
   const items = [...(b.items || [])].sort((x, y) => eyeScore(y) - eyeScore(x) || x.k - y.k), earlier = b.earlier || [];
   const noun = b.kind === "picture" ? "pictures" : "docs";
   const out = h("section", { class: "madecard batchgrid", "aria-label": "Batch results" },
-    h("h3", {}, `🎛 Batch — ${items.length} of ${b.n} ${noun} · ${b.level_words} (dial ${b.dial})`),
+    h("h3", {}, `🎛 Batch — ${items.length} of ${b.n} ${noun} · ${b.remake ? "🎨 remade at full" : b.level_words + ` (dial ${b.dial})`}${b.quick ? " · ⚡ quick look" : ""}`),
     items.length ? h("div", { class: "mtiles" }, items.map(tile)) : h("p", { class: "note" }, "⏳ The first one is on its way…"));
+  if (b.kind === "picture" && run.state !== "running" && items.length) {   /* ☑ M7: pick several → one tap */
+    const accBtn = h("button", { class: "btn pri", type: "button", disabled: true }, "✅ Accept picked");
+    const remBtn = h("button", { class: "btn pri", type: "button", disabled: true, title: "Same words and seed as the ⚡ quick look, made again at 🎨 full steps — clean, about 55 s each" }, "🎨 Remake picked at full");
+    const sheetBtn = h("button", { class: "btn", type: "button", title: "The whole grid as one picture, numbered like the tiles — saved in this project" }, "🖼 Contact sheet");
+    const tnote = h("span", { class: "note", role: "status" });
+    const canRemake = it => it.speed === "fast" && it.seed && it.sent && String(it.model || "").startsWith("local/");
+    tickPaint = () => { const n = ticked.size, rn = [...ticked.values()].filter(canRemake).length;
+      accBtn.disabled = !n; accBtn.textContent = n ? `✅ Accept ${n} picked` : "✅ Accept picked";
+      remBtn.disabled = !rn || !startWith; remBtn.hidden = !items.some(canRemake); remBtn.textContent = rn ? `🎨 Remake ${rn} at full` : "🎨 Remake picked at full"; };
+    accBtn.onclick = async () => { accBtn.disabled = true; let ok = 0;
+      for (const it of ticked.values()) { const r = await api("/api/shelf/accept", { project: pid, path: it.path, run: run.id,
+        task: `${base}${it.variation ? `\nVariation: ${it.variation}` : ""}${keep}`, sources: (pics.find(x => x.path === it.path) || {}).sources || [] }); if (r.ok) ok++; }
+      tnote.textContent = `✅ ${ok} of ${ticked.size} accepted`; tickPaint(); };
+    remBtn.onclick = async () => { const rows = [...ticked.values()].filter(canRemake).map(it => ({ k: it.k, sent: it.sent, seed: it.seed, model: it.model }));
+      remBtn.disabled = true; tnote.textContent = "▶ Starting…";
+      const r = await startWith(base + keep, ids, false, { n: rows.length, dial: b.dial, remake: rows });
+      if (!r || !r.ok) { tickPaint(); tnote.textContent = r && r.message ? `${r.icon || "⚠️"} ${r.message}` : ""; } };
+    sheetBtn.onclick = async () => { sheetBtn.disabled = true; tnote.textContent = "🖼 Making the sheet…";
+      const r = await api("/api/batch/sheet", { project: pid, run: run.id }); sheetBtn.disabled = false;
+      tnote.replaceChildren(r.ok ? h("a", { href: r.url, target: "_blank", rel: "noopener" }, "🖼 Open the contact sheet") : `${r.icon || "⚠️"} ${r.message}`); };
+    tickPaint();
+    out.append(h("div", { class: "runbar" }, accBtn, remBtn, sheetBtn, b.sheet_path ? h("a", { class: "btn", href: `/preview/${pid}/${b.sheet_path}`, target: "_blank", rel: "noopener" }, "🖼 Last sheet") : null, tnote));
+  }
   if (run.state !== "running" && startWith && items.length) {
     const sizes = [2, 4, 8, 16, 24], want = sizes.find(x => x > b.n) || 24;
     const cnt = h("select", { "aria-label": "How many more" }, sizes.map(x => h("option", { value: String(x) }, String(x))));
@@ -4295,27 +4328,38 @@ function agentView(wb) {
   bCount.value = String(store.get("batchn", 1));
   const bDial = h("input", { type: "range", id: "agbatchdial", min: "0", max: "100", step: "1", value: String(store.get("batchdial", 20)), "aria-label": "How different each one is, Similar to Wild" });
   const bWord = h("b", { class: "dialword" }), bCost = h("span", { class: "note", role: "status" });
+  /* ⚡ M7 (2026-11-28): a quick look at fast steps, then 🎨 remake the ones he ticks at full (same words + seed) */
+  const bQuick = h("input", { type: "checkbox", id: "agbatchquick", "aria-describedby": "agbatchquickhelp" });
+  bQuick.checked = !!store.get("batchquick", false);
+  const bQuickRow = h("label", { class: "bquick", title: "Fast steps first (cracked texture on busy scenes is normal) — tick the ones you like, then 🎨 Remake them at full" },
+    bQuick, " ⚡ Quick look first ", h("span", { class: "note", id: "agbatchquickhelp" }, "— remake the ones you like at full"));
   const batchRow = h("div", { class: "batchrow", id: "agbatch", hidden: true },
     h("label", { class: "bcount" }, "🎛 How many ", bCount),
-    h("div", { class: "bdial" }, h("span", { class: "note" }, "🟢 Similar"), bDial, h("span", { class: "note" }, "🔴 Wild"), bWord), bCost);
+    h("div", { class: "bdial" }, h("span", { class: "note" }, "🟢 Similar"), bDial, h("span", { class: "note" }, "🔴 Wild"), bWord), bQuickRow, bCost);
+  const mins = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
   const dialWord = d => d < 34 ? "🟢 Similar — your words, a fresh one each time" : d < 67 ? "🟡 Middle — pose, light and setting change" : "🔴 Wild — style, scene and mood reimagined; your subject stays";
   let bKind = "", bTimer = null;
   function batchPaint() {
     const d = +bDial.value, n = +bCount.value;
     bWord.textContent = n < 2 ? "Pick 2 or more to make a batch" : dialWord(d); bDial.disabled = n < 2;
+    bQuickRow.hidden = n < 2;
     clearTimeout(bTimer);
     bTimer = setTimeout(async () => {
-      const e = await api("/api/batch/estimate", { ctypes: typePicked(), n });
+      const e = await api("/api/batch/estimate", { ctypes: typePicked(), n, project: p.id, quick: n > 1 && bQuick.checked });
       bKind = e.ok ? e.kind || "" : ""; batchRow.hidden = !bKind;
       if (!bKind) return;
       const noun = bKind === "picture" ? "picture" : "doc";
+      bQuickRow.hidden = n < 2 || bKind !== "picture";
+      if (e.local) { bCost.textContent = `🏠 on gandalf · ${n < 2 ? "one picture" : `${n} pictures`} · about ${mins(e.est_s)} at ${e.speed === "full" ? "🎨 full" : "⚡ fast"} · $0`
+        + (e.est_usd >= 0.01 ? ` (writer about $${e.est_usd.toFixed(2)})` : ""); return; }
       bCost.textContent = n < 2 ? `One ${noun} · about $${e.per_usd.toFixed(3)}`
         : `${n} ${noun}s · about $${e.est_usd.toFixed(2)} · today $${e.today_usd.toFixed(2)} of $${e.cap_usd.toFixed(2)}` + (e.fits ? "" : ` · ⚠️ too much — ${e.max_n} fit today`);
     }, 250);
   }
   bCount.onchange = () => { store.set("batchn", +bCount.value); batchPaint(); };
   bDial.oninput = () => { store.set("batchdial", +bDial.value); batchPaint(); };
-  const batchReq = () => bKind && +bCount.value > 1 ? { n: +bCount.value, dial: +bDial.value } : null;
+  bQuick.onchange = () => { store.set("batchquick", bQuick.checked); batchPaint(); };
+  const batchReq = () => bKind && +bCount.value > 1 ? { n: +bCount.value, dial: +bDial.value, ...(bKind === "picture" && bQuick.checked ? { quick: true } : {}) } : null;
   /* 🪄 Prompt improvement cycle (2026-11-24, Scott: "i want my prompts to get an improvement cycle"): his words → the
      🔓 uncensored writer adds what is missing and keeps every word → ✍️ Yours beside 🪄 Improved →
      ✓ Use it · 🔁 Again · ✏️ Fix it · ✗ Keep mine, as many rounds as he likes. Nothing runs until ▶ Start. */
