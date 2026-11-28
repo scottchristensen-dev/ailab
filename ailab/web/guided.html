@@ -74,7 +74,57 @@
     background: var(--panel2); padding: 4px 4px 4px 6px; min-height: 44px; }
   .achip.reading { border-color: var(--accent); }
   .achip.failed { border-color: var(--bad); }
-  .achip img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+  .achip img, .achip .th { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; cursor: pointer;
+    border: 1px solid var(--line); background: var(--bg); }
+  .achip .th { display: flex; align-items: center; justify-content: center; font-size: 1.5rem; position: relative; overflow: hidden; }
+  .achip .th pre, .fthumbs .th pre { margin: 0; padding: 3px; font-size: 5.5px; line-height: 1.15; white-space: pre-wrap; text-align: left;
+    color: var(--dim); position: absolute; inset: 0; overflow: hidden; }
+  .vbadge { position: relative; display: inline-block; }
+  .vbadge::after { content: "▶"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: .9rem;
+    background: rgba(0,0,0,.55); color: #fff; border-radius: 999px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .fthumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .fthumbs img, .fthumbs .th { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: pointer;
+    background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; position: relative; overflow: hidden; }
+  .fthumbs .th pre { font-size: 7px; }
+  /* 🚀 build coach + 1-click build (2026-11-28) */
+  .ready { display: flex; gap: 8px; align-items: center; }
+  .ready .meter2 { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+  .ready .lbl { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 999px; transition: width .8s ease; }
+  .bar.live > i { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%, transparent 50%,
+    rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%); background-size: 22px 22px; animation: stripes 1s linear infinite; }
+  .bar.broken > i { background: var(--bad); }
+  .ready .btn.go { font-weight: 700; white-space: nowrap; }
+  .ready .btn.go.hot { animation: glow 1.8s ease-in-out infinite; }
+  .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; position: relative; margin: 6px 0 2px; }
+  .stages::before { content: ""; position: absolute; left: 10%; right: 10%; top: 22px; height: 4px; background: var(--line); border-radius: 4px; }
+  .stages .fill { position: absolute; left: 10%; top: 22px; height: 4px; background: var(--accent); border-radius: 4px; transition: width .8s ease; }
+  .stg { display: grid; justify-items: center; gap: 4px; text-align: center; font-size: .85rem; color: var(--dim); position: relative; z-index: 1; }
+  .stg b { width: 44px; height: 44px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
+    background: var(--panel2); border: 2px solid var(--line); font-weight: 400; }
+  .stg.done b { background: var(--calm); border-color: var(--ok); }
+  .stg.now { color: var(--text); font-weight: 600; }
+  .stg.now b { border-color: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+  .stg.now.build b span { display: inline-block; animation: hammer .7s ease-in-out infinite; transform-origin: 70% 70%; }
+  .stg.broken b { border-color: var(--bad); animation: none; }
+  .nowline { font-size: .95rem; min-height: 1.4em; }
+  .nowline::after { content: "▍"; animation: blink 1s steps(1) infinite; margin-left: 2px; color: var(--accent); }
+  .nowline.still::after { content: ""; }
+  .ticks { display: grid; gap: 4px; }
+  .ticks div { font-family: ui-monospace, monospace; font-size: .9rem; animation: pop .45s ease-out both; }
+  @keyframes stripes { to { background-position: 22px 0; } }
+  @keyframes pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+    50% { transform: scale(1.08); box-shadow: 0 0 0 8px transparent; } }
+  @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+  @keyframes hammer { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-35deg); } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar.live > i, .stg.now b, .stg.now.build b span, .nowline::after, .ticks div, .ready .btn.go.hot
+    { animation: none !important; } .bar > i, .stages .fill { transition: none; } }
+  #lightbox { border: 1px solid var(--line); border-radius: var(--r); padding: 8px; background: var(--panel); color: var(--text); max-width: 96vw; }
+  #lightbox::backdrop { background: rgba(0,0,0,.7); }
+  #lightbox img, #lightbox video { max-width: 92vw; max-height: 80vh; display: block; border-radius: 8px; }
   .achip .nm { background: none; border: 0; padding: 0 2px; cursor: pointer; text-align: left; max-width: 220px; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; min-height: 40px; }
   .achip .ib { min-width: 40px; height: 40px; font-size: 1rem; }
@@ -184,6 +234,15 @@
   </section>
 
   <section id="thread" aria-live="polite" style="display:grid;gap:10px"></section>
+  <section class="card" id="buildrun" hidden aria-live="polite">
+    <h2 id="brtitle">🚀 Build</h2>
+    <div class="stages" id="brstages"><span class="fill" id="brfill"></span></div>
+    <div class="bar live" id="brbar"><i></i></div>
+    <div class="nowline" id="brnow"></div>
+    <div class="ticks" id="brticks"></div>
+    <div class="note" id="brmeta"></div>
+    <div class="row" id="brdone" hidden></div>
+  </section>
 
   <section class="card" id="offer" hidden>
     <div id="offertext"></div>
@@ -200,8 +259,15 @@
   </section>
 </div>
 </main>
+<dialog id="lightbox" aria-label="Attachment"><div id="lbbody"></div>
+  <div class="row" style="margin-top:8px"><span class="note" id="lbname" style="flex:1"></span><button class="btn" id="lbclose" type="button">✕ Close</button></div></dialog>
 <footer>
   <div class="in">
+    <div class="ready" id="ready" hidden>
+      <div class="meter2"><span class="lbl" id="readylbl"></span><div class="bar" id="readybar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <span class="note" id="readymiss"></span></div>
+      <button class="btn pri go" id="gobuild" type="button" title="Write the build prompt and start Claude Code on its own branch">🚀 Build it</button>
+    </div>
     <div class="starts" id="starts"></div>
     <div class="att" id="att" aria-live="polite"></div>
     <div class="apeek" id="apeek" hidden></div>
@@ -286,7 +352,8 @@
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') d.appendChild(md(m.content || ''));
       else d.appendChild(document.createTextNode(m.content || ''));
-      if (m.files && m.files.length) d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · ')));
+      if (m.files && m.files.length) { const row = el('div', 'fthumbs'); m.files.forEach(f => row.appendChild(thumbEl(f))); d.appendChild(row);
+        d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · '))); }
       th.appendChild(d);
     }
     const lastU = (chat ? chat.messages : []).filter(x => x.role === 'user').pop();
@@ -387,7 +454,7 @@
   $('offerno').onclick = () => { $('offer').hidden = true; };
 
   /* ---------- chat ---------- */
-  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); drawAttach(); meterSoon(); }
+  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); drawAttach(); drawReady(); watchBuild(); meterSoon(); }
   async function refresh() {
     setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id)));
     if (!chat.busy && /📸|🧾/.test($('status').textContent)) $('status').textContent = '';
@@ -424,7 +491,7 @@
   $('send').onclick = send;
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
-  function active() { return (chat && chat.busy) || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
+  function active() { return (chat && chat.busy) || buildLive || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
     !['ask', 'gate'].includes((guide.waiting_for || {}).kind)); }
   function tick() {
     clearTimeout(timer);
@@ -572,6 +639,68 @@
       URL.revokeObjectURL(im.src); ok(cv.toDataURL('image/jpeg', 0.85)); }; im.onerror = () => bad(new Error('That file is not a picture.')); im.src = URL.createObjectURL(file); });
   }
 
+  /* ---------- 🚀 build coach + 1-click build + progress (2026-11-28) ---------- */
+  const READY_AT = 80, STG = { plan: ['📋', 'Plan'], build: ['🔨', 'Build'], test: ['🧪', 'Test'], handoff: ['📝', 'Handoff'], ok: ['✅', 'Your OK'] };
+  let buildLive = false, buildId = '', buildSeen = 0, buildT = 0, armed = false;
+  function drawReady() {
+    const r = chat && chat.readiness, said = ((chat && chat.messages) || []).filter(m => m.role === 'user').length;
+    $('ready').hidden = !chat || (!r && said < 2);
+    if ($('ready').hidden) return;
+    const pct = r ? r.pct : 0, hot = pct >= READY_AT;
+    $('readylbl').textContent = r ? `🎯 ${pct}% ready · ${r.title || 'this build'}` : '🎯 Readiness — keep talking it through';
+    $('readybar').querySelector('i').style.width = pct + '%'; $('readybar').setAttribute('aria-valuenow', pct);
+    $('readymiss').textContent = r ? (r.missing ? '⏳ Still missing: ' + r.missing : '✅ Ready to build') : '';
+    const live = buildLive || (chat && chat.busy);
+    $('gobuild').disabled = !!live;
+    if (!armed) $('gobuild').textContent = live ? '⏳ Building…' : hot ? '🚀 Build it' : '🚀 Build anyway';
+    $('gobuild').classList.toggle('hot', hot && !live);
+  }
+  async function goBuild() {
+    if (!chat) return;
+    const r = chat.readiness;
+    if (r && r.pct < READY_AT && !armed) {          /* second tap builds — no browser pop-up (it blocks the phone) */
+      armed = true; $('gobuild').textContent = `Tap again — only ${r.pct}%`; setTimeout(() => { armed = false; drawReady(); }, 4000); return; }
+    armed = false;
+    try { clear(); setChat(await api('POST', 'build', { id: chat.id })); $('status').textContent = '🚀 Writing the build prompt, then starting Claude Code…'; tick(); }
+    catch (e) { oops(e); }
+  }
+  $('gobuild').onclick = goBuild;
+  function watchBuild() {
+    const b = ((chat && chat.builds) || []).slice(-1)[0];
+    if (!b) { $('buildrun').hidden = true; buildLive = false; return; }
+    if (b.id !== buildId) { buildId = b.id; buildSeen = 0; $('brticks').innerHTML = ''; pollBuild(); }
+  }
+  async function pollBuild() {
+    clearTimeout(buildT);
+    if (!buildId) return;
+    try { drawBuild(await api('GET', 'build?bid=' + encodeURIComponent(buildId))); } catch (e) { $('brmeta').textContent = '⚠ ' + e.message; }
+    if (buildLive) buildT = setTimeout(pollBuild, 2500);
+  }
+  function drawBuild(p) {
+    const box = $('buildrun'); box.hidden = false;
+    const broken = p.pct < 0, fin = p.state === 'built' || broken;
+    buildLive = !fin; drawReady();
+    if (/🚀/.test($('status').textContent)) $('status').textContent = '';
+    $('brtitle').textContent = `${fin ? (broken ? '⚠' : '✅') : '🚀'} ${p.title || 'Build'} · ${p.project}`;
+    const st = $('brstages'); st.querySelectorAll('.stg').forEach(x => x.remove());
+    const at = p.stages.indexOf(p.stage);
+    p.stages.forEach((k, i) => { const d = el('div', 'stg ' + k + (i < at || p.state === 'built' ? ' done' : i === at ? (broken ? ' broken' : ' now') : ''));
+      const b = el('b'); b.appendChild(el('span', '', i < at || p.state === 'built' ? '✓' : STG[k][0])); d.append(b, el('span', '', STG[k][1])); st.appendChild(d); });
+    $('brfill').style.width = (80 * Math.max(0, at) / (p.stages.length - 1)) + '%';
+    const bar = $('brbar'); bar.classList.toggle('live', !fin); bar.classList.toggle('broken', broken);
+    bar.querySelector('i').style.width = (broken ? 100 : p.pct) + '%';
+    const nl = $('brnow'); nl.classList.toggle('still', fin);
+    nl.textContent = broken ? `⚠ ${p.state}: ${p.note || 'stopped'}` : p.state === 'built' ? '✅ Built — waiting for your ✅ on the branch' : (p.now || '⏳ Working…');
+    for (const cm of p.commits.slice(buildSeen)) $('brticks').appendChild(el('div', '', '📦 ' + cm));
+    buildSeen = p.commits.length;
+    const mins = Math.max(0, Math.round(((p.finished || Date.now() / 1000) - p.started) / 60));
+    $('brmeta').textContent = `${p.branch ? '🌿 ' + p.branch + ' · ' : ''}${mins} min · ${p.turns} steps${p.usd ? ' · ≈$' + Number(p.usd).toFixed(2) + ' (plan)' : ''}`;
+    const dn = $('brdone'); dn.innerHTML = ''; dn.hidden = !fin;
+    if (p.continue) { const c = el('button', 'btn pri', '📋 Copy continue line'); c.onclick = () => copy(p.continue, c); dn.appendChild(c); }
+    if (p.branch) { const c = el('button', 'btn', '📋 Copy branch'); c.onclick = () => copy(p.branch, c); dn.appendChild(c); }
+    if (broken) { const r = el('button', 'btn', '🔁 Try again'); r.onclick = goBuild; dn.appendChild(r); }
+  }
+
   /* ---------- 📎 attachments (guided G6, 2026-11-27): 📎 · paste · drop → Hermes reads them on gandalf ---------- */
   const MAX_MB = 45, thumbs = {}, ICON = { image: '🖼', video: '🎞', audio: '🎵', text: '📄', pdf: '📕', docx: '📝', other: '📦' };
   let peek = '';
@@ -579,8 +708,7 @@
     const box = $('att'); box.innerHTML = ''; const list = (chat && chat.pending) || [];
     for (const a of list) {
       const c = el('div', 'achip ' + a.state);
-      if (thumbs[a.id]) { const im = el('img'); im.src = thumbs[a.id]; im.alt = ''; c.appendChild(im); }
-      else c.appendChild(el('span', '', ICON[a.kind] || '📦'));
+      c.appendChild(thumbEl(a));
       const st = a.state === 'reading' ? `⏳ ${a.phase || 'reading'}` : a.state === 'done' ? '✅ read' : '⚠ ' + (a.error || 'not read');
       const nm = el('button', 'nm', `${a.name} · ${st}`); nm.type = 'button'; nm.title = a.state === 'done' ? 'See what Hermes read' : st;
       nm.onclick = () => { peek = peek === a.id ? '' : a.id; drawPeek(); };
@@ -590,6 +718,29 @@
     }
     drawPeek();
   }
+  const media = p => '/api/guided/media?path=' + encodeURIComponent(p);
+  function thumbEl(a) {        /* 🖼 picture / video frame / PDF page from gandalf; text = its first lines; else the icon */
+    const src = a.thumb ? media(a.thumb) : thumbs[a.id] || '';
+    let t;
+    if (src) { t = el('img'); t.src = src; t.alt = a.name; t.loading = 'lazy'; }
+    else { t = el('span', 'th', a.head ? '' : (ICON[a.kind] || '📦')); if (a.head) t.appendChild(el('pre', '', a.head)); }
+    t.title = a.name; t.tabIndex = 0; t.setAttribute('role', 'button'); t.setAttribute('aria-label', 'Open ' + a.name);
+    t.onclick = e => { e.stopPropagation(); openFile(a); };
+    t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFile(a); } };
+    if (a.kind === 'video') { const w = el('span', 'vbadge'); w.appendChild(t); return w; }
+    return t;
+  }
+  function openFile(a) {
+    const b = $('lbbody'); b.innerHTML = ''; $('lbname').textContent = a.name;
+    if (a.kind === 'video' && a.full && /\.(mp4|webm)$/i.test(a.full)) { const v = el('video'); v.controls = true; v.playsInline = true; v.src = media(a.full); b.appendChild(v); }
+    else if (a.kind === 'image' && (a.full || thumbs[a.id])) { const im = el('img'); im.src = a.full ? media(a.full) : thumbs[a.id]; im.alt = a.name; b.appendChild(im); }
+    else if (a.thumb) { const im = el('img'); im.src = media(a.thumb); im.alt = a.name; b.appendChild(im); }
+    if (a.preview || a.head) { const p = el('div', 'apeek', (a.preview ? '👁 What Hermes read:\n' + a.preview : a.head)); p.style.marginTop = '8px'; b.appendChild(p); }
+    if (!b.children.length) b.appendChild(el('div', 'note', 'No preview for this file.'));
+    try { $('lightbox').showModal(); } catch (e) { $('lightbox').setAttribute('open', ''); }
+  }
+  $('lbclose').onclick = () => $('lightbox').close();
+  $('lightbox').addEventListener('click', e => { if (e.target === $('lightbox')) $('lightbox').close(); });
   function drawPeek() {
     const a = ((chat && chat.pending) || []).find(x => x.id === peek), p = $('apeek');
     p.hidden = !a; if (!a) return;

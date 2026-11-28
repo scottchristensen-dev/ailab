@@ -18,10 +18,10 @@ TIMEOUT_S = 20
 SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
-        "focus", "focus/areas", "focus/pack", "pickup", "estimate"}                                    # 🎯 guided focus 2026-11-27
+        "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build"}             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
-         "attach", "attach/remove",
+         "attach", "attach/remove", "build",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
@@ -126,7 +126,8 @@ def media(rel: str, rng: str = "") -> tuple[int, bytes, dict]:
     except (OSError, RuntimeError):
         return 404, b"No such video.", {}
     ct = VIDEO.get(p.suffix.lower())
-    if not ct and p.suffix.lower() in PICS and (base / "chat" / "shots") in p.parents and p.is_file():
+    if not ct and p.suffix.lower() in PICS and p.is_file() and \
+            ((base / "chat" / "shots") in p.parents or (base / "chat" / "attach") in p.parents):   # 🖼 + attachment thumbs
         return 200, p.read_bytes(), {"Content-Type": PICS[p.suffix.lower()], "Cache-Control": "max-age=3600"}
     if not ct or base not in p.parents or not p.is_file():
         return 404, b"Not a Hermes video.", {}
