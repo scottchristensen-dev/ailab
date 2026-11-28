@@ -61,6 +61,8 @@ def main() -> int:
     check("starter fills the box", len(str(ev("document.getElementById('msgin').value"))) > 5, ev("document.getElementById('msgin').value"))
     GT.TG._adb("shell", "input", "keyevent", "111", timeout=10)
 
+    ev("(async()=>{const r=await api('/api/guided/xattach/list',{key:C.akey}); for (const f of (r.pending||[]))"
+       " await api('/api/guided/xattach/remove',{key:C.akey,aid:f.id}); C.docs=[]; paintDocs(); return 1})()", t=30)   # start empty
     md = base64.b64encode("# touch test\nhello".encode()).decode()      # a file chip, added the way 📎 adds it
     ev(f"(async()=>{{const r=await api('/api/guided/xattach',{{key:C.akey,name:'touch.md',mime:'text/markdown',data_b64:'{md}'}});"
        f" C.docs=r.pending; paintDocs(); return 1}})()", t=40)
