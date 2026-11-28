@@ -51,6 +51,10 @@
     '.ht-fix{margin-top:6px;display:flex;flex-direction:column;gap:6px}.ht-fixh{font-size:15px;color:#d9c27a}' +
     '.ht-why{font-size:14px;color:#b9b09a;font-family:inherit}' +
     '.ht-miss{display:block;margin-top:4px;font:14px/1.3 inherit;color:#f1c98a;word-break:break-word}' +
+    '.ht-chipw.ht-active{outline:2px solid #c9a646;outline-offset:2px;border-radius:12px}' +
+    '.ht-chipw.ht-done .ht-go{background:#2a4a3a;border-color:#7fb08f;pointer-events:none;opacity:.6}' +
+    '.ht-chipw.ht-fail .ht-go{background:#4a2a2a;border-color:#e6a0a0;pointer-events:none;opacity:.6}' +
+    '.ht-badge{flex:0 0 auto;min-width:36px;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:10px;background:transparent;border:none;color:#e8dfc8}' +
     '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}';
 
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
@@ -99,8 +103,15 @@
     var b = el('button', 'ht-chip', label || ('⌨️ ' + (c.indexOf('\n') > -1 ? c.split('\n')[0] + '  … +' + (c.split('\n').length - 1) + ' lines' : c)));
     b.type = 'button'; b.title = 'Tap: copy it and put it in the box'; b.onclick = function () { inst.load(c); };
     var g = el('button', 'ht-go', '▶'); g.type = 'button'; g.title = 'Run it now on gandalf'; g.setAttribute('aria-label', 'Run ' + c.slice(0, 60));
-    g.onclick = function () { inst.run(c); };
-    w.append(b, g); return w;
+    g.onclick = function () {
+      g.textContent = '⏳'; g.disabled = true;
+      inst.run(c).then(function (m) {
+        if (m) { w.classList.add(m.rc === 0 ? 'ht-done' : 'ht-fail'); bdg.textContent = m.rc === 0 ? '✅' : '❌'; g.textContent = '▶'; g.disabled = false; }
+        else { g.textContent = '▶'; g.disabled = false; }
+      });
+    };
+    var bdg = el('span', 'ht-badge'); bdg.setAttribute('aria-live', 'polite');
+    w.append(b, g, bdg); w._badge = bdg; return w;
   }
   /* F5 🔧 read-only next looks Hermes worked out from the error (where is the file, what holds the port…). */
   function fixBox(m, inst) {
@@ -249,12 +260,15 @@
     var pendingQueue = null;
     async function runAll(cmds, btn, keepGoing) {
       var fails = [];                                          /* v7: keepGoing = status sweep, a non-zero exit is an answer, not a stop */
+      var rows = btn && btn.parentNode ? Array.prototype.slice.call(btn.parentNode.querySelectorAll('.ht-chipw')) : [];
       for (var i = 0; i < cmds.length; i++) {
         if (btn) btn.textContent = '⏳ ' + (i + 1) + '/' + cmds.length;
+        if (rows[i]) { rows[i].classList.add('ht-active'); if (rows[i]._badge) rows[i]._badge.textContent = '⏳'; }
         var m = await new Promise(function (res) {
           pendingQueue = res;                                    /* a ⚠️ second tap continues the queue */
           runCmd(cmds[i]).then(function (r) { if (r) { pendingQueue = null; res(r); } });
         });
+        if (rows[i]) { rows[i].classList.remove('ht-active'); rows[i].classList.add(m && m.rc === 0 ? 'ht-done' : 'ht-fail'); if (rows[i]._badge) rows[i]._badge.textContent = m && m.rc === 0 ? '✅' : '❌'; }
         if (m && m.rc !== 0 && keepGoing) { fails.push(i + 1); continue; }
         if (!m || m.rc !== 0) {
           var why = m ? '⛔ Run all stopped at ' + (i + 1) + '/' + cmds.length + ': ' + cmds[i].split('\n')[0] + ' (exit ' + m.rc + ')' : '⛔ Run all stopped';
