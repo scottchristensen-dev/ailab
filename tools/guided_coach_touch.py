@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""🚀 Guided build-coach touch test on the Argus phone (TOUCH_TEST_STANDARD, 2026-11-28). $0 — nothing is paid.
+
+Seeds one test chat on gandalf (Underground tier = local model; a ❓ card with a ⭐ pick + why; 🚦 gates; a 📎 picture),
+opens it in the phone's Chrome and taps for real (adb input tap): 🖼 thumbnail → viewer → ✕ Close · 💬 chat only on/off ·
+plan line shrink/open · 🚀 first tap asks for a second (never taps it twice — no build starts) · ✏ write-in box takes
+focus · ⭐ option tap sends the answer (to the local model) and the card locks.
+Run on gandalf:   python3 ~/ailab/tools/guided_coach_touch.py      Pictures: ~/hermes-data/_tmp/touch-coach/"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guided_touch as GT                            # noqa: E402 — same phone helpers as the G5b test
+import guided_focus_touch as GF                      # noqa: E402 — its tap waits for Chrome's toolbar to settle
+
+GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-coach"
+ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
+
+
+def seed() -> str:
+    """A chat that already shows everything the screen draws — no model call needed to get there."""
+    from forge.chat import engine as E                # noqa: PLC0415
+    from PIL import Image                             # noqa: PLC0415
+    c = E.new("lab", tier="underground")
+    c["focus"] = {"project": "ailab", "area": "all", "mode": ""}
+    d = Path.home() / "hermes-data" / "chat" / "attach" / c["id"]
+    d.mkdir(parents=True, exist_ok=True)
+    pic, th = d / "touch-shot.png", d / "touch-shot.png.thumb.jpg"
+    Image.new("RGB", (900, 600), (90, 120, 160)).save(pic)
+    Image.new("RGB", (300, 200), (90, 120, 160)).save(th, "JPEG")
+    c["messages"] += [
+        {"role": "user", "content": "add a clear-chat button to the Guided header", "ts": time.time(),
+         "files": [{"name": "touch-shot.png", "kind": "image", "size": 4000, "state": "done", "thumb": str(th), "full": str(pic), "head": ""}]},
+        {"role": "assistant", "content": "Small and safe — one button, one confirm.", "model": "touch-test", "ts": time.time(),
+         "ask": {"q": "Where should the 🧹 button go?", "options": [
+             {"n": 1, "label": "Header, next to ＋", "rec": True, "why": "where your eye already looks for chat actions"},
+             {"n": 2, "label": "Under the message box", "rec": False}, {"n": 3, "label": "In the ⋯ menu", "rec": False}]}}]
+    c["readiness"] = {"pct": 60, "title": "Clear chat button", "missing": "what done looks like",
+                      "gates": {"goal": "ok", "done": "part", "module": "no", "risks": "ok"}, "ts": time.time()}
+    E.save(c)
+    return c["id"]
+
+
+def main() -> int:
+    GT.OUT.mkdir(parents=True, exist_ok=True)
+    if not GT.TG._argus_up():
+        GT.phone.boot(GT.Ctl())
+    if not check("phone answers", GT.TG._argus_up()):
+        return GT.report()
+    cid = seed()
+    check("test chat seeded", bool(cid), cid)
+    GT.TG._adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", GT.URL, "com.android.chrome", timeout=20)
+    time.sleep(6)
+    GT.forward()
+    GT.cdp.goto(GT.URL, url_hint="8850")
+    time.sleep(3)
+    ev(f"localStorage.setItem('ailab.guided.chat', {json.dumps(cid)}); localStorage.setItem('ailab.guided.chatonly','0'); "
+       "localStorage.setItem('ailab.guided.mini','0'); location.reload(); 1")
+    if not check("seeded chat open", wait_for(f"document.querySelector('.askc') && localStorage.getItem('ailab.guided.chat')==={json.dumps(cid)}", 30)):
+        return GT.report()
+    shot("01-open")
+    lay = ev("""(()=>{const s=[...document.querySelectorAll('.askc button,.askc input,#gobuild,#chatonly,#readylbl,.fthumbs img')].filter(e=>e.offsetParent);
+      return {sw:document.documentElement.scrollWidth, w:innerWidth, small:s.filter(e=>{const b=e.getBoundingClientRect();return b.height<44||b.width<44})
+      .map(e=>(e.id||e.className||e.tagName)+':'+Math.round(e.getBoundingClientRect().height))}})()""")
+    check("no sideways scroll", isinstance(lay, dict) and lay["sw"] <= lay["w"] + 1, lay)
+    check("coach tap targets ≥ 44 px", isinstance(lay, dict) and not lay["small"], lay)
+    check("⭐ pick marked with its why", ev("!!document.querySelector('.askc .opt.pick .why')"))
+    check("gate chips drawn", ev("document.querySelectorAll('#gates .gate').length") == 5, ev("document.querySelectorAll('#gates .gate').length"))
+
+    tap(".fthumbs img", 0, "🖼 thumbnail")
+    check("viewer opens", wait_for("document.getElementById('lightbox').open", 6))
+    shot("02-viewer")
+    tap("#lbclose", 0, "✕ Close")
+    check("viewer closes", wait_for("!document.getElementById('lightbox').open", 6))
+
+    tap("#chatonly", 0, "💬 chat only")
+    check("side cards hidden", wait_for("document.body.classList.contains('chatonly') && getComputedStyle(document.getElementById('focus')).display==='none'", 6))
+    shot("03-chatonly")
+    tap("#chatonly", 0, "💬 back")
+    check("side cards back", wait_for("!document.body.classList.contains('chatonly')", 6))
+
+    tap("#readylbl", 0, "plan line")
+    check("plan panel shrinks", wait_for("document.getElementById('ready').classList.contains('mini')", 6))
+    tap("#readylbl", 0, "plan line again")
+    check("plan panel opens", wait_for("!document.getElementById('ready').classList.contains('mini')", 6))
+
+    tap("#gobuild", 0, "🚀 first tap")
+    check("🚀 asks for a second tap (60% plan)", wait_for("/Tap again/.test(document.getElementById('gobuild').textContent)", 4),
+          ev("document.getElementById('gobuild').textContent"))
+    shot("04-armed")
+    check("🚀 un-arms by itself", wait_for("!/Tap again/.test(document.getElementById('gobuild').textContent)", 8))
+
+    tap(".askc .wr input", 0, "✏ write-in box")
+    check("write-in takes focus", ev("document.activeElement && document.activeElement.matches('.askc .wr input')"))
+    GT.TG._adb("shell", "input", "keyevent", "111", timeout=10)         # hide the keyboard
+    time.sleep(1)
+    tap(".askc .opt.pick", 0, "⭐ option")
+    check("answer sent as a message", wait_for("[...document.querySelectorAll('.msg.user')].some(m=>m.textContent.includes('1. Header'))", 15))
+    shot("05-answered")
+    return GT.report()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
