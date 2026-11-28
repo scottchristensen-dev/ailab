@@ -210,6 +210,7 @@
     .chips select { flex-basis: 100%; }
   }
   [hidden] { display: none !important; }
+  .glow { box-shadow: 0 0 0 3px #c9a646; }   /* 📁 points at 🧾 Build prompt */
 </style>
 </head>
 <body>
@@ -331,11 +332,12 @@
     <div class="note" id="status"></div>
   </div>
 </footer>
-<script src="/term-mode.js"></script>
+<script src="/term-mode.js?v=4"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const KEY = 'ailab.guided.chat';
+  var TM = null;                                   /* ⌨️ terminal mode (mounted near Send) */
   let chat = null, guide = null, tiers = [], cards = [], recipes = [], offer = '', timer = 0, sentText = '';
 
   const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
@@ -400,6 +402,36 @@
     wr.append(inp, go); c.appendChild(wr);
     return c;
   }
+  /* 📁 Save it for me (Scott 2026-11-28): the coach said "mkdir … then save the .md there" — the Lab does it instead.
+     Paths come from anywhere in this chat (e.g. the build command's `cat ~/hermes-forge/tasks/x.md`); the text saved is
+     the newest 🧾 build prompt. The Lab only writes ~/hermes-forge/tasks/ or folders shared ✏️ in ⚙️ → 📂. */
+  const SAVE_RX = /~\/[\w.\/-]+\.(?:md|txt|json|ya?ml)\b/g;
+  function savePaths() {
+    const seen = [];
+    for (const m of (chat ? chat.messages : []).slice().reverse())
+      for (const x of String(m.content || '').match(SAVE_RX) || []) if (!seen.includes(x)) seen.push(x);
+    return seen.sort((a, b) => (b.includes('/hermes-forge/tasks/') ? 1 : 0) - (a.includes('/hermes-forge/tasks/') ? 1 : 0)).slice(0, 3);
+  }
+  function lastPrompt() { return (chat ? chat.messages : []).filter(m => m.kind === 'buildprompt' && m.content).pop(); }
+  function saveRow(paths) {
+    const row = el('div', 'row'), msg = el('div', 'note');
+    const bp = lastPrompt();
+    for (const path of paths) {
+      const b = el('button', 'btn pri', `📁 Save it for me → ${path}`); b.type = 'button';
+      b.onclick = async () => {
+        const p = lastPrompt();
+        if (!p) { msg.textContent = '🧾 Tap Build prompt first — then 📁 saves it here.'; $('bpbtn').classList.add('glow'); return; }
+        b.disabled = true; msg.textContent = '⏳ Saving…';
+        try { const r = await fetch('/api/guided/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, content: p.content }) });
+          const d = await r.json().catch(() => ({})); msg.textContent = d.ok ? d.message + ' — you can 🚀 build now.' : '✗ ' + (d.message || 'HTTP ' + r.status);
+        } catch (e) { msg.textContent = '✗ ' + (e.message || e); }
+        b.disabled = false;
+      };
+      row.appendChild(b);
+    }
+    if (!bp) msg.textContent = 'No 🧾 build prompt in this chat yet — make one, then tap 📁.';
+    const box = el('div', ''); box.append(row, msg); return box;
+  }
   function drawThread() {
     const th = $('thread'); th.innerHTML = '';
     const msgs = chat ? chat.messages : [], talk = msgs.filter(x => x.role === 'user' || x.role === 'assistant'),
@@ -415,11 +447,15 @@
         const row = el('div', 'row');
         const cp = el('button', 'btn pri', '📋 Copy'); cp.onclick = () => copy(m.content, cp);
         const dl = el('button', 'btn', '⬇ .md'); dl.onclick = () => download((m.file || 'BUILD_PROMPT.md').split('/').pop(), m.content);
+        const tp = savePaths(), base = (m.file || 'BUILD_PROMPT.md').split('/').pop();
         row.append(cp, dl); d.appendChild(row);
+        d.appendChild(saveRow(tp.length ? tp : ['~/hermes-forge/tasks/' + base]));
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
-      } else if (m.role === 'assistant') d.appendChild(md(m.content || ''));
+      } else if (m.role === 'assistant') { d.appendChild(md(m.content || ''));
+        if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
+      if (m.role === 'assistant' && m === lastA && TM) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
-      else d.appendChild(document.createTextNode(m.content || ''));
+      else if (m.role !== 'assistant') d.appendChild(document.createTextNode(m.content || ''));   /* replies are already drawn above — no raw repeat */
       if (m.files && m.files.length) { const row = el('div', 'fthumbs'); m.files.forEach(f => row.appendChild(thumbEl(f))); d.appendChild(row);
         d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · '))); }
       th.appendChild(d);
@@ -559,9 +595,10 @@
   $('send').onclick = () => send();
   /* ⌨️ Terminal Everywhere (2026-11-28): the ⌨️ toggle turns the box into a command line on gandalf (tmux phone · chat tab).
      Results are saved into this chat on Hermes, so the AI reads them on the next turn. */
-  try { if (window.HermesTerm) HermesTerm.mount({ base: '/api/guided/term/', box: $('box'), send: $('send'), row: $('box').parentNode,
+  try { if (window.HermesTerm) TM = HermesTerm.mount({ base: '/api/guided/term/', box: $('box'), send: $('send'), row: $('box').parentNode,
     chatId: () => (chat ? chat.id : ''), source: 'guided', ask: t => send(t), key: 'ailab.guided.term',
-    onDone: () => { if (chat) refresh().catch(() => {}); } }); } catch (e) {}
+    hide: () => [$('attbtn'), $('recipebtn'), $('mic'), $('starts'), $('ready'), $('att'), $('apeek'), $('parkbtn') && $('parkbtn').parentNode],
+    onDone: () => { if (chat) refresh().catch(() => {}); } }); HermesTerm.autoCopy('#thread pre, #thread code'); drawThread(); } catch (e) {}
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
   function active() { return (chat && chat.busy) || buildLive || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
