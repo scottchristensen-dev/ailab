@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<script src="/term-mode.js?v=3"></script>
+<script src="/term-mode.js?v=4"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -747,7 +747,7 @@ api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say(
 /* ⌨️ Terminal Everywhere (2026-11-28): ⌨️ next to ▶ turns the box into a command line on gandalf (tmux phone · chat tab) */
 var HT = null;
 try { if (window.HermesTerm) HT = HermesTerm.mount({ base: "/api/guided/term/", box: $("msgin"), send: $("send"), row: $("send").parentNode,
-  source: "improve", key: "ailab.improve.term", hide: () => [$("attachc")], ask: t => sendMsg(t) }); } catch (e) {}
+  source: "improve", key: "ailab.improve.term", hide: () => [$("attachc")], ask: t => sendMsg(t) }); HermesTerm.autoCopy("#thread pre, #thread code"); } catch (e) {}
 /* 🎯 G6 (2026-11-27): the shared Focus bar — the Lab chat and Improve start aimed at the area's real files */
 var FB = null;
 try {
