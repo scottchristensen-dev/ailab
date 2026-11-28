@@ -127,17 +127,24 @@ def set_role(root, rel: str, role: str) -> dict:
 
 
 STYLE_DEFAULT, STYLE_MIN, STYLE_MAX = 0.8, 0.2, 1.2
+POSE_DEFAULT, POSE_MIN, POSE_MAX = 0.85, 0.4, 1.5      # 🦴 Hermes pose_strength (pose.py clamps 0.1–1.5, default 0.85)
+
+
+def _range(role: str) -> tuple[float, float, float]:
+    return (POSE_DEFAULT, POSE_MIN, POSE_MAX) if role == "pose" else (STYLE_DEFAULT, STYLE_MIN, STYLE_MAX)
 
 
 def set_strength(root, rel: str, v) -> dict:
-    """🎨 How strongly a 🎨 Style picture's look is applied (Hermes style_weight, local SDXL). 0.2 subtle … 1.2 strong."""
-    try:
-        v = round(max(STYLE_MIN, min(STYLE_MAX, float(v))), 2)
-    except (TypeError, ValueError):
-        return {"ok": False, "icon": "❓", "message": "Strength is a number from 0.2 to 1.2."}
+    """🎨 How strongly a 🎨 Style picture's look is applied (Hermes style_weight, 0.2 subtle … 1.2 strong), or 🦴 how closely
+    a Pose source is followed (Hermes pose_strength, 0.4 loose … 1.5 very strict). Local SDXL."""
     d = _load(root)
     if rel not in d["pool"]:
         return {"ok": False, "icon": "🗂", "message": "That picture isn't in the source pool."}
+    _d, lo, hi = _range((d["pool"][rel] or {}).get("role") or "")
+    try:
+        v = round(max(lo, min(hi, float(v))), 2)
+    except (TypeError, ValueError):
+        return {"ok": False, "icon": "❓", "message": f"Strength is a number from {lo} to {hi}."}
     d["pool"][rel]["strength"] = v
     _save(root, get(root), d["pool"])
     return {"ok": True, "strength": v, "pool": pool_view(root)}
@@ -145,10 +152,11 @@ def set_strength(root, rel: str, v) -> dict:
 
 def strength(root, rel: str) -> float:
     e = _load(root)["pool"].get(rel) or {}
+    dflt, lo, hi = _range(e.get("role") or "")
     try:
-        return float(e.get("strength") or STYLE_DEFAULT)
+        return max(lo, min(hi, float(e.get("strength") or dflt)))
     except (TypeError, ValueError):
-        return STYLE_DEFAULT
+        return dflt
 
 
 def credit(root, rels: list[str], stars: int, old: int = 0) -> None:
@@ -178,7 +186,7 @@ def pool_view(root) -> list[dict]:
     d, on = _load(root), set(get(root))
     rows = [{"path": k, "role": v.get("role") or "auto", "by": v.get("by") or "", "from": v.get("from") or "",
              "why": v.get("why") or "", "props": list(v.get("props") or []), "props_checked": bool(v.get("props_checked")), "props_error": v.get("props_error") or "",
-             "strength": float(v.get("strength") or STYLE_DEFAULT),
+             "strength": float(v.get("strength") or _range(v.get("role") or "")[0]),
              "on": k in on, "avg": avg(v), "n": int(v.get("stars_n") or 0), "at": v.get("at") or 0}
             for k, v in d["pool"].items() if _ok(root, k)]
     return sorted(rows, key=lambda r: (not r["on"], -(r["at"] or 0)))

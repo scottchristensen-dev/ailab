@@ -109,3 +109,35 @@ class PoseSwitch(Edits):
         refs.set_role(root, "pictures/a.png", "pose")
         self.assertNotIn("pictures/b.png", refs.get(root))
         self.assertEqual(refs.pose_source(root), "pictures/a.png")
+
+
+class PoseStrength(Edits):
+    def test_pose_strength_range_and_default(self):
+        import tempfile
+        root = Path(tempfile.mkdtemp())
+        (root / "pictures").mkdir()
+        (root / "pictures/a.png").write_bytes(png())
+        refs.pin(root, "pictures/a.png", role="pose")
+        self.assertEqual(refs.strength(root, "pictures/a.png"), refs.POSE_DEFAULT)
+        self.assertEqual(next(x for x in refs.pool_view(root) if x["path"] == "pictures/a.png")["strength"], 0.85)
+        self.assertEqual(refs.set_strength(root, "pictures/a.png", 1.4)["strength"], 1.4)    # above the style max
+        self.assertEqual(refs.set_strength(root, "pictures/a.png", 9)["strength"], refs.POSE_MAX)
+        self.assertEqual(refs.set_strength(root, "pictures/a.png", 0.1)["strength"], refs.POSE_MIN)
+
+    def test_run_sends_pose_strength(self):
+        import tempfile
+        skel = Path(tempfile.mkdtemp()) / "skel.png"
+        skel.write_bytes(png())
+        m = PoseMCP(skeleton=str(skel))
+        self.ready = {"local/flux2-klein-4b", "local/juggernaut-xl-v9"}
+        r = self.run_(m, {"n": 1}, task="a woman dancing")
+        r.batch = None
+        self.pic(r, "pictures/pose.png")
+        o = (pose_copy.source, refs.strength)
+        pose_copy.source = lambda run: "pictures/pose.png"
+        refs.strength = lambda root, rel: 1.3
+        self.addCleanup(lambda: (setattr(pose_copy, "source", o[0]), setattr(refs, "strength", o[1])))
+        r.loop()
+        a = self.imgs(m)[0]
+        self.assertEqual((a["pose_image"], a["pose_strength"]), (str(skel), 1.3))
+        self.assertTrue(any(s.get("action") == "pose" and "at 1.30" in s["why"] for s in r.steps))

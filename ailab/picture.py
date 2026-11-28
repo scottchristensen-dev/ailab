@@ -498,9 +498,10 @@ def run(run) -> None:
     if pose_src:                                             # 🦴 mage M4: a picture's pose steers this one (local SDXL)
         sk, why = pose_copy.skeleton(run, pose_src)
         if sk:
-            run._pose_abs = sk
+            from . import refs as _Rp
+            run._pose_abs, run._pose_strength = sk, _Rp.strength(run.root, pose_src)
             dropped = [Path(x).name for x in ref_paths]
-            run._record({"action": "pose", "why": f"🦴 pose copied from {Path(pose_src).name}"
+            run._record({"action": "pose", "why": f"🦴 pose copied from {Path(pose_src).name} at {run._pose_strength:.2f}"
                          + (f" — the pose wins, so {', '.join(dropped)} {'aren’t' if len(dropped) > 1 else 'isn’t'} sent this time "
                             "(your words still describe them)"
                             if dropped else ""),
@@ -567,6 +568,8 @@ def run(run) -> None:
                     args["pose_boxes"] = run.batch["pose_boxes"]
             else:
                 args["pose_image"] = pose
+                if pose == getattr(run, "_pose_abs", "") and getattr(run, "_pose_strength", None):
+                    args["pose_strength"] = run._pose_strength          # 🦴 the slider on the Pose source
         else:
             args.pop("pose_image", None)
             args.pop("pose_images", None)
