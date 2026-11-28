@@ -196,6 +196,7 @@
   .step .hd b { flex-shrink: 0; }
   .step .hd > span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .step.err { border-color: var(--bad); }
+  .askchat { min-height: 44px; align-self: flex-start; border-color: var(--bad); margin-top: 4px; }   /* 🚨 → 💬 chat */
   .final { background: var(--calm); border-radius: var(--r); padding: 10px 12px; }
   /* ⚖️ Compare (M8) */
   .lanes { display: flex; flex-direction: column; gap: 8px; }
@@ -3120,6 +3121,24 @@ let agTimer = null;
 const ICON = { list: "📂", read: "📖", write: "📝", edit: "✏️", repo: "🔗", run: "▶️", hermes: "🔌", done: "✅", bad_reply: "↻", ask: "❓", plan: "🗺" };
 const STATE = { waiting: "⏳ Waiting", skipped: "⏭ Skipped", running: "⏳ Working", done: "✅ Done", unproven: "⚠️ Not proven", stopped: "⏹ Stopped", capped: "🧢 Hit a limit", interrupted: "⏸ Paused — Lab restarted",
                 refused: "🔒 Refused", failed: "⚠️ Failed" };
+/* 🚨 2026-11-27 (Scott, 🛠 idea #1): a 🤖 Make run that went wrong → the 💬 Lab chat with the error already typed in.
+   Nothing is sent: the chat page fills its box, Scott picks 🔒/🔓 + ⚡/💪/🧠 and taps ▶. */
+const ASK_STATES = ["failed", "unproven", "capped", "refused"];
+function askChatText(p, run, step) {
+  const cut = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+  const all = run.steps || [], errs = all.filter(s => (s.result || {}).error), bad = step || errs[errs.length - 1];
+  const line = s => `#${s.n} ${s.action} ${cut(s.path || s.cmd || s.tool || s.summary || "", 80)}${(s.result || {}).error ? " ⚠️ " + cut(s.result.error, 160) : ""}`;
+  return [`🚨 A 🤖 Make run went wrong — please look and tell me the fix.`,
+    `📁 ${p.name || p.id} · run ${run.id || "?"} · ${STATE[run.state] || run.state}`,
+    `📝 ${cut(String(run.task || "").split("\n")[0], 160)}`,
+    bad ? `⚠️ Step ${bad.n} (${bad.action}): ${cut(bad.result.error, 400)}` : null,
+    run.why ? `ℹ️ ${cut(run.why, 300)}` : null,
+    all.length ? "🔨 Last steps:\n" + all.slice(-3).map(line).join("\n") : null].filter(Boolean).join("\n").slice(0, 1800);
+}
+function askChatBtn(p, run, step) {
+  return h("button", { class: "btn askchat", type: "button", title: "Open the 💬 Lab chat with this error typed in — you pick the brain and tap ▶",
+    onclick: e => { e.stopPropagation(); location.href = "/improve#ask=" + encodeURIComponent(askChatText(p, run, step)); } }, "🚨 Ask 💬 chat about this");
+}
 /* ---------- 🎨 picture Looks (2026-11-24, Scott: "checkboxes for style/theme/mood… must not take the whole screen") ----------
    One line under the idea box: 🎨 Look: [Oil painting ✕] [Moody ✕] … [🎨 Change]. Change opens a sheet: tabs (Medium ·
    Style · Theme · Mood · Light · Colour · Camera · Era · Finish), 8 chips + Show all, search across every tab, Saved Looks.
@@ -3934,12 +3953,18 @@ function sourcePicker(p, onAdd) {
       ...ROLE_OPTS.map(([v, n]) => h("option", { value: v, selected: x.role === v }, n)));
     const rec = x.n ? ` · ${x.avg}★ ×${x.n}` : "";
     let strong = null;                                     /* 🎨 Style: how strongly its look is applied (local SDXL) */
-    if (x.role === "style") {
-      const lab = h("span", { class: "note" }), v0 = +x.strength || 0.8;
-      const word = v => v <= 0.4 ? "subtle" : v <= 0.7 ? "light" : v <= 0.95 ? "medium" : "strong";
-      const rng = h("input", { type: "range", min: "0.2", max: "1.2", step: "0.1", value: String(v0), "aria-label": `Style strength of ${x.path.split("/").pop()}`,
-        title: "How strongly this picture's look is applied — subtle keeps your Look (e.g. Photo), strong paints everything in its style" });
-      const say = v => { lab.textContent = `🎨 ${(+v).toFixed(1)} · ${word(+v)}`; };
+    /* 🦴 mage M4 live 2026-11-27: the same slider for a 🦴 Pose source — arms followed at 0.85, the stride didn't */
+    const SL = x.role === "style" ? { lo: 0.2, hi: 1.2, d: 0.8, icon: "🎨", aria: "Style strength",
+        word: v => v <= 0.4 ? "subtle" : v <= 0.7 ? "light" : v <= 0.95 ? "medium" : "strong",
+        title: "How strongly this picture's look is applied — subtle keeps your Look (e.g. Photo), strong paints everything in its style" }
+      : x.role === "pose" ? { lo: 0.4, hi: 1.5, d: 0.85, icon: "🦴", aria: "Pose strength",
+        word: v => v <= 0.6 ? "loose" : v <= 1.0 ? "guided" : v <= 1.3 ? "strict" : "very strict",
+        title: "How closely new pictures follow this pose — strict copies the legs and stride too; loose keeps only the rough shape" } : null;
+    if (SL) {
+      const lab = h("span", { class: "note" }), v0 = +x.strength || SL.d, word = SL.word;
+      const rng = h("input", { type: "range", min: String(SL.lo), max: String(SL.hi), step: "0.05", value: String(v0), "aria-label": `${SL.aria} of ${x.path.split("/").pop()}`,
+        title: SL.title });
+      const say = v => { lab.textContent = `${SL.icon} ${(+v).toFixed(2)} · ${word(+v)}`; };
       say(v0);
       const save = async () => { const r = await api("/api/refs/strength", { project: p.id, path: x.path, strength: +rng.value });
         if (r.ok) { say(r.strength); rateNotify(p.id); } else note.textContent = `${r.icon || "⚠️"} ${r.message}`; };
@@ -3950,7 +3975,7 @@ function sourcePicker(p, onAdd) {
       const pad = h("div", { class: "rngpad" }, rng);
       let st = null;
       const valAt = cx => { const b = rng.getBoundingClientRect(), f = Math.max(0, Math.min(1, (cx - b.left) / b.width));
-        return Math.round((0.2 + f * 1.0) * 10) / 10; };
+        return Math.round((SL.lo + f * (SL.hi - SL.lo)) * 20) / 20; };
       pad.addEventListener("pointerdown", e => { st = { x: e.clientX, y: e.clientY, on: false, id: e.pointerId }; });
       pad.addEventListener("pointermove", e => { if (!st || e.pointerId !== st.id) return;
         const dx = e.clientX - st.x, dy = e.clientY - st.y;
@@ -4282,6 +4307,8 @@ function agentView(wb) {
     if (run.question) steps.prepend(h("button", { class: "btn pri", type: "button", onclick: () => { askShown = ""; askPop(run); } },
       run.question.kind === "plan" ? "🗺 The plan is ready — tap to look and press Go" : "❓ The AI has a quick choice for you — tap to answer"));
     askPop(run);
+    const hasErr = run.steps.some(s => (s.result || {}).error);
+    if (ASK_STATES.includes(run.state) || (run.state === "stopped" && hasErr)) steps.append(askChatBtn(p, run));
     /* 2026-11-24: the raw step log is folded away — the list above and the picture are the main view */
     const log = h("details", { class: "steplog", open: !!store.get("steplog", false) }, h("summary", { onclick: () => store.set("steplog", !log.open) }, `🔎 Step by step (${run.steps.length})`));
     if (ml && wb) log.append(h("div", { class: "step" }, ml));
@@ -4304,7 +4331,8 @@ function agentView(wb) {
         h("div", { class: "hd" }, h("span", { class: "n" }, s.n), h("span", { "aria-hidden": "true" }, r.held ? "✋" : ICON[s.action] || "•"),
           h("b", {}, s.action), h("span", {}, line)),
         s.why ? h("div", { class: "why" }, s.why) : null,
-        s.action === "done" ? null : h("details", {}, h("summary", {}, "output"), h("pre", {}, body))));
+        s.action === "done" ? null : h("details", {}, h("summary", {}, "output"), h("pre", {}, body)),
+        r.error && run.state !== "running" ? askChatBtn(p, run, s) : null));
     });
     steps.append(log);
     const running = run.state === "running";

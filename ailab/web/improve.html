@@ -559,7 +559,13 @@ $("brainchip").onclick = async () => {   // switch brain mid-chat: cycles throug
   const order = []; for (const ty of ["controlled", "uncontrolled"]) for (const st of ["quick", "strong", "strongest"]) { const b = slotBrains(ty, st)[0]; if (b) order.push(b); }
   const cur = order.findIndex(b => C.last && b.id === C.last.brain.id); const nx = order[(cur + 1) % order.length]; if (!nx) return;
   const r = await api("/api/lchat/brain", { id: C.id, brain: nx.id }); if (r.ok) { paintChat(r.chat); say("🧠 ➜ " + nx.name); } else say("⚠️ " + (r.message || "")); };
-api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else loadChats(); });
+/* 🚨 2026-11-27: /improve#ask=<text> (the 🤖 Make "Ask 💬 chat about this" button) → a fresh chat with the error typed
+   in. Nothing is sent — Scott picks 🔒/🔓 + ⚡/💪/🧠 and taps ▶. */
+const ASK = (() => { const m = /^#ask=(.*)$/s.exec(location.hash || ""); if (!m) return "";
+  try { return decodeURIComponent(m[1]).slice(0, 2000); } catch (e) { return ""; } })();
+if (ASK) { C.id = ""; store.set("chat.id", ""); $("msgin").value = ASK; store.set("chat.draft", ASK); history.replaceState(null, "", location.pathname + location.search);
+  $("msgin").scrollIntoView({ block: "center" }); say("🚨 Error typed in 👉 pick a brain, then ▶"); }
+api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else if (ASK) { showPicker(); $("msgin").value = ASK; } else loadChats(); });
 </script>
 </body>
 </html>
