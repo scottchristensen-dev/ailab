@@ -274,9 +274,21 @@ def _pics_note(ids: list, cc: bool) -> str:
     return ("\n\n📸 Scott attached:\n" + "\n".join(out)) if out else ""
 
 
-def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics: list | None = None) -> dict:
+def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics: list | None = None, akey: str = "",
+         take=None) -> dict:
     from . import brains
     text = (text or "").strip()
+    block, files = "", []
+    if akey:                                                  # 📎 2026-11-28: docs/videos/pictures read on gandalf ($0)
+        if take is None:
+            from . import guided as GD
+            take = GD.take_files
+        try:
+            block, files = take(akey)
+        except ValueError as e:
+            raise ChatError(str(e)) from None
+        if not text and files:
+            text = "📎 " + ", ".join(f.get("name", "file") for f in files)
     if not text and pics:
         text = "📸 (see the picture)"
     if not text:
@@ -292,7 +304,8 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     t = {"n": n, "user": text, "at": time.time(), "brain_id": b["id"], "brain_name": b["name"], "engine": b["engine"],
          "state": "running", "pid": 0, "start_head": head(), "text": "", "tools": [], "todos": [], "cost": 0.0,
          "denials": [], "commits": [], "run": "", "error": "", "shots": {}, "page": c.get("page", "/"),
-         "pics": [str(i)[:12] for i in (pics or [])][:4]}
+         "pics": [str(i)[:12] for i in (pics or [])][:4],
+         "files": [f.get("name", "file") for f in files], "attach": block}
     c["turns"].append(t)
     if not c["title"]:
         c["title"] = text[:80]
@@ -308,7 +321,7 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
         out, err = d / f"turn-{n}.jsonl", d / f"turn-{n}.err"
         env = {**os.environ, "PATH": os.pathsep.join([str(Path.home() / ".npm-global/bin"), str(Path.home() / ".local/bin"),
                                                        "/usr/local/bin", "/usr/bin", "/bin"])}
-        prompt = cc_prompt(c, text) + _pics_note(t["pics"], True)
+        prompt = cc_prompt(c, text) + _pics_note(t["pics"], True) + (("\n\n" + block) if block else "")
         save(c)                                                 # keeps focus_sent
         with open(out, "w") as fo, open(err, "w") as fe:
             p = launcher(_scoped(cc_cmd(c, prompt, claude), f"ailab-chat-{cid}-{n}"),
@@ -362,7 +375,8 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
             msgs.append({"role": "user", "content": old["user"]})
             if old.get("text"):
                 msgs.append({"role": "assistant", "content": old["text"]})
-        msgs.append({"role": "user", "content": t["user"] + _pics_note(t.get("pics") or [], False)})
+        msgs.append({"role": "user", "content": t["user"] + _pics_note(t.get("pics") or [], False)
+                     + (("\n\n" + t["attach"]) if t.get("attach") else "")})
         r = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, b["provider"], b["model"], msgs, 2048,
                          task="lab:improve-chat")
         c = load(cid)
@@ -666,7 +680,7 @@ def view(app, c: dict) -> dict:
                 rv = app.agents.get(t["run"]).view()
             except Exception:                                  # noqa: BLE001
                 rv = None
-        rows.append({**{k: v for k, v in t.items() if k not in ("pid",)}, "continue": improve.continue_line(t.get("text", "")),
+        rows.append({**{k: v for k, v in t.items() if k not in ("pid", "attach")}, "continue": improve.continue_line(t.get("text", "")),
                      "spoken": spoken(t.get("text", "")) if t.get("state") != "running" and t.get("text") else "",
                      "paused_s": int(time.time() - t["paused_at"]) if t.get("paused_at") else 0,
                      "run_view": {k: rv.get(k) for k in ("state", "plan", "stage", "usd", "proved")} if rv else None})

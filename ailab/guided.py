@@ -15,13 +15,14 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate"}                                    # 🎯 guided focus 2026-11-27
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
-         "attach", "attach/remove"}                                                       # 📎 G6 files read on gandalf
+         "attach", "attach/remove",
+         "xattach", "xattach/remove", "xattach/list", "xattach/take"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
@@ -54,6 +55,16 @@ def focus_pack(focus: dict | None, tier: str = "indie") -> str:
     code, d = call("GET", "focus/pack", {"project": f["project"], "area": f.get("area") or "all", "mode": f.get("mode") or "",
                                          "tier": tier})
     return str(d.get("text") or "") if code == 200 else ""
+
+
+def take_files(key: str) -> tuple[str, list]:
+    """📎 The Lab 💬 chat's finished files → (block for the model, file list). Raises ValueError while still reading."""
+    if not key:
+        return "", []
+    code, d = call("POST", "xattach/take", None, {"key": key})
+    if code != 200:
+        raise ValueError(d.get("error") or "📎 Hermes couldn't hand over the files.")
+    return str(d.get("block") or ""), list(d.get("files") or [])
 
 
 def clean_focus(b: dict) -> dict | None:

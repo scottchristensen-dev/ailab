@@ -416,3 +416,29 @@ class GuidedFocusPack(unittest.TestCase):
         self.assertEqual(GD.clean_focus({"focus": {"project": "ailab", "area": "all", "mode": "fix", "x": 1}}),
                          {"project": "ailab", "area": "all", "mode": "fix", "label": ""})
         self.assertEqual(GD.focus_pack(None), "")
+
+
+class AttachFiles(Turns):
+    """📎 2026-11-28: files read on gandalf ride on the Lab chat message; the screen keeps only their names."""
+
+    def test_cc_gets_the_block_and_view_hides_it(self):
+        c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+        take = lambda key: ("📎 Scott attached these…\n--- file 1: idea.png (image, 1 KB) ---\nTEXT: Build a recipe tracker",
+                            [{"name": "idea.png"}])
+        with mock.patch.object(LC, "_scoped", lambda cmd, unit: cmd), \
+                mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            LC.send(self.app, c["id"], "", shooter=lambda *a: None, launcher=self.launch(commit=False), akey="lc-abc123", take=take)
+        self.assertIn("recipe tracker", self.cmd[self.cmd.index("-p") + 1])
+        t = LC.load(c["id"])["turns"][0]
+        self.assertEqual((t["user"], t["files"]), ("📎 idea.png", ["idea.png"]))
+        v = LC.view(self.app, LC.load(c["id"]))
+        self.assertNotIn("attach", v["turns"][0])
+
+    def test_still_reading_is_a_plain_error(self):
+        c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+
+        def take(key):
+            raise ValueError("📎 still reading big.pdf — send when it shows ✅")
+        with self.assertRaises(LC.ChatError):
+            LC.send(self.app, c["id"], "hi", shooter=lambda *a: None, akey="lc-abc123", take=take)
+        self.assertEqual(LC.load(c["id"])["turns"], [])

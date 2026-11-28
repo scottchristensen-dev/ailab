@@ -176,8 +176,8 @@
       <div id="attached" class="row" style="flex-wrap:wrap;gap:6px" hidden></div>
       <div class="row">
         <button class="btn pri iconbtn" id="send" type="button" title="Send">▶</button>
-        <button class="btn iconbtn" id="attachc" type="button" title="Attach a screenshot (looked at on gandalf, $0)" aria-label="Attach a screenshot">📎</button>
-        <input type="file" id="attachin" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        <button class="btn iconbtn" id="attachc" type="button" title="📎 Attach pictures, PDFs, documents, text or video — read on gandalf, $0 · or paste / drop them here" aria-label="Attach files">📎</button>
+        <input type="file" id="attachin" multiple hidden>
         <button class="btn iconbtn" id="pausec" type="button" title="Pause — it waits where it is" aria-label="Pause" hidden>⏸</button>
         <button class="btn iconbtn" id="stopc" type="button" title="Halt — stop the work" aria-label="Halt" hidden>🛑</button>
         <button class="btn iconbtn" id="buildc" type="button" title="Build it (Lab agent → ✅ Review)" hidden>🔨</button>
@@ -550,7 +550,8 @@ function roadInto(el, bar, n) {
 function turnView(c, t, last) {
   const out = [h("div", { class: "bub me" }, t.user, ...((t.pics || []).length ? [h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;margin-top:6px" },
     ...t.pics.map(id => h("img", { src: "/api/now/pic?id=" + encodeURIComponent(id), alt: "📸", loading: "lazy",
-      style: "max-width:96px;max-height:96px;border-radius:8px;object-fit:cover" })))] : []))];
+      style: "max-width:96px;max-height:96px;border-radius:8px;object-fit:cover" })))] : []),
+    ...((t.files || []).length ? [h("div", { class: "dim", style: "margin-top:4px" }, "📎 " + t.files.join(" · "))] : []))];
   const lab = h("div", { class: "bub lab" }, h("span", { class: "who2" }, (t.engine === "cc" ? "🧠" : "🧪") + " " + (t.brain_name || "")));
   if (t.todos && t.todos.length) lab.append(h("div", { class: "chips" }, ...t.todos.map(x => h("span", { class: "chip " + (x.status === "completed" ? "done" : x.status === "in_progress" ? "doing" : "left") },
     (x.status === "completed" ? "✅ " : x.status === "in_progress" ? "🔨 " : "⏳ ") + x.text))));
@@ -630,28 +631,64 @@ function paintAttached() {
 function readPic(f) {
   return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
 }
-$("attachc").onclick = () => $("attachin").click();
-$("attachin").onchange = async () => {
-  const files = [...$("attachin").files].slice(0, 4 - C.pics.length); $("attachin").value = "";
-  for (const f of files) {
-    if (f.size > 8e6) { say("⚠️ " + f.name + " is over 8 MB"); continue; }
-    say("⏳ 📸");
-    const data = await readPic(f).catch(() => "");
-    const r = data ? await api("/api/now/picture", { data, where: "lab-chat" }) : { ok: false, message: "Couldn't read it" };
-    if (!r.ok) { say("⚠️ " + (r.message || "Picture not sent")); continue; }
-    C.pics.push({ id: r.row.id, url: data }); say("📸 👁 gandalf is looking at it ($0)");   // data: — the page CSP allows no blob:
+/* 📎 2026-11-28 Scott: any file — pictures go to Claude Code as pictures (up to 4); PDFs, docs, text, video and extra
+ * pictures are read on gandalf ($0) and ride on the next message. Paste (Ctrl+V) or drop works too. */
+C.akey = store.get("chat.akey", "") || ("lc-" + Math.random().toString(36).slice(2, 12).replace(/[^a-z0-9]/g, "x")); store.set("chat.akey", C.akey);
+C.docs = []; C.docsTimer = 0;
+function paintDocs() {
+  let box = $("attachdocs");
+  if (!box) { box = h("div", { id: "attachdocs", class: "row", style: "flex-wrap:wrap;gap:6px" }); $("attached").after(box); }
+  box.hidden = !C.docs.length;
+  box.replaceChildren(...C.docs.map(f => h("span", { class: "chip2", style: "display:inline-flex;align-items:center;gap:4px;max-width:100%" },
+    (f.state === "reading" ? "⏳ " : f.state === "done" ? "✅ " : "⚠️ ") + f.name + (f.state === "reading" && f.phase ? " · " + f.phase : ""),
+    h("button", { type: "button", class: "btn", "aria-label": "Remove " + f.name, style: "min-width:44px;min-height:44px;padding:0;background:transparent;border:0",
+      onclick: async () => { const r = await api("/api/guided/xattach/remove", { key: C.akey, aid: f.id }); if (r.ok) { C.docs = r.pending; paintDocs(); } } }, "✗"))));
+  clearTimeout(C.docsTimer);
+  if (C.docs.some(f => f.state === "reading")) C.docsTimer = setTimeout(async () => {
+    const r = await api("/api/guided/xattach/list", { key: C.akey }); if (r.ok) { C.docs = r.pending; paintDocs(); } }, 2000);
+}
+async function addDoc(f) {
+  if (f.size > 45 * 1048576) return say("⚠️ " + f.name + " is over 45 MB");
+  say("⏳ 📎 " + f.name);
+  const data = await readPic(f).catch(() => "");
+  const r = data ? await api("/api/guided/xattach", { key: C.akey, name: f.name || "pasted.png", mime: f.type || "", data_b64: data }) : { ok: false, error: "Couldn't read it" };
+  if (!r.ok) return say("⚠️ " + (r.error || r.message || "Not attached"));
+  C.docs = r.pending; paintDocs(); say("📎 gandalf is reading " + (f.name || "it") + " ($0)");
+}
+async function addFiles(list) {
+  for (const f of list) {
+    const pic = /^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= 8e6 && C.pics.length < 4;
+    if (pic) await addPic(f); else await addDoc(f);
   }
   paintAttached();
-};
+}
+$("attachc").onclick = () => $("attachin").click();
+$("attachin").onchange = async () => { const files = [...$("attachin").files]; $("attachin").value = ""; await addFiles(files); };
+$("msgin").addEventListener("paste", e => {        // 📋 pasted pictures / files (pasted text stays text)
+  const fs = [...((e.clipboardData && e.clipboardData.items) || [])].filter(i => i.kind === "file").map(i => i.getAsFile()).filter(Boolean);
+  if (fs.length) { e.preventDefault(); addFiles(fs); }
+});
+const comp = document.querySelector(".composer");
+comp.addEventListener("dragover", e => { e.preventDefault(); });
+comp.addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+async function addPic(f) {
+  say("⏳ 📸");
+  const data = await readPic(f).catch(() => "");
+  const r = data ? await api("/api/now/picture", { data, where: "lab-chat" }) : { ok: false, message: "Couldn't read it" };
+  if (!r.ok) return say("⚠️ " + (r.message || "Picture not sent"));
+  C.pics.push({ id: r.row.id, url: data }); say("📸 👁 gandalf is looking at it ($0)");   // data: — the page CSP allows no blob:
+}
 async function sendMsg(text) {
-  text = String(text || "").trim(); if (!text && !C.pics.length) return say("💬 ?");
+  text = String(text || "").trim(); if (!text && !C.pics.length && !C.docs.length) return say("💬 ?");
+  if (C.docs.some(f => f.state === "reading")) return say("📎 still reading — send when it shows ✅");
+  const akey = C.docs.length ? C.akey : "";
   const pics = C.pics.map(p => p.id);
   $("send").disabled = true; say("⏳");
-  const r = C.id ? await api("/api/lchat/send", { id: C.id, text, pics }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
-    return api("/api/lchat/new", { brain: b.id, page: C.page, text, pics, focus: FB && FB.state }); })();
+  const r = C.id ? await api("/api/lchat/send", { id: C.id, text, pics, akey }) : await (async () => { const b = chosen(); if (!b) return { ok: false, message: "Pick a brain first." };
+    return api("/api/lchat/new", { brain: b.id, page: C.page, text, pics, akey, focus: FB && FB.state }); })();
   $("send").disabled = false;
   if (!r.ok) return say("⚠️ " + (r.message || "Didn't send"));
-  C.pics = []; paintAttached();
+  C.pics = []; paintAttached(); C.docs = []; paintDocs();
   say(""); $("msgin").value = ""; store.set("chat.draft", ""); paintChat(r.chat); window.scrollTo({ top: document.body.scrollHeight });
 }
 async function loadChats() {

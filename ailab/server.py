@@ -956,10 +956,11 @@ class App:
             if GD.clean_focus(b):                                 # 🎯 G6: a new chat starts with the screen's focus
                 c = LC.set_focus(c["id"], GD.clean_focus(b))
             pics = b.get("pics") if isinstance(b.get("pics"), list) else None   # 🕒 M3: 📎 on a brand-new chat too
-            if str(b.get("text") or "").strip() or pics:
-                c = LC.send(self, c["id"], str(b.get("text") or ""), pics=pics)
+            if str(b.get("text") or "").strip() or pics or b.get("akey"):
+                c = LC.send(self, c["id"], str(b.get("text") or ""), pics=pics, akey=str(b.get("akey") or ""))
         elif what == "send":
-            c = LC.send(self, cid, str(b.get("text") or ""), pics=b.get("pics") if isinstance(b.get("pics"), list) else None)
+            c = LC.send(self, cid, str(b.get("text") or ""), pics=b.get("pics") if isinstance(b.get("pics"), list) else None,
+                        akey=str(b.get("akey") or ""))
         elif what == "stop":
             r = LC._build_run(self, LC.load(cid))
             if r:
@@ -1947,7 +1948,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return
             n = int(self.headers.get("Content-Length") or 0)
             p = urlparse(self.path).path
-            if n > (MAX_ATTACH_BODY if p == "/api/guided/attach" else MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture", "/api/picture/mask", "/api/guided/picture", "/api/guided/hear") else MAX_BODY):
+            if n > (MAX_ATTACH_BODY if p in ("/api/guided/attach", "/api/guided/xattach") else MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture", "/api/picture/mask", "/api/guided/picture", "/api/guided/hear") else MAX_BODY):
                 return self._send(413, {"ok": False, "code": "too_big"})
             if (self.headers.get("Origin") and urlparse(self.headers["Origin"]).netloc != self.headers.get("Host")) \
                     or self._foreign():
