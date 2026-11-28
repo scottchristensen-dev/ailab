@@ -2563,7 +2563,22 @@ function startView() {
   /* 👉 your-turn glow: one thing at a time. A link can point at a row: …8850/#yours=reject:<id> | apply:<id> | held */
   function yours(on, ...els) { els.filter(Boolean).forEach(e => e.classList.toggle("yours", !!on)); }
   function yoursWanted() { const m = /yours=(reject|apply|held)(?::([\w-]+))?/.exec(location.hash || ""); return m ? { what: m[1], id: m[2] || "" } : null; }
+  /* 🗑 2026-11-28: a delete gets its own plain card — no pictures, no "what changed" diff, says where it goes */
+  function delCard(x, cf, ...controls) {
+    const p = x.plain || {}, name = x.target.split("/").pop();
+    const lines = [h("div", {}, "🗑 ", h("b", {}, "Delete: "), name)];
+    if (p.where) lines.push(h("div", {}, "📍 ", h("b", {}, "Folder: "), p.where));
+    if (p.what && !/^Delete \d+ file/.test(p.what)) lines.push(h("div", {}, "💬 ", h("b", {}, "Why: "), p.what));
+    lines.push(h("div", {}, "♻️ ", "Goes to the Lab trash (approvals/trash) for 30 days — not gone for good."));
+    if (x.moved) lines.push(h("div", { class: "warn" }, "🔀 The file changed after this was asked — Delete will refuse. Reject it and ask again."));
+    return h("div", { class: "chg" },
+      h("div", { class: "hd" }, h("span", { "aria-hidden": "true" }, "🗑"), h("b", {}, `Delete ${name}?`)),
+      h("div", { class: "plain" }, ...lines),
+      h("details", {}, h("summary", {}, "📄 What's in it now"), h("div", { class: "path" }, `${x.target} · from ${x.project}`), diffPre(x.diff || x.preview)),
+      h("div", { class: "runbar" }, cf, ...controls));
+  }
   function heldCard(x, cf, ...controls) {
+    if (x.kind === "delete") return delCard(x, cf, ...controls);
     const p = x.plain || {};
     const who = x.guarded === "ailab" ? "🛡 the Lab itself" : x.guarded === "hermes" ? "🛡 Hermes" : "✋ a real file";
     const lines = [];
@@ -2589,8 +2604,8 @@ function startView() {
         okB = h("button", { class: "btn pri", onclick: async () => {
           if (x.guarded) note.textContent = "🧪 testing it in a safe copy first — can take a few minutes…";
           const a = await api("/api/review/apply", { id: x.id, sha: x.sha, confirm: cf.value });
-          note.textContent = guardMsg(a) || (a.ok ? `✅ written${a.backup ? " (old copy kept)" : ""}` : `${a.icon || "⚠️"} ${a.message}`); if (a.ok) setTimeout(loadHeld, 700);
-        } }, "✅ Apply"),
+          note.textContent = guardMsg(a) || (a.ok ? (a.deleted ? "🗑 moved to trash (30 days)" : `✅ written${a.backup ? " (old copy kept)" : ""}`) : `${a.icon || "⚠️"} ${a.message}`); if (a.ok) setTimeout(loadHeld, 700);
+        } }, x.kind === "delete" ? "🗑 Delete it" : "✅ Apply"),
         noB = h("button", { class: "btn", onclick: async () => {
           const a = await api("/api/review/reject", { id: x.id }); note.textContent = a.ok ? "✗ rejected (kept, not deleted)" : `⚠️ ${a.message}`; if (a.ok) setTimeout(loadHeld, 700);
         } }, "✗ Reject"), note);
