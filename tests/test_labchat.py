@@ -485,3 +485,25 @@ class Consolidate(Turns):
             LC.consolidate(self.app, "", BR.find(self.app.lab, "cc"))
         with self.assertRaises(LC.ChatError):
             LC.consolidate(self.app, "nothing-here", BR.find(self.app.lab, "cc"))
+
+
+class ContinueFrom(Consolidate):
+    """➡️ 2026-11-28: a turn's continue line → fresh chat seeded with that turn, already read."""
+
+    def test_continue_seeds_new_chat(self):
+        c = self._chat("ailab", "fix guided", "all done\ncontinue: continue guided from the 2026-11-28 handoff")
+        nc = LC.continue_from(c["id"], 1)
+        self.assertNotEqual(nc["id"], c["id"])
+        self.assertIn("all done", nc["context"])
+        self.assertIn("fix guided", nc["context"])
+        self.assertEqual(nc["continued_from"], c["id"])
+        self.assertEqual(nc["focus"]["project"], "ailab")
+        self.assertEqual(nc["brain"]["engine"], "cc")
+        self.assertTrue(nc["continue_phrase"])
+
+    def test_continue_needs_a_reply(self):
+        c = self._chat("ailab", "hi")
+        with self.assertRaises(LC.ChatError):
+            LC.continue_from(c["id"], 1)
+        with self.assertRaises(LC.ChatError):
+            LC.continue_from(c["id"], 9)

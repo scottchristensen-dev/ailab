@@ -987,6 +987,8 @@ class App:
         elif what == "focus":                                     # 🎯 G6: project ▸ area ▸ mode for this chat
             from . import guided as GD
             c = LC.set_focus(cid, GD.clean_focus(b))
+        elif what == "continue":                                  # ➡️ 2026-11-28: handoff → fresh seeded chat
+            c = LC.continue_from(cid, int(b.get("n") or 0))
         elif what == "consolidate":                               # 🔄 2026-11-28: many chats on a project → one
             c = LC.consolidate(self, str(b.get("project") or ""), BR.find(self.lab, str(b.get("brain") or "")),
                                str(b.get("page") or "/"))

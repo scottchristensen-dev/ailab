@@ -473,6 +473,22 @@ def consolidate(app, project: str, brain: dict, page: str = "/") -> dict:
     return save(nc)
 
 
+def continue_from(cid: str, n: int) -> dict:
+    """➡️ 2026-11-28: a turn that ended with a continue line → a fresh chat with that turn as pre-read context."""
+    c = load(cid)
+    t = next((x for x in c["turns"] if x.get("n") == n), None)
+    if not t or not t.get("text"):
+        raise ChatError("Nothing to continue from on that message.")
+    if t.get("state") == "running":
+        raise ChatError("⏳ Wait for this message to finish first.")
+    phrase = improve.continue_line(t["text"]) or ""
+    nc = new(c["brain"], c.get("page") or "/")
+    nc.update(title=("➡️ " + phrase)[:80] if phrase else "➡️ continued", focus=c.get("focus"),
+              context=f"Scott asked: {t.get('user', '')[:1500]}\n\nThe last chat ended with:\n{t['text'][:10000]}",
+              context_note=f"📝 Handoff from chat {cid} — already read", continue_phrase=phrase, continued_from=cid)
+    return save(nc)
+
+
 _finish_lock = threading.Lock()
 
 
