@@ -173,10 +173,8 @@ class RouteM3(Route):
         m = LocalMCP(models=ALL); r = self.go(m, "a fox in snow\nLook: Photo")
         self.assertEqual(self._made(m)[0]["speed"], "fast")
         self.assertTrue(any("⚡ fast" in s.get("why", "") for s in r.steps), [s.get("why") for s in r.steps])
-        m = LocalMCP(models=ALL); r = self.go(m, "a fox in snow\nLook: Anime")     # 🎨 M7 A/B: ⚡ cracks the anime model
-        if "illustrious" in self._made(m)[0]["model"]:
-            self.assertEqual(self._made(m)[0]["speed"], "full")
-            self.assertTrue(any("anime model" in s.get("why", "") for s in r.steps))
+        m = LocalMCP(models=ALL); r = self.go(m, "a fox in snow\nLook: Anime")     # Illustrious ⚡ = its own clean preset (Hermes)
+        self.assertEqual(self._made(m)[0]["speed"], "fast")
 
     def test_cfg_full_and_venice_gets_no_speed(self):
         m = LocalMCP(models=ALL); self.go(m, "a fox in snow\nLook: Anime", cfg={"picture_speed": "full"})

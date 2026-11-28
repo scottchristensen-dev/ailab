@@ -588,12 +588,6 @@ def run(run) -> None:
             args.pop("style_weight", None)
         if pmodel.startswith("local/"):
             args["speed"] = "full" if args.get("reference_images") else speed      # ⚡ 8 steps washes a source out
-            if args["speed"] == "fast" and "illustrious" in pmodel and not bt.get("quick"):   # 🎨 M7 A/B 2026-11-28
-                args["speed"] = "full"
-                if not getattr(run, "_ill_full_said", False):
-                    run._ill_full_said = True
-                    run._record({"action": "route", "why": "🎨 full steps on the anime model — ⚡ fast cracks busy scenes there (about 12 s more)",
-                                 "result": {"speed": "full", "model": pmodel}, "usd": 0.0})
         else:
             args.pop("speed", None)
         pose = (getattr(run, "batch", None) or {}).get("pose_abs") or getattr(run, "_pose_abs", "")   # 🏃 / 🦴 skeleton

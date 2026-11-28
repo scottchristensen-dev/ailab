@@ -105,23 +105,3 @@ class Sheet(Edits):
         with self.assertRaises(ValueError):
             batch.contact_sheet(r.root, [], "")
 
-
-class AnimeFull(Edits):
-    def test_illustrious_goes_full_unless_quick(self):
-        from ailab import picture_route
-        o = picture_route.plan
-        picture_route.plan = lambda run, look, style, vm, forced: {"kind": "anime", "first": "local",
-                                                                   "models": ["local/illustrious-xl-v0.1"]}
-        self.addCleanup(lambda: setattr(picture_route, "plan", o))
-        self.ready = {"local/illustrious-xl-v0.1"}
-        m = RefMCP()
-        r = self.run_(m, {"n": 2, "dial": 10})
-        r.cfg["picture_speed"] = "fast"
-        r.loop()
-        self.assertEqual({x["speed"] for x in self.imgs(m)}, {"full"})
-        self.assertEqual(sum("anime model" in s.get("why", "") for s in r.steps), 1)
-        m2 = RefMCP()
-        r2 = self.run_(m2, {"n": 2, "dial": 10, "quick": True})
-        r2.cfg["picture_speed"] = "fast"
-        r2.loop()
-        self.assertEqual({x["speed"] for x in self.imgs(m2)}, {"fast"})
