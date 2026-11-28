@@ -9,9 +9,9 @@
   var CSS = ".fbar{display:grid;gap:8px}" +
     ".fbar .fb-sum{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fbar .fb-sum b{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}" +
     ".fbar select,.fbar input{font:inherit;font-size:17px;color:var(--text);background:var(--panel2,var(--bg));border:1px solid var(--line,var(--border));" +
-      "border-radius:10px;padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}" +
+      "border-radius:10px;padding:10px 12px;min-height:36px;width:100%;box-sizing:border-box}" +
     ".fbar .fb-list{display:grid;gap:4px;max-height:36vh;overflow-y:auto}" +
-    ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:17px;color:var(--text);min-height:44px;padding:6px 12px;border-radius:10px;" +
+    ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:17px;color:var(--text);min-height:34px;padding:4px 10px;border-radius:10px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer;text-align:left;overflow-wrap:anywhere}" +
     ".fbar .fb-chip{border-radius:999px;text-align:center}" +
     ".fbar [aria-pressed=true]{border-color:var(--accent);background:var(--calm,var(--card));font-weight:600}" +
@@ -19,7 +19,7 @@
     ".fbar .fb-row{display:flex;gap:6px;flex-wrap:wrap}.fbar .fb-row>*{flex:1 1 120px}" +
     ".fbar .fb-note{color:var(--dim,var(--text-2));font-size:.95em}" +
     ".fb-starts{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fb-starts::-webkit-scrollbar{display:none}" +
-    ".fb-starts .fb-chip{flex:0 0 auto;font:inherit;font-size:16px;color:var(--text);min-height:44px;padding:6px 12px;border-radius:999px;" +
+    ".fb-starts .fb-chip{flex:0 0 auto;font:inherit;font-size:16px;color:var(--text);min-height:34px;padding:4px 10px;border-radius:999px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer}";
   function rd(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function wr(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
