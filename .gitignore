@@ -9,3 +9,9 @@ keys.env
 ledger.json*
 cache/
 _to_delete/
+
+# gate1 2026-11-28
+tmp/
+Claude outputs/
+docs/_*.jpg
+pkcs11.txt
