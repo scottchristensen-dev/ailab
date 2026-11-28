@@ -45,8 +45,10 @@ def tap(sel: str, i: int = 0, label: str = "") -> bool:
     if not isinstance(last, list):
         return check(f"tap {label or sel}", False, "not on screen")
     x, y, w, h, dpr, ih = last
-    hidden = ev(f"(()=>{{const e={q}, b=e.getBoundingClientRect(), f=document.querySelector('footer').getBoundingClientRect();"
-                f" return e.closest('footer') ? false : b.y + b.height/2 > f.y}})()")
+    hidden = ev(f"(()=>{{const e={q}, b=e.getBoundingClientRect(), ft=document.querySelector('footer');"
+                f" if (!ft || e.closest('footer') || getComputedStyle(ft).position !== 'fixed') return false;"
+                f" return b.y + b.height/2 > ft.getBoundingClientRect().y}})()")
+    hidden = hidden is True                                  # an eval error is not "hidden" (2026-11-28: Improve has no footer)
     if hidden:
         return check(f"tap {label or sel}", False, "hidden behind the bottom bar")
     xd, yd = round((x + w / 2) * dpr), round(top - (ih - (y + h / 2)) * dpr)          # top = WebView bottom here
@@ -66,7 +68,8 @@ def tap_until(sel: str, i: int, label: str, done: str) -> bool:
     return bool(ev(done))
 
 LAYOUT = """(()=>{const s=[...document.querySelectorAll('button,select,textarea,input,a.ib,label.btn')].filter(e=>e.offsetParent);
-  const small=s.filter(e=>{const b=e.getBoundingClientRect();return b.height<44||b.width<44}).map(e=>(e.id||e.textContent||'').trim().slice(0,20));
+  const big=e=>{const b=e.getBoundingClientRect();return b.height>=44&&b.width>=44};
+  const small=s.filter(e=>!big(e)&&!(/^(radio|checkbox)$/.test(e.type)&&e.closest('label')&&big(e.closest('label')))).map(e=>(e.id||e.textContent||'').trim().slice(0,20));
   return {w:innerWidth, sw:document.documentElement.scrollWidth, font:parseFloat(getComputedStyle(document.body).fontSize), small}})()"""
 
 
