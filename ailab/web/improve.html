@@ -586,7 +586,10 @@ function turnView(c, t, last) {
   if (t.run_view) { const rv = t.run_view; lab.append(h("p", {}, "🔨 " + ((rv.stage && (rv.stage.icon + " " + rv.stage.text)) || rv.state)),
     h("a", { class: "btn", href: "/", style: "display:inline-flex;justify-content:center;text-decoration:none" }, "✅ Review")); }
   if (t.continue) lab.append(h("div", { class: "contbox" }, h("span", {}, "🏁 ➜ 📋"), h("code", {}, t.continue),
-    h("button", { type: "button", class: "btn pri", onclick: () => copy(t.continue, "📋 ✔") }, "📋 Copy")));
+    h("button", { type: "button", class: "btn pri", onclick: () => copy(t.continue, "📋 ✔") }, "📋 Copy"),
+    h("button", { type: "button", class: "btn", title: "➡️ Continue in a fresh chat with this handoff already read",
+      onclick: async () => { const r = await api("/api/lchat/continue", { id: c.id, n: t.n });
+        if (!r.ok) { say("⚠️ " + (r.message || "Could not continue.")); return; } paintChat(r.chat); say("➡️ New chat — the handoff is already read."); } }, "➡️ Continue")));
   if (t.cost) lab.append(h("span", { class: "who2" }, "$" + Number(t.cost).toFixed(3)));
   out.push(lab); return out;
 }
