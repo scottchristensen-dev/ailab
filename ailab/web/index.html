@@ -4331,7 +4331,7 @@ function agentView(wb) {
   /* ⚡ M7 (2026-11-28): a quick look at fast steps, then 🎨 remake the ones he ticks at full (same words + seed) */
   const bQuick = h("input", { type: "checkbox", id: "agbatchquick", "aria-describedby": "agbatchquickhelp" });
   bQuick.checked = !!store.get("batchquick", false);
-  const bQuickRow = h("label", { class: "bquick", title: "Fast steps first (cracked texture on busy scenes is normal) — tick the ones you like, then 🎨 Remake them at full" },
+  const bQuickRow = h("label", { class: "bquick", title: "Fast steps first (Illustrious: same picture as the full one; other models can look rough on busy scenes) — tick the ones you like, then 🎨 Remake them at full" },
     bQuick, " ⚡ Quick look first ", h("span", { class: "note", id: "agbatchquickhelp" }, "— remake the ones you like at full"));
   const batchRow = h("div", { class: "batchrow", id: "agbatch", hidden: true },
     h("label", { class: "bcount" }, "🎛 How many ", bCount),
@@ -4506,10 +4506,24 @@ function agentView(wb) {
     if (!a.ok) { status.textContent = `${a.icon || "⚠️"} ${a.message || "Could not continue — start a new run."}`; return; }
     store.set("agrun." + p.id, a.run.id); paint(a.run);
   }
+  let pollLost = 0;                                      /* 🔌 2026-11-28 live: a Lab restart mid-run froze the page on "⏳ Working" */
   async function poll() {
     const id = store.get("agrun." + p.id, null); if (!id || !(view === "agent" || (wb && view === "start"))) return;
-    const r = await api(`/api/agent/run?id=${encodeURIComponent(id)}`);
-    if (!r.ok) { store.set("agrun." + p.id, null); status.textContent = ""; return; }
+    let r;
+    try { r = await api(`/api/agent/run?id=${encodeURIComponent(id)}`); }
+    catch (e) { r = { ok: false, status: 0 }; }
+    if (!r.ok && (r.status === 0 || r.status >= 500)) {   /* the Lab isn't answering: keep asking, say so */
+      pollLost += 1;
+      status.textContent = pollLost < 60 ? `🔌 The Lab isn't answering (it may be restarting) — checking again… ${pollLost * 2} s`
+                                         : "🔌 The Lab stopped answering for 2 minutes — on gandalf: systemctl --user status ailab, then reload this page";
+      clearTimeout(agTimer); if (pollLost < 60) agTimer = setTimeout(poll, 2000); return;
+    }
+    const wasLost = pollLost; pollLost = 0;
+    if (!r.ok) {
+      store.set("agrun." + p.id, null);
+      status.textContent = wasLost ? "🔄 The Lab restarted and this run was lost — pictures already made are in 📚 Library; press ▶ Start to make the rest" : "";
+      return;
+    }
     if (r.spend) { S.spend = r.spend; paintBar(); }
     paint(r.run);
   }
