@@ -381,7 +381,9 @@ def _motion(run, rec: dict, bs: list[dict], cast: list[dict], host: dict, notes:
         if x["k"] not in drivers:
             continue
         try:
-            q = run.lab.mcp.call("video_quote", {"model": model, "duration": f"{x['seconds']}s"})
+            q = run.lab.mcp.call("video_quote", {"model": model, "duration": f"{x['seconds']}s",   # Kling prices from the clip
+                                                 "image_b64": base64.b64encode((root / x["still"]).read_bytes()).decode(),
+                                                 "video_b64": base64.b64encode((root / drivers[x["k"]]).read_bytes()).decode()})
             quotes[x["k"]] = (float(q.get("usd") or 0), float(q.get("today_usd") or 0), float(q.get("daily_cap") or 5))
         except Exception as e:                                   # noqa: BLE001
             if _hard(e):
