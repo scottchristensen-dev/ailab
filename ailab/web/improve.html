@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<script src="/term-mode.js?v=5"></script>
+<script src="/term-mode.js?v=6"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -561,6 +561,7 @@ function turnView(c, t, last) {
     if (t.text) lab.append(md(t.text)); lab.append(h("div", { class: "dots", "aria-label": "working" }, h("span"), h("span"), h("span"))); }
   else {
     if (t.text) lab.append(md(t.text));
+    if (last && t.text && HT && window.HermesTerm) { const tc = HermesTerm.chips(t.text, HT); if (tc) lab.append(tc); }   // ⌨️ T4: tap = into the box · ⚠ path check
     if (t.error) lab.append(h("p", {}, (t.state === "stopped" ? "🛑 " : "⚠️ ") + t.error));
     if (t.state === "stopped" && !t.error) lab.append(h("p", {}, "🛑"));
     const ch = last ? choicesOf(t.text) : [];

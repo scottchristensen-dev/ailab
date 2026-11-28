@@ -30,7 +30,7 @@
     '.ht-tog[aria-pressed="true"]{background:#2f4a3a;border-color:#7fb08f;color:#e8f3ea}' +
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
     '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}' +
-    '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
+    '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys>button{flex:1 1 0!important;min-width:40px!important;padding:0 4px!important}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
     '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 auto!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
@@ -370,11 +370,14 @@
     });
     return got.slice(0, 4);
   }
+  var PCACHE = {};
   function checkPaths(cs, rows, inst) {
     if (!inst || !inst.paths) return;
     var all = [], at = cs.map(function (c) { var ps = pathsIn(c); ps.forEach(function (p) { if (all.indexOf(p) < 0) all.push(p); }); return ps; });
     if (!all.length) return;
-    inst.paths(all).then(function (res) {
+    var ck = all.join('\n'), hit = PCACHE[ck];                   /* replies redraw on every poll — ask gandalf once per 30 s */
+    if (!hit || Date.now() - hit.t > 30000) { hit = PCACHE[ck] = { t: Date.now(), p: inst.paths(all) }; hit.p.catch(function () { delete PCACHE[ck]; }); }
+    hit.p.then(function (res) {
       var by = {}; res.forEach(function (r) { by[r.p] = r; });
       at.forEach(function (ps, i) {
         var bad = ps.map(function (p) { return by[p]; }).filter(function (r) { return r && !r.ok; });
