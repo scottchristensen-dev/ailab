@@ -37,7 +37,7 @@ class Picks(Edits):
     def test_set_picks(self):
         root = Path(tempfile.mkdtemp())
         r = loras.set_picks(root, [{"name": "a.safetensors", "strength": 9}, {"name": "../x.safetensors"}, {"name": "b.pt"}])
-        self.assertEqual(r["picks"], [{"name": "a.safetensors", "strength": 1.5}])
+        self.assertEqual(r["picks"], [{"name": "a.safetensors", "strength": 3.0}])
         self.assertEqual(loras.picks(root), r["picks"])
         self.assertFalse(loras.set_picks(root, [{"name": f"{i}.safetensors"} for i in range(4)])["ok"])
 

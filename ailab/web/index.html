@@ -3512,8 +3512,11 @@ function loraPicker(p) {
       list.replaceChildren(...inst.map(r => {
         const on = picks.find(x => x.name === r.name);
         const box = h("input", { type: "checkbox", checked: !!on, "aria-label": `Use ${r.title || r.name}` });
-        const lab = h("span", { class: "note" }), v0 = on ? +on.strength : 0.8;
-        const rng = h("input", { type: "range", min: "0", max: "1.5", step: "0.05", value: String(v0), disabled: !on, "aria-label": `Strength of ${r.name}` });
+        /* per-kind range + start (M5 A/Bs 2026-11-27): detail −3…3 from 1 · painting 0…1.5 from 0.7 · shading/other from 0.8 */
+        const lo = r.strength_min ?? 0, hi = r.strength_max ?? 1.5, d0 = r.strength_default ?? 0.8;
+        const lab = h("span", { class: "note" }), v0 = on ? +on.strength : d0;
+        const rng = h("input", { type: "range", min: String(lo), max: String(hi), step: "0.05", value: String(v0), disabled: !on, "aria-label": `Strength of ${r.name}`,
+          title: r.kind === "detail" ? "Below 0 = simpler, above 0 = more detail" : `Starts at ${d0} for a ${r.kind || "style"} LoRA` });
         const say = v => { lab.textContent = `${(+v).toFixed(2)}`; };
         say(v0);
         box.onchange = () => {
@@ -3527,7 +3530,7 @@ function loraPicker(p) {
         return h("div", { class: "loraitem", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:48px;border-bottom:1px solid var(--line,#444);padding:4px 0" },
           h("label", { style: "display:flex;gap:8px;align-items:center;min-height:44px;flex:1 1 220px" }, box,
             h("span", {}, h("b", {}, r.title || r.name), h("div", { class: "note" },
-              `${r.base} · ${r.mb} MB${r.triggers && r.triggers.length ? " · 🔑 " + r.triggers.slice(0, 3).join(", ") : ""}${r.artist_style ? " · 🎨 artist style — never client work" : r.client_ok ? "" : " · personal use only"}`))),
+              `${r.kind ? r.kind + " · " : ""}${r.base} · ${r.mb} MB${r.triggers && r.triggers.length ? " · 🔑 " + r.triggers.slice(0, 3).join(", ") : ""}${r.artist_style ? " · 🎨 artist style — never client work" : r.client_ok ? "" : " · personal use only"}`))),
           h("span", { class: "rngpad", style: "display:flex;gap:6px;align-items:center" }, rng, lab),
           /* 🎨 Scott 2026-11-27: he marks a LoRA that copies an artist's style → Hermes never uses it on client work */
           h("label", { class: "note", style: "display:flex;gap:6px;align-items:center;min-height:44px", title: "Copies an artist's style — never used for client work" },

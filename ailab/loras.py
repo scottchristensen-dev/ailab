@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 MAX = 3
-S_MIN, S_MAX, S_DEFAULT = 0.0, 1.5, 0.8
+S_MIN, S_MAX, S_DEFAULT = -3.0, 3.0, 0.8        # Hermes clamps each LoRA to its own kind's range (detail −3…3, others 0…1.5)
 FOR_BASE = {"illustrious": ["local/illustrious-xl-v0.1"], "pony": ["local/pony-v6-xl"],
             "sdxl": ["local/juggernaut-xl-v9", "local/sdxl-base-1.0", "local/lustify-sdxl"]}
 SDXL_IDS = ("illustrious", "pony", "juggernaut", "sdxl-base", "lustify")
