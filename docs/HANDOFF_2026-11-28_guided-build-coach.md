@@ -36,10 +36,21 @@ a 1-click button / command starts it, and an animation shows build progress. **P
 - Note: the live chat in 20261128-427670ee is planning DRM circumvention (StreamFab-style). Not helped; 🚀 would hand it
   to Claude Code, which refuses that work.
 
+## Added 04:50 — 🔍 review before 🚀 + ✅ ↩ 📱 after (Scott: "2+3")
+- **hermes `fd516a43`** — `forge/chat/review.py`: build prompt → local `qwen3.5:9b` (env HERMES_REVIEW_MODEL) gap check +
+  fresh eyes (JSON form, ≤3 gaps, ≤3 must-not-break). Gaps → a `kind: review` message with ⭐ "Answer the gaps first" /
+  "Build anyway" (BUILD_WORDS/FORCE_WORDS → skips review, uses the held prompt). Model down → notice, build goes on.
+  `buildrun.summary/merge/undo/touch/touch_state`: merge `--no-ff` into the repo's current branch, refused if the build's
+  files have uncommitted edits (other sessions), conflict → `merge --abort`; undo = `revert -m 1`; touch = run
+  `tools/*touch*.py` from the diff (repo after merge, else worktree), detached, rc file. Routes `POST /iris/chat/build/
+  merge|undo|touch {bid,id}`. forge/chat **79 passed** (merge/undo/touch on a real temp git repo).
+- **ailab `6afc015`** — finished card: 📊 stat, 📄 files, 📝 handoff head, ✅ Merge / ↩ Undo (2 taps each), 📱 Touch test +
+  result tail, restart line to copy; "Your OK" pulses until merged. Rendered at phone size, no page errors.
+
 ## Owed (gandalf)
 ```
-systemctl --user restart iris-receiver ailab     # again after 8d26ba43 / 03cb241
-ollama list | grep 'qwen3.5:4b'                   # the fill-in model must be pulled
+systemctl --user restart iris-receiver ailab     # again after the 04:50 commits
+ollama list | grep -E 'qwen3.5:(4b|9b)'            # fill-in (4b) + review (9b) models must be pulled
 cd ~/hermes && python3 -c "from forge.chat import buildrun as B; print(B.checks() or 'ready to build')"
 ```
 - Live: chat in Guided with 🎯 on ailab → readiness climbs → 🚀 → card animates → branch + handoff.
