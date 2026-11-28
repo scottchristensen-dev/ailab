@@ -45,11 +45,14 @@ def main() -> int:
     if not check("Lab page open", wait_for("!!document.querySelector('#back') && typeof go === 'function'", 30), ev("location.href")):
         return G.report()
     # open the failed run in the Make pane (same keys the page itself writes when you pick a run chip)
-    ev(f"""(() => {{ store.set('project', {json.dumps(PID)}); store.set('wbtab', 'agent'); store.set('steplog', true);
+    # freshgo=0 first: a left-over 🚪 clean-slate flag makes render() press 🆕 New, which clears agrun.<pid> (live 2026-11-27)
+    ev(f"""(() => {{ store.set('freshgo', 0); store.set('project', {json.dumps(PID)}); store.set('wbtab', 'agent'); store.set('steplog', true);
         store.set('agrun.' + {json.dumps(PID)}, {json.dumps(RUN)}); trail = []; view = 'start'; render(); return 1; }})()""")
     n = wait_for("document.querySelectorAll('.askchat').length", 30)
     G.shot("01-run")
-    if not check("🚨 buttons show on the failed run", isinstance(n, int) and n >= 2, f"{n} found (want final + red step)"):
+    if not check("🚨 buttons show on the failed run", isinstance(n, int) and n >= 2, f"{n} found (want final + red step) · " + json.dumps(
+            ev(f"({{view, agrun: store.get('agrun.' + {json.dumps(PID)}), status: (document.getElementById('agstatus') || {{}}).textContent, "
+               "steps: document.querySelectorAll('.step').length})"), ensure_ascii=False)):
         return G.report()
     for i, name in ((0, "final area"), (n - 1, "red step in 🔎")):
         m = ev(MEASURE % i)
