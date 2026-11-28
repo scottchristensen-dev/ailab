@@ -522,12 +522,14 @@
     const sc = Math.min(r.width / im.naturalWidth, r.height / im.naturalHeight), w = im.naturalWidth * sc, h = im.naturalHeight * sc;
     return { r, w, h, left: (r.width - w) / 2 };
   }
+  let lastPtr = '';
+  $('wimg').addEventListener('pointerdown', e => { lastPtr = e.pointerType; });   /* emulators report pointer:fine — trust the real event */
   $('wimg').onclick = e => {
     const g = geom(); if (!g) return;
     const x = (e.clientX - g.r.left - g.left) / g.w, y = (e.clientY - g.r.top) / g.h;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     pendingMark = { x, y }; $('wnote').hidden = false; $('wnotetext').value = '';
-    if (matchMedia('(pointer:fine)').matches) $('wnotetext').focus(); else $('wnote').scrollIntoView({ block: 'nearest' });
+    if (lastPtr === 'mouse') $('wnotetext').focus(); else $('wnote').scrollIntoView({ block: 'nearest' });   /* a finger gets no keyboard pop-up */
   };
   $('wnoteno').onclick = () => { pendingMark = null; $('wnote').hidden = true; };
   $('wnoteok').onclick = async () => { if (!pendingMark) return;

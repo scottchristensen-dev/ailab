@@ -114,6 +114,8 @@ def main() -> int:
     shot("03-picture")
     tap("#wimg", label="the picture")
     check("mark note opens on touch", wait_for("!document.getElementById('wnote').hidden", 5), "")
+    check("no keyboard pop-up on a finger tap", ev("document.activeElement && document.activeElement.id") != "wnotetext",
+          ev("document.activeElement && document.activeElement.id"))
     tap("#wnoteok", label="📍 Mark")
     check("mark listed + dot drawn", wait_for("document.querySelectorAll('#wmarks div').length===1 && document.querySelectorAll('.dot').length===1", 10),
           ev("document.getElementById('wmarks').innerText"))
