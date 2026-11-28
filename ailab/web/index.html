@@ -568,6 +568,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   <select class="projsel" id="projsel" title="Project"></select>
   <button class="ib" id="projnew" title="New project" aria-label="New project">➕</button>
   <button class="ib" id="libtop" title="📚 Library — everything you've made, in every project" aria-label="Library — everything you've made">📚</button>
+  <button class="ib" id="memtop" title="🧠 Memory — what every chat knows about you, 🌙 Reflector proposals, 🕒 Now" aria-label="Memory">🧠</button>
   <a class="ib" id="crafttop" href="/craft" title="📓 Craft Book — what the Lab has learned makes your pictures, clips and stories come out right" aria-label="Craft Book" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">📓</a>
   <a class="ib" id="guidedtop" href="/guided" title="🧭 Guided — say what you want made; it walks the steps and waits for your ✋" aria-label="Guided" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧭</a>
   <a class="ib" id="looptop" href="/loop" title="🔁 Loop — make it with Hermes + the Lab, rate it, it learns" aria-label="Creative Loop" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🔁</a>
@@ -647,6 +648,7 @@ function setTheme(t) {
 }
 $("#settings").onclick = () => go("settings");
 $("#libtop").onclick = () => go("library");
+$("#memtop").onclick = () => go("memory");          /* 🌙 Mind M5 (2026-11-27, Scott: "can't find memory or reflector") */
 $("#spend").onclick = () => { const c = S && S.mode === "connected", sp = (S && S.spend) || {};
   navNote(`${c ? "🔌 Connected to Hermes — one budget" : "🏝 Standalone — own keys"} · 💲 ${sp.today_usd != null ? "$" + sp.today_usd.toFixed(2) + " of $" + (sp.cap_usd || 0).toFixed(2) + " today" : "spend unknown"}`); };
 $("#theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -5013,6 +5015,7 @@ function render() {
   S = r; paintBar();
   /* 2026-11-25 (Scott, pick 2A): every open starts at 🚪 Continue / Pick / New — then a clean slate */
   view = "welcome"; render();
+  if (/^#(memory|reflector)$/.test(location.hash || "")) go("memory");   /* 🧠 direct link: /#memory */
   if (/yours=/.test(location.hash || "")) openYours();   /* 👉 a #yours= link: skip 🚪 and land on the glowing button */
 })();
 </script>
