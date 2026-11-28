@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, edits, eyes, handles, looks, memory, picture_route, pose_copy, scene, tag_prompt
+from . import creation, edits, eyes, handles, looks, loras, memory, picture_route, pose_copy, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -525,6 +525,17 @@ def run(run) -> None:
                          "result": {}, "usd": 0.0})
             run.state, run.why = "failed", "🦴 The pose needs the local picture service — it isn't running."
             return
+    lora_rows, lora_said = ([] if ed else loras.for_run(run)), False   # 🧩 mage M5: his picked LoRAs (local SDXL only)
+    if lora_rows:
+        want = loras.model_for(lora_rows, picture_route.ready(run)) or \
+            next((m for m in queue if m.startswith("local/") and "flux" not in m), "")
+        if want:
+            queue = [want] + [m for m in queue if m != want]
+        if ref_paths:                                        # LoRAs and character pictures can't ride one Hermes call
+            run._record({"action": "loras", "why": "🧩 your LoRAs win, so " + ", ".join(Path(x).name for x in ref_paths)
+                         + (" aren’t" if len(ref_paths) > 1 else " isn’t") + " sent this time (your words still describe them)",
+                         "result": {"dropped_refs": [Path(x).name for x in ref_paths]}, "usd": 0.0})
+            ref_paths = []
     if ed:                                                   # ✏️ only local SDXL edits — never a paid fallback
         own = edits.made_with(ed["src"])                     # the model that made it, when it's running (live 2026-11-27)
         sdxl = (own if own and own in picture_route.ready(run) else "") or \
@@ -577,6 +588,12 @@ def run(run) -> None:
         if ed:                                               # ✏️ full steps: denoise × 8 fast steps is too few
             args.update(edits.args_for(ed))
             args["speed"] = "full"
+        use_loras = [r for r in lora_rows if loras.fits(r["base"], pmodel)] \
+            if lora_rows and pmodel.startswith("local/") and "flux" not in pmodel and not args.get("reference_images") else []
+        if use_loras:
+            args["loras"] = [{"name": r["name"], "strength": r["strength"]} for r in use_loras]
+        else:
+            args.pop("loras", None)
         if tag_prompt.wants(pmodel, run):                    # 🏷 Illustrious / Pony read comma tags (Hermes prompt_style)
             if tagged is None:                               # same tags for Pony when Illustrious falls through
                 t_names = look + ([style] if style and not (look and looks.has_look_style(look)) else [])
@@ -589,6 +606,16 @@ def run(run) -> None:
             args["prompt"], args["negative_prompt"] = tagged[2], base_neg      # Hermes adds the model's quality tags + negative
         else:
             args["prompt"], args["negative_prompt"] = base_prompt, base_neg
+        if use_loras:                                        # 🧩 trigger words after his words, once per run on the Steps line
+            args["prompt"], added = loras.add_triggers(args["prompt"], use_loras)
+            if not lora_said:
+                lora_said = True
+                run._record({"action": "loras", "why": loras.why(use_loras, pmodel, [r for r in lora_rows if r not in use_loras], added),
+                             "result": {"loras": args["loras"], "model": pmodel, "triggers": added}, "usd": 0.0})
+        elif lora_rows and not lora_said and pmodel.startswith("local/") and "flux" not in pmodel:
+            lora_said = True
+            run._record({"action": "loras", "why": f"🧩 none of your LoRAs fit {pmodel.split('/')[-1]} — made without them",
+                         "result": {"model": pmodel}, "usd": 0.0})
         stage(run, "🎨", "Asking Hermes to make the picture")
         try:
             start = run.lab.mcp.call("image_make", args)
@@ -598,6 +625,13 @@ def run(run) -> None:
                              "result": {"fix": getattr(e, "fix", "") or ""}, "usd": 0.0})
                 style_abs = ""
                 args.pop("style_image", None)
+                queue.insert(0, pmodel)
+                continue
+            if args.get("loras") and e.code in ("bad_path", "bad_args", "licence", "too_big"):   # 🧩 M5: made without them
+                run._record({"action": "loras", "why": f"🧩 LoRAs not used — {e.message} Made without them.",
+                             "result": {"fix": getattr(e, "fix", "") or ""}, "usd": 0.0})
+                lora_rows = []
+                args.pop("loras", None)
                 queue.insert(0, pmodel)
                 continue
             if args.get("pose_image") and e.code in ("not_installed", "bad_path", "bad_args"):

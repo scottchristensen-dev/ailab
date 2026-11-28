@@ -511,6 +511,36 @@ class App:
         except RuntimeError as e:
             return 200, {"ok": False, "icon": "🔌", "message": str(e)}
 
+    # ---------- 🧩 LoRA shelf (mage M5, 2026-11-27) ----------
+    def loras_get(self, q: dict) -> tuple[int, dict]:
+        from . import loras as LR
+        _, root = self._style_ctx(q)
+        def go():
+            r = self._cast_mcp().call("lora_list", {})
+            return {"ok": True, "installed": r.get("loras") or [], "picks": LR.picks(root), "max": LR.MAX}
+        code, out = self._cast_do(go)
+        if not out.get("ok"):
+            out.update(picks=LR.picks(root), installed=[], icon="🧩")
+        return code, out
+
+    def loras_pick(self, b: dict) -> tuple[int, dict]:
+        from . import loras as LR
+        _, root = self._style_ctx(b)
+        return 200, LR.set_picks(root, b.get("picks"))
+
+    def loras_fetch(self, b: dict) -> tuple[int, dict]:
+        """A CivitAI / Hugging Face link → Hermes preview; confirm: true (his ⬇ tap) starts the download."""
+        url = str(b.get("url") or "").strip()[:500]
+        if not url:
+            return 200, {"ok": False, "icon": "🧩", "message": "Paste a CivitAI or Hugging Face link first."}
+        return self._cast_do(lambda: self._cast_mcp().call("lora_fetch", {"url": url, "confirm": bool(b.get("confirm"))}))
+
+    def loras_job(self, q: dict) -> tuple[int, dict]:
+        key = str((q.get("key") or [""])[0])
+        if not key.startswith("lor:"):
+            return 200, {"ok": False, "icon": "🧩", "message": "Not a LoRA download."}
+        return self._cast_do(lambda: {"ok": True, **self._cast_mcp().call("job_get", {"key": key})})
+
     def story_get(self, q: dict) -> tuple[int, dict]:
         """📖 M3: the project's story bible, its chapters (shots, stills, film) and the start-card choices."""
         from . import story
@@ -1817,6 +1847,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.story_get, q)
             if u.path == "/api/motions":                   # 🏃 Motion Presets library (search, shelves)
                 return self._run(app.motions_get, q)
+            if u.path in ("/api/loras", "/api/loras/job"):   # 🧩 LoRA shelf (mage M5)
+                return self._run(app.loras_get if u.path == "/api/loras" else app.loras_job, q)
             if u.path == "/api/motion/scene":              # 🏃 this project's timeline (rows, words, plan)
                 return self._run(app.motion_scene_get, q)
             if u.path == "/api/motion/file":               # 🏃 a preset's preview / frame / pose — only inside its folder
@@ -2024,6 +2056,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
             if p in ("/api/cast/choose", "/api/cast/import"):
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
+            if p in ("/api/loras/pick", "/api/loras/fetch"):   # 🧩 LoRA shelf (mage M5)
+                return self._run(app.loras_pick if p.endswith("pick") else app.loras_fetch, b)
             if p in ("/api/motion/scene", "/api/motion/save", "/api/motion/delete"):   # 🏃 Motion Presets
                 return self._run(getattr(app, {"/api/motion/scene": "motion_scene_set", "/api/motion/save": "motion_save",
                                                "/api/motion/delete": "motion_delete"}[p]), b)
