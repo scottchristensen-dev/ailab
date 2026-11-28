@@ -245,6 +245,8 @@
       else d.appendChild(document.createTextNode(m.content || ''));
       th.appendChild(d);
     }
+    const lastU = (chat ? chat.messages : []).filter(x => x.role === 'user').pop();
+    if (chat && chat.busy && sentText && (!lastU || lastU.content !== sentText)) th.appendChild(el('div', 'msg user', sentText));   /* shown while the engine runs */
     if (chat && chat.busy) th.appendChild(el('div', 'msg notice', `⏳ ${name} is answering…`));
     if (!chat || !chat.messages.length) th.appendChild(el('div', 'note',
       chat && chat.focus ? 'Focus is set — tap a starter above the box, or say it in your words.' : 'Pick 🎯 what you are working on above, or say what you want made — a reel, a set of pictures — or tap 🧭 for a recipe. Spending and sending always wait for your ✋.'));
@@ -525,7 +527,7 @@
   /* ---------- ↩ pick up · 💡 park · 🧾 build prompt · 💵 meter · 🎤 voice ---------- */
   async function loadPickup() {
     const f = chat && chat.focus; $('pick').hidden = true; if (!f || (chat.messages || []).some(m => m.role === 'user')) return;
-    try { const d = await api('GET', 'pickup?project=' + encodeURIComponent(f.project)); const b = $('pickbody'); b.innerHTML = '';
+    try { const d = await api('GET', 'pickup?project=' + encodeURIComponent(f.project) + '&area=' + encodeURIComponent(f.area || '')); const b = $('pickbody'); b.innerHTML = '';
       if (d.next) { const det = el('details'); det.appendChild(el('summary', '', `📋 Last handoff — ${d.handoff}`));
         const pre = el('div', 'note', d.next); pre.style.whiteSpace = 'pre-wrap'; det.appendChild(pre); b.appendChild(det); }
       for (const t of d.ideas || []) { const r = el('div', 'row'); const sp = el('span', '', '💡 ' + t); sp.style.flex = '1 1 200px'; r.appendChild(sp);
