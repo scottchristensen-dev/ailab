@@ -152,3 +152,12 @@ def test_media_serves_focus_shots_only(tmp_path, monkeypatch):
     (tmp_path / "captures").mkdir()
     (tmp_path / "captures" / "b.png").write_bytes(b"x")
     assert GD.media(str(tmp_path / "captures" / "b.png"))[0] == 404
+
+
+def test_attach_routes_pass_through(iris):
+    """📎 guided G6 2026-11-27: attach + attach/remove reach Iris; the Lab lets a 45 MB file's body through."""
+    for sub in ("attach", "attach/remove"):
+        assert GD.call("POST", sub, None, {"id": "abc", "name": "a.png", "data_b64": "eA=="})[0] == 200
+    assert GD.SLOW["attach"] >= 60
+    from ailab import server as S
+    assert S.MAX_ATTACH_BODY > 45 * 1024 * 1024 * 4 // 3

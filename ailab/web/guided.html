@@ -67,6 +67,22 @@
   .starts::-webkit-scrollbar { display: none; }
   .starts .chip { flex: 0 0 auto; }
   .chip { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  /* 📎 attachments (guided G6, 2026-11-27) */
+  .att { display: flex; gap: 6px; flex-wrap: wrap; }
+  .att:empty { display: none; }
+  .achip { display: flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--panel2); padding: 4px 4px 4px 6px; min-height: 44px; }
+  .achip.reading { border-color: var(--accent); }
+  .achip.failed { border-color: var(--bad); }
+  .achip img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+  .achip .nm { background: none; border: 0; padding: 0 2px; cursor: pointer; text-align: left; max-width: 220px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; min-height: 40px; }
+  .achip .ib { min-width: 40px; height: 40px; font-size: 1rem; }
+  .apeek { white-space: pre-wrap; font-size: .95rem; max-height: 30vh; overflow: auto; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .msg .files { display: block; margin-top: 6px; font-size: .95rem; color: var(--dim); }
+  body.dropping::after { content: "📎 Drop to attach — Hermes reads it"; position: fixed; inset: 0; z-index: 50; display: flex;
+    align-items: center; justify-content: center; font-size: 1.3rem; background: var(--calm); border: 3px dashed var(--accent); }
   .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--calm); font-weight: 600; }
   .chip.small { min-height: 44px; font-size: .95rem; }
   input[type=search], input[type=text] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
@@ -187,10 +203,13 @@
 <footer>
   <div class="in">
     <div class="starts" id="starts"></div>
+    <div class="att" id="att" aria-live="polite"></div>
+    <div class="apeek" id="apeek" hidden></div>
     <div class="row">
+      <label class="btn" id="attbtn" title="Attach a picture, video, text or any file — or paste a screenshot into the box" aria-label="Attach a file" style="display:inline-flex;align-items:center;justify-content:center">📎<input type="file" id="attfile" multiple hidden></label>
       <button class="btn" id="recipebtn" type="button" title="Pick a recipe" aria-label="Pick a recipe">🧭</button>
       <button class="btn" id="mic" type="button" title="Talk — tap to start, tap again to stop" aria-label="Voice to text" hidden>🎤</button>
-      <textarea id="box" rows="1" placeholder="Say what you want made…" aria-label="Message"></textarea>
+      <textarea id="box" rows="1" placeholder="Say what you want made… (📎 or paste a screenshot)" aria-label="Message"></textarea>
       <button class="btn pri" id="send" type="button">Send</button>
     </div>
     <div class="meter">
@@ -267,6 +286,7 @@
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') d.appendChild(md(m.content || ''));
       else d.appendChild(document.createTextNode(m.content || ''));
+      if (m.files && m.files.length) d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · ')));
       th.appendChild(d);
     }
     const lastU = (chat ? chat.messages : []).filter(x => x.role === 'user').pop();
@@ -367,7 +387,7 @@
   $('offerno').onclick = () => { $('offer').hidden = true; };
 
   /* ---------- chat ---------- */
-  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); meterSoon(); }
+  function setChat(v) { chat = v; drawTiers(); drawCards(); drawThread(); drawFocus(); drawWork(); drawAttach(); meterSoon(); }
   async function refresh() {
     setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id)));
     if (!chat.busy && /📸|🧾/.test($('status').textContent)) $('status').textContent = '';
@@ -384,14 +404,15 @@
   $('newchat').onclick = () => newChat().catch(oops);
 
   async function send() {
-    const text = $('box').value.trim();
-    if (!text || !chat) return;
+    const text = $('box').value.trim(), att = (chat && chat.pending) || [];
+    if ((!text && !att.length) || !chat) return;
+    if (att.some(a => a.state === 'reading')) { oops(new Error('📎 Still reading your file — Send when it shows ✅.')); return; }
     $('send').disabled = true;
     try {
-      clear(); sentText = text;
+      clear(); sentText = text || ('📎 ' + att.map(a => a.name).join(', '));
       setChat(await api('POST', 'send', { id: chat.id, text }));
       $('box').value = '';
-      if (!guide || guide.status === 'done' || guide.status === 'stopped') {
+      if (text && (!guide || guide.status === 'done' || guide.status === 'stopped')) {
         const s = await api('GET', 'suggest?text=' + encodeURIComponent(text));
         const r = recipes.find(x => x.id === s.recipe);
         if (r) { offer = r.id; $('offertext').textContent = `${r.icon} Want me to run “${r.name}” with these words? It asks before it spends or sends anything.`;
@@ -403,7 +424,7 @@
   $('send').onclick = send;
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
-  function active() { return (chat && chat.busy) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
+  function active() { return (chat && chat.busy) || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&
     !['ask', 'gate'].includes((guide.waiting_for || {}).kind)); }
   function tick() {
     clearTimeout(timer);
@@ -550,6 +571,57 @@
       const cv = el('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
       URL.revokeObjectURL(im.src); ok(cv.toDataURL('image/jpeg', 0.85)); }; im.onerror = () => bad(new Error('That file is not a picture.')); im.src = URL.createObjectURL(file); });
   }
+
+  /* ---------- 📎 attachments (guided G6, 2026-11-27): 📎 · paste · drop → Hermes reads them on gandalf ---------- */
+  const MAX_MB = 45, thumbs = {}, ICON = { image: '🖼', video: '🎞', audio: '🎵', text: '📄', pdf: '📕', docx: '📝', other: '📦' };
+  let peek = '';
+  function drawAttach() {
+    const box = $('att'); box.innerHTML = ''; const list = (chat && chat.pending) || [];
+    for (const a of list) {
+      const c = el('div', 'achip ' + a.state);
+      if (thumbs[a.id]) { const im = el('img'); im.src = thumbs[a.id]; im.alt = ''; c.appendChild(im); }
+      else c.appendChild(el('span', '', ICON[a.kind] || '📦'));
+      const st = a.state === 'reading' ? `⏳ ${a.phase || 'reading'}` : a.state === 'done' ? '✅ read' : '⚠ ' + (a.error || 'not read');
+      const nm = el('button', 'nm', `${a.name} · ${st}`); nm.type = 'button'; nm.title = a.state === 'done' ? 'See what Hermes read' : st;
+      nm.onclick = () => { peek = peek === a.id ? '' : a.id; drawPeek(); };
+      const x = el('button', 'ib', '✕'); x.type = 'button'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + a.name);
+      x.onclick = async () => { try { if (peek === a.id) peek = ''; setChat(await api('POST', 'attach/remove', { id: chat.id, aid: a.id })); } catch (e) { oops(e); } };
+      c.append(nm, x); box.appendChild(c);
+    }
+    drawPeek();
+  }
+  function drawPeek() {
+    const a = ((chat && chat.pending) || []).find(x => x.id === peek), p = $('apeek');
+    p.hidden = !a; if (!a) return;
+    p.textContent = a.state === 'done' ? `👁 What Hermes read from ${a.name}:\n${a.preview}${a.preview.length >= 400 ? '…' : ''}`
+      : a.state === 'failed' ? `⚠ ${a.error}` : `⏳ ${a.phase || 'reading'}…`;
+  }
+  const dataUrl = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(new Error('Couldn\'t open that file.')); r.readAsDataURL(f); });
+  async function attach(files) {
+    if (!chat) return;
+    for (const f of files) {
+      if (f.size > MAX_MB * 1048576) { oops(new Error(`${f.name} is ${Math.round(f.size / 1048576)} MB — the limit is ${MAX_MB} MB. Trim it first.`)); continue; }
+      const name = f.name && f.name !== 'image.png' ? f.name : `pasted-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
+      try { clear(); $('status').textContent = `⏳ Sending ${name}…`;
+        const v = await api('POST', 'attach', { id: chat.id, name, mime: f.type || '', data_b64: await dataUrl(f) });
+        if (f.type.startsWith('image/') && v.added) thumbs[v.added.id] = URL.createObjectURL(f);
+        setChat(v); tick();
+      } catch (e) { oops(e); } finally { $('status').textContent = ''; }
+    }
+  }
+  $('attfile').onchange = () => { const fs = [...$('attfile').files]; $('attfile').value = ''; attach(fs); };
+  document.addEventListener('paste', e => {      /* a copied screenshot (or file) pasted anywhere on the page */
+    const fs = [...((e.clipboardData && e.clipboardData.items) || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+    if (!fs.length) return;                       /* plain text pastes stay normal */
+    e.preventDefault(); attach(fs);
+  });
+  let dragN = 0;
+  const hasFiles = e => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+  document.addEventListener('dragenter', e => { if (hasFiles(e)) { dragN++; document.body.classList.add('dropping'); } });
+  document.addEventListener('dragleave', e => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; document.body.classList.remove('dropping'); } });
+  document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dragN = 0; document.body.classList.remove('dropping');
+    attach([...e.dataTransfer.files]); });
 
   /* ---------- ↩ pick up · 💡 park · 🧾 build prompt · 💵 meter · 🎤 voice ---------- */
   async function loadPickup() {
