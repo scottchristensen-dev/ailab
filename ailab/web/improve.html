@@ -640,7 +640,7 @@ function paintDocs() {
   if (!box) { box = h("div", { id: "attachdocs", class: "row", style: "flex-wrap:wrap;gap:6px" }); $("attached").after(box); }
   box.hidden = !C.docs.length;
   box.replaceChildren(...C.docs.map(f => h("span", { class: "chip2", style: "display:inline-flex;align-items:center;gap:4px;max-width:100%" },
-    (f.state === "reading" ? "⏳ " : f.state === "done" ? "✅ " : "⚠️ ") + f.name + (f.state === "reading" && f.phase ? " · " + f.phase : ""),
+    (f.state === "reading" ? "⏳ " : f.state === "done" ? "✅ " : "⚠️ ") + f.name + (f.state === "reading" ? " · " + (f.phase || "reading") + (f.age ? " · " + f.age + " s" : "") : f.state === "failed" && f.error ? " · " + f.error : ""),
     h("button", { type: "button", class: "btn", "aria-label": "Remove " + f.name, style: "min-width:44px;min-height:44px;padding:0;background:transparent;border:0",
       onclick: async () => { const r = await api("/api/guided/xattach/remove", { key: C.akey, aid: f.id }); if (r.ok) { C.docs = r.pending; paintDocs(); } } }, "✗"))));
   clearTimeout(C.docsTimer);
