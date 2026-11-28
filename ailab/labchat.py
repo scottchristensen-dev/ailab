@@ -227,6 +227,8 @@ def cc_prompt(c: dict, text: str) -> str:
     starter = improve.chat_starter(text if first else "")      # lean (2026-11-27): a one-line job cost $0.28 on the full one
     if pack:
         starter += "\n\n" + pack
+    if c.get("context"):                                       # 🔄 consolidated / handed-off chat: already read
+        starter += "\n\n## Where things stand (already read — build on it)\n" + c["context"][:12000]
     if first:
         return starter
     return starter + "\n\n## Conversation so far (another brain)\n" + _transcript(c, len(c["turns"]) - 1) + f"\n\n## Scott now\n{text}"
@@ -360,6 +362,8 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
         fp = _focus_text(c, "underground" if getattr(prov0, "local", False) else "indie")   # 🎯 G6
         if fp:
             sys_msg += "\n\n" + fp
+        if c.get("context"):                                   # 🔄 consolidated chat: the merged state, already read
+            sys_msg += "\n\n## Where things stand (already read — build on it)\n" + c["context"][:12000]
         if (app.cfg.get("flags") or {}).get("memory"):         # 🧠 Mind M1 (2026-11-27): Lab chat knows Scott too
             try:
                 prov = getattr(app.lab, "providers", {}).get(b.get("provider"))
@@ -385,6 +389,88 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
         c = load(cid)
         c["turns"][n - 1].update(state="failed", error=f"{type(e).__name__}: {e}"[:400])
     save(c)
+
+
+CONSOL_SYS = """You are untangling several of Scott's Lab chats on ONE project into a single source of truth.
+He has overlapping, half-finished and out-of-order work across chats — some hit errors, some were rebuilt elsewhere.
+From the chat digests given (id, time, what he asked, commits, continue lines, errors), produce Markdown:
+
+# WHERE THINGS STAND — <project>
+## What this is (2-3 lines)
+## Timeline (oldest to newest; one line each: date — what happened — which chat)
+## Decisions that stick (only what Scott actually chose; drop superseded ones, note what replaced them)
+## Phases (numbered; DONE / IN PROGRESS / NOT STARTED — fold duplicates together)
+## Open problems (unresolved errors or dead-ends, which chat)
+## ➡️ Next step (the ONE thing to do next, concrete)
+
+Rules: never invent decisions, commits or files. If two chats disagree, keep the newer and say so. Compact. Mark unsure "(check)"."""
+
+
+def _chat_digest(c: dict) -> str:
+    """🔄 A compact digest of one Lab chat: Scott's asks, commits, continue lines, failures."""
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(c.get("created", 0)))
+    lines = [f"### chat {c['id']} ({when}) {c.get('title', '')}".rstrip()]
+    if c.get("context"):
+        lines.append("[was seeded from] " + c["context"][:300].replace("\n", " "))
+    for t in c.get("turns", []):
+        if t.get("user"):
+            lines.append(f"Scott: {t['user'][:400]}")
+        for cm in (t.get("commits") or [])[:6]:
+            lines.append(f"[commit] {cm.get('hash', '')[:8]} {cm.get('subject', '')[:120]}")
+        cl = improve.continue_line(t.get("text", ""))
+        if cl:
+            lines.append(f"[continue] {cl[:160]}")
+        if t.get("state") == "failed" or t.get("error"):
+            lines.append(f"[problem] {(t.get('error') or 'failed')[:200]}")
+        elif t.get("text"):
+            lines.append(f"Lab: {t['text'][:300]}")
+    return "\n".join(lines[:60])
+
+
+def _merge_brain(app, brain: dict) -> dict:
+    """The model that does the merge: the chat's own Lab brain, else the first picked Lab brain (Claude Code can't be called inline)."""
+    if brain.get("engine") == "lab":
+        return brain
+    from . import brains as BR
+    for row in BR.catalog(app.lab)["slots"].values():
+        for slot in row.values():
+            if slot["pick"] and slot["pick"].get("engine") == "lab":
+                return slot["pick"]
+    raise ChatError("No Lab model is available to do the merge — pick one in 🧠 Brains.")
+
+
+def consolidate(app, project: str, brain: dict, page: str = "/") -> dict:
+    """🔄 Read every Lab chat on a project (oldest→newest), merge them, open ONE fresh chat seeded with the result."""
+    project = (project or "").strip()
+    if not project:
+        raise ChatError("🔄 Set a project focus first — Consolidate needs to know which project to gather.")
+    chats = []
+    for f in root().glob("*/chat.json"):
+        try:
+            c = json.loads(f.read_text())
+        except ValueError:
+            continue
+        if (c.get("focus") or {}).get("project") == project and (c.get("turns") or c.get("context")):
+            chats.append(c)
+    if not chats:
+        raise ChatError(f"🔄 No Lab chats on {project} to consolidate.")
+    chats.sort(key=lambda c: c.get("created", 0))
+    mb = _merge_brain(app, brain)
+    digests = "\n\n".join(_chat_digest(c) for c in chats)[-28000:]
+    msgs = [{"role": "system", "content": CONSOL_SYS.replace("<project>", project) + f"\nToday is {time.strftime('%Y-%m-%d')}."},
+            {"role": "user", "content": f"{len(chats)} chats on {project}:\n\n{digests}"}]
+    r = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, mb["provider"], mb["model"], msgs, 3000,
+                     task="lab:improve-consolidate")
+    md = (r.text or "").strip()
+    if not md:
+        raise ChatError(f"🔄 {mb.get('name', mb.get('model'))} sent back nothing — try again or switch brain.")
+    nc = new(brain, page)
+    nxt = re.search(r"➡️\s*Next step\s*\n+(.+)", md)
+    nc.update(title=f"🔄 {project} — where things stand", focus=chats[-1].get("focus"), context=md,
+              context_note=f"🔄 Consolidated from {len(chats)} chats on {project} — already read",
+              continue_phrase=(nxt.group(1).strip()[:200] if nxt else f"continue {project}"),
+              consolidated_from=[c["id"] for c in chats], cost0=round(float(r.usd or 0), 5))
+    return save(nc)
 
 
 _finish_lock = threading.Lock()

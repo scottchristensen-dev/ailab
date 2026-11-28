@@ -442,3 +442,46 @@ class AttachFiles(Turns):
         with self.assertRaises(LC.ChatError):
             LC.send(self.app, c["id"], "hi", shooter=lambda *a: None, akey="lc-abc123", take=take)
         self.assertEqual(LC.load(c["id"])["turns"], [])
+
+
+class Consolidate(Turns):
+    """🔄 2026-11-28: every Lab chat on a project → one fresh chat seeded with the merged state (already read)."""
+
+    def _chat(self, project, user, text="", commits=()):
+        c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+        c["focus"] = {"project": project, "area": "all", "mode": ""}
+        c["turns"] = [{"n": 1, "user": user, "text": text, "state": "done", "commits": list(commits)}]
+        return LC.save(c)
+
+    def test_merges_project_chats_and_seeds_new_chat(self):
+        self._chat("ailab", "fix the guided page", "done\ncontinue: continue guided from the 2026-11-27 handoff",
+                   [{"hash": "abc12345", "subject": "guided calmer"}])
+        self._chat("ailab", "now the loop page")
+        self._chat("hermes", "unrelated hermes thing")
+        self.app.lab.reply = "# WHERE THINGS STAND — ailab\n## ➡️ Next step\nfinish the loop page"
+        nc = LC.consolidate(self.app, "ailab", BR.find(self.app.lab, "cc"))
+        prov, model, msgs = self.app.lab.calls[-1]
+        self.assertNotEqual(prov, "claude-code")                    # Claude Code can't merge inline → a Lab model does
+        self.assertIn("2 chats on ailab", msgs[1]["content"])
+        self.assertIn("[commit] abc12345 guided calmer", msgs[1]["content"])
+        self.assertNotIn("unrelated hermes", msgs[1]["content"])
+        self.assertEqual(nc["continue_phrase"], "finish the loop page")
+        self.assertEqual(nc["focus"]["project"], "ailab")
+        self.assertEqual(nc["brain"]["engine"], "cc")               # the new chat keeps Scott's brain
+        self.assertEqual(len(nc["consolidated_from"]), 2)
+        self.assertEqual(nc["turns"], [])
+
+    def test_context_reaches_cc_first_prompt(self):
+        c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+        c["context"] = "# WHERE THINGS STAND — ailab"
+        LC.save(c)
+        with mock.patch.object(LC, "_scoped", lambda cmd, unit: cmd), \
+                mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            LC.send(self.app, c["id"], "go", shooter=lambda *a: None, launcher=self.launch(commit=False))
+        self.assertIn("WHERE THINGS STAND", self.cmd[self.cmd.index("-p") + 1])
+
+    def test_needs_project_and_chats(self):
+        with self.assertRaises(LC.ChatError):
+            LC.consolidate(self.app, "", BR.find(self.app.lab, "cc"))
+        with self.assertRaises(LC.ChatError):
+            LC.consolidate(self.app, "nothing-here", BR.find(self.app.lab, "cc"))
