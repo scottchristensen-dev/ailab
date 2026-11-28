@@ -1797,6 +1797,11 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "icon.svg").read_bytes(), "image/svg+xml")
             if u.path == "/api/state":
                 return self._run(lambda: (200, app.state()))
+            if u.path == "/api/access":                     # 📂 shared folders (2026-11-28)
+                from . import access                        # noqa: PLC0415
+                return self._run(lambda: (200, {"ok": True, "grants": [{**g, "mode": access.mode_of(g["name"]) or g["mode"],
+                                                 "locked": bool(access.FORCE_READ_RX.search(g["path"]))} for g in access.grants()],
+                                                 "log": access.recent(30)}))
             if u.path == "/api/models":
                 return self._run(app.models, q)
             if u.path == "/api/keys":
@@ -1991,9 +1996,34 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 b = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self._send(400, {"ok": False, "code": "bad_json"})
+            if p == "/api/guided/save":                        # 📁 Save it for me (2026-11-28) — Lab writes, not Hermes
+                from . import guided_save as GS                # noqa: PLC0415
+
+                def _gsave():
+                    try:
+                        return 200, GS.save(str(b.get("path") or ""), str(b.get("content") or ""))
+                    except GS.SaveError as e:
+                        return 400, {"ok": False, "code": "save", "message": str(e)}
+                return self._run(_gsave)
             if p.startswith("/api/guided/"):                   # 🧭 Guided (G5b) → Hermes chat engine
                 from . import guided as GD                     # noqa: PLC0415
                 return self._send(*GD.call("POST", p[len("/api/guided/"):], None, b if isinstance(b, dict) else {}))
+            if p == "/api/access":                         # 📂 {op: add|mode|remove} — Scott's panel only; no agent action
+                from . import access                        # noqa: PLC0415
+
+                def _acc():
+                    op = str(b.get("op") or "")
+                    try:
+                        if op == "add":
+                            return 200, {"ok": True, "grant": access.add(str(b.get("path") or ""), str(b.get("mode") or "read"), app.cfg)}
+                        if op == "mode":
+                            return 200, {"ok": True, "grant": access.set_mode(str(b.get("name") or ""), str(b.get("mode") or ""))}
+                        if op == "remove":
+                            return 200, {"ok": True, **access.remove(str(b.get("name") or ""))}
+                    except access.AccessError as e:
+                        return 400, {"ok": False, "code": "access", "message": str(e)}
+                    return 400, {"ok": False, "code": "bad_args", "message": "op must be add, mode or remove."}
+                return self._run(_acc)
             if p == "/api/keys/set":
                 return self._run(app.keys_set, b)
             if p == "/api/keys/remove":
