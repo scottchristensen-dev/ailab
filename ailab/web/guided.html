@@ -104,9 +104,26 @@
   .askc .opt { text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
     cursor: pointer; display: flex; gap: 8px; align-items: center; }
   .askc .opt .k { font-weight: 700; min-width: 1.4em; color: var(--dim); }
-  .askc .opt.rec { border-color: var(--accent); background: var(--calm); font-weight: 600; }
+  .askc .opt.pick { border-color: var(--accent); background: var(--calm); font-weight: 600; }
   .askc .opt:disabled { opacity: .55; }
   .askc .wr { display: flex; gap: 6px; }
+  .askc .opt { flex-wrap: wrap; }
+  .askc .opt .why { flex-basis: 100%; font-size: .88rem; font-weight: 400; color: var(--dim); padding-left: calc(1.4em + 8px); }
+  .askc .by { font-size: .8rem; color: var(--dim); }
+  /* 💬 chat space (2026-11-28): hide the side cards; shrink the plan panel to one line */
+  body.chatonly .side, body.chatonly #pick, body.chatonly #work, body.chatonly #guide, body.chatonly #offer,
+  body.chatonly #recipes, body.chatonly .starts { display: none !important; }
+  body.chatonly main { grid-template-columns: 1fr !important; }
+  body.chatonly footer .in { padding-right: 0 !important; max-width: 760px !important; }
+  #chatonly[aria-pressed="true"] { background: var(--calm); outline: 1px solid var(--accent); }
+  .ready.mini #readymiss, .ready.mini #gates, .ready.mini #pfl { display: none !important; }
+  .ready.mini .bar { height: 6px; }
+  .ready.mini { flex-wrap: nowrap; }
+  .ready.mini .btn.go { min-height: 40px; padding: 6px 10px; }
+  body.chatonly footer .meter { display: none; }
+  #readylbl { cursor: pointer; }
+  #readylbl::after { content: " ▾"; color: var(--dim); }
+  .ready.mini #readylbl::after { content: " ▸"; }
   .askc .wr input { flex: 1 1 auto; min-width: 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2);
     color: var(--text); padding: 8px 10px; font: inherit; }
   .gates { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -200,6 +217,7 @@
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
   <span class="title">🧭 Guided</span>
+  <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
@@ -367,11 +385,13 @@
     const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
     c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
     const os = el('div', 'opts');
-    for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' rec' : '')); b.type = 'button';
+    for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' pick' : '')); b.type = 'button';
       b.append(el('span', 'k', o.n + '.'), el('span', '', o.label + (o.rec ? '  ⭐' : '')));
+      if (o.rec && o.why) b.appendChild(el('span', 'why', '↳ ' + o.why));
       b.onclick = () => { c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(`${o.n}. ${o.label}`); };
       os.appendChild(b); }
     c.appendChild(os);
+    if (a.by === 'gandalf') c.appendChild(el('div', 'by', '✍ Question and ⭐ pick filled in on gandalf (local model, $0)'));
     const wr = el('div', 'wr'), inp = el('input'); inp.type = 'text'; inp.placeholder = '✏ Or write your own answer…'; inp.setAttribute('aria-label', 'Your own answer');
     const go = el('button', 'btn pri', 'Send'); go.type = 'button';
     const fire = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(t); };
@@ -696,7 +716,7 @@
     $('ready').hidden = !chat || (!r && said < 2);
     if ($('ready').hidden) return;
     const pct = r ? r.pct : 0, color = safe() ? 'green' : g ? (g.color === 'green' ? 'amber' : g.color) : (pct >= READY_AT ? 'amber' : 'red');
-    $('ready').className = 'ready c-' + color;
+    $('ready').className = 'ready c-' + color + (read(MKEY) === '1' ? ' mini' : '');
     $('readylbl').textContent = (safe() ? '🟢 Safe to build · ' : color === 'amber' ? '🟠 Getting close · ' : '🔴 Planning · ') +
       (r ? `${pct}% · ${r.title || 'this build'}` : 'keep talking it through');
     const bar = $('readybar'); bar.className = 'bar c-' + color;
@@ -738,6 +758,18 @@
     catch (e) { oops(e); }
   }
   $('gobuild').onclick = goBuild;
+  const MKEY = 'ailab.guided.mini', CKEY = 'ailab.guided.chatonly';
+  function applySpace() {
+    const co = read(CKEY) === '1', mini = read(MKEY) === '1';
+    document.body.classList.toggle('chatonly', co); $('chatonly').setAttribute('aria-pressed', co ? 'true' : 'false');
+    $('ready').classList.toggle('mini', mini); $('readylbl').setAttribute('aria-expanded', mini ? 'false' : 'true');
+  }
+  $('chatonly').onclick = () => { store(CKEY, read(CKEY) === '1' ? '0' : '1'); applySpace(); };
+  $('readylbl').setAttribute('role', 'button'); $('readylbl').tabIndex = 0; $('readylbl').title = 'Tap to shrink / open the plan panel';
+  const toggleMini = () => { store(MKEY, read(MKEY) === '1' ? '0' : '1'); applySpace(); };
+  $('readylbl').onclick = toggleMini;
+  $('readylbl').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMini(); } };
+  applySpace();
   function watchBuild() {
     const b = ((chat && chat.builds) || []).slice(-1)[0];
     if (!b) { $('buildrun').hidden = true; buildLive = false; return; }
