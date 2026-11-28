@@ -47,11 +47,19 @@ a 1-click button / command starts it, and an animation shows build progress. **P
 - **ailab `6afc015`** — finished card: 📊 stat, 📄 files, 📝 handoff head, ✅ Merge / ↩ Undo (2 taps each), 📱 Touch test +
   result tail, restart line to copy; "Your OK" pulses until merged. Rendered at phone size, no page errors.
 
+## Added 05:15 — 📎 into the build + 📱 touch test
+- **hermes `8d8fa22c`** — the 🧾 build prompt and the ✍ fill-in now carry what Hermes read from attached files (so 🚀 and
+  the 🔍 review see the screenshot text). forge/chat **80 passed**.
+- **ailab `e92913b`** — `tools/guided_coach_touch.py` (Argus, $0: seeds a chat on Underground with a ❓ card, gates and a
+  📎 picture; taps thumbnail → viewer → ✕, 💬 on/off, plan shrink/open, 🚀 first tap only, write-in focus, ⭐ sends).
+  Plan line tap target → 44 px. Not run yet (needs gandalf + Argus).
+
 ## Owed (gandalf)
 ```
 systemctl --user restart iris-receiver ailab     # again after the 04:50 commits
 ollama list | grep -E 'qwen3.5:(4b|9b)'            # fill-in (4b) + review (9b) models must be pulled
 cd ~/hermes && python3 -c "from forge.chat import buildrun as B; print(B.checks() or 'ready to build')"
+python3 ~/ailab/tools/guided_coach_touch.py         # Argus touch test, $0
 ```
 - Live: chat in Guided with 🎯 on ailab → readiness climbs → 🚀 → card animates → branch + handoff.
 - Argus touch test: ❓ option tap + write-in, 💬 chat-only, plan-line shrink, ✅/↩ two-tap, 🚀 tap, second-tap-under-80%, thumbnail tap opens the viewer, ✕ Close.
