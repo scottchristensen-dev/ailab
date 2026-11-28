@@ -17,8 +17,35 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guided_touch as G                             # noqa: E402  (same phone helpers: ev, tap, forward, shot)
 from guided_touch import TG, phone, cdp, check, ev, tap, wait_for   # noqa: E402
 
-PID, RUN = (sys.argv[1], sys.argv[2]) if len(sys.argv) > 2 else ("ai-lab", "92aef405e8")
 BASE = "http://10.0.2.2:8850/"
+ASK_STATES = ("failed", "unproven", "capped", "refused")
+
+
+def pick_run() -> tuple[str, str]:
+    """The newest went-wrong run the Lab still has loaded. Only runs saved in the last day come back at Lab start
+    (agent.py restore), so an older run's id gets 'No such run' and the page drops it (live 2026-11-27)."""
+    import urllib.request
+    if len(sys.argv) > 2:
+        return sys.argv[1], sys.argv[2]
+    cands = []
+    for f in (Path.home() / ".config" / "ailab" / "projects").glob("*/agent/*.state.json"):
+        try:
+            s = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if s.get("state") in ASK_STATES and any((x.get("result") or {}).get("error") for x in s.get("steps") or []):
+            cands.append((f.stat().st_mtime, s.get("project_id") or f.parent.parent.name, s.get("id") or f.name.split(".")[0]))
+    for _, pid, rid in sorted(cands, reverse=True)[:40]:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:8850/api/agent/run?id={rid}", timeout=5) as r:
+                if json.loads(r.read()).get("ok"):
+                    return pid, rid
+        except Exception:                            # noqa: BLE001
+            continue
+    return "", ""
+
+
+PID, RUN = pick_run()
 G.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-askchat"
 
 MEASURE = """(i => { const e = document.querySelectorAll('.askchat')[i]; if (!e) return null;
@@ -33,6 +60,9 @@ MEASURE = """(i => { const e = document.querySelectorAll('.askchat')[i]; if (!e)
 
 def main() -> int:
     G.OUT.mkdir(parents=True, exist_ok=True)
+    if not check("a failed run with a red step is loaded in the Lab", bool(RUN), f"{PID} {RUN}" if RUN else
+                 "none from the last day — make one fail (e.g. a 🎥 Capture of a window that isn't open), then rerun"):
+        return G.report()
     if not TG._argus_up():
         phone.boot(G.Ctl())
     if not check("phone answers", TG._argus_up()):
@@ -71,7 +101,7 @@ def main() -> int:
     time.sleep(3)
     G.shot("03-chat")
     box = ev("document.getElementById('msgin').value") or ""
-    check("error typed into the box", isinstance(box, str) and RUN in box and "AI Lab" in box, (box or "")[:140])
+    check("error typed into the box", isinstance(box, str) and RUN in box and "⚠️ Step" in box, (box or "")[:140])
     check("#ask= hash cleared", ev("location.hash") == "", ev("location.hash"))
     check("nothing sent (no chat opened)", ev("C.id === '' && store.get('chat.id', '') === ''") is True, ev("C.id"))
     ev("location.reload(), 1")
