@@ -707,7 +707,7 @@
 
   /* ---------- 🚀 build coach + 1-click build + progress (2026-11-28) ---------- */
   const READY_AT = 80, STG = { plan: ['📋', 'Plan'], build: ['🔨', 'Build'], test: ['🧪', 'Test'], handoff: ['📝', 'Handoff'], ok: ['✅', 'Your OK'] };
-  let buildLive = false, buildId = '', buildSeen = 0, buildT = 0, armed = false;
+  let buildLive = false, buildId = '', buildSeen = 0, buildT = 0, armed = false, touchLive = false, armMerge = '';
   const GICON = { ok: '🟢', part: '🟡', no: '⚪' }, GSHORT = { goal: 'Goal', project: 'Project', done: 'Done', module: 'Module', risks: 'Risks' };
   let pf = null, pfAt = 0, pfKey = '';
   function safe() { const g = chat && chat.gates; return !!(g && g.all && pf && pf.all); }
@@ -779,7 +779,7 @@
     clearTimeout(buildT);
     if (!buildId) return;
     try { drawBuild(await api('GET', 'build?bid=' + encodeURIComponent(buildId))); } catch (e) { $('brmeta').textContent = '⚠ ' + e.message; }
-    if (buildLive) buildT = setTimeout(pollBuild, 2500);
+    if (buildLive || touchLive) buildT = setTimeout(pollBuild, 2500);
   }
   function drawBuild(p) {
     const box = $('buildrun'); box.hidden = false;
@@ -789,13 +789,15 @@
     $('brtitle').textContent = `${fin ? (broken ? '⚠' : '✅') : '🚀'} ${p.title || 'Build'} · ${p.project}`;
     const st = $('brstages'); st.querySelectorAll('.stg').forEach(x => x.remove());
     const at = p.stages.indexOf(p.stage);
-    p.stages.forEach((k, i) => { const d = el('div', 'stg ' + k + (i < at || p.state === 'built' ? ' done' : i === at ? (broken ? ' broken' : ' now') : ''));
-      const b = el('b'); b.appendChild(el('span', '', i < at || p.state === 'built' ? '✓' : STG[k][0])); d.append(b, el('span', '', STG[k][1])); st.appendChild(d); });
+    const okd = !!(p.summary && p.summary.merged && !p.summary.reverted);       /* "Your OK" = merged, not just built */
+    p.stages.forEach((k, i) => { const done = i < at || (p.state === 'built' && (k !== 'ok' || okd)), now = !done && (i === at);
+      const d = el('div', 'stg ' + k + (done ? ' done' : now ? (broken ? ' broken' : ' now') : ''));
+      const b = el('b'); b.appendChild(el('span', '', done ? '✓' : STG[k][0])); d.append(b, el('span', '', STG[k][1])); st.appendChild(d); });
     $('brfill').style.width = (80 * Math.max(0, at) / (p.stages.length - 1)) + '%';
     const bar = $('brbar'); bar.classList.toggle('live', !fin); bar.classList.toggle('broken', broken);
     bar.querySelector('i').style.width = (broken ? 100 : p.pct) + '%';
     const nl = $('brnow'); nl.classList.toggle('still', fin);
-    nl.textContent = broken ? `⚠ ${p.state}: ${p.note || 'stopped'}` : p.state === 'built' ? '✅ Built — waiting for your ✅ on the branch' : (p.now || '⏳ Working…');
+    nl.textContent = broken ? `⚠ ${p.state}: ${p.note || 'stopped'}` : p.state === 'built' ? (okd ? '✅ Merged — restart to see it live' : '✅ Built — tap ✅ Merge when you\'re happy') : (p.now || '⏳ Working…');
     for (const cm of p.commits.slice(buildSeen)) $('brticks').appendChild(el('div', '', '📦 ' + cm));
     buildSeen = p.commits.length;
     const mins = Math.max(0, Math.round(((p.finished || Date.now() / 1000) - p.started) / 60));
@@ -804,6 +806,41 @@
     if (p.continue) { const c = el('button', 'btn pri', '📋 Copy continue line'); c.onclick = () => copy(p.continue, c); dn.appendChild(c); }
     if (p.branch) { const c = el('button', 'btn', '📋 Copy branch'); c.onclick = () => copy(p.branch, c); dn.appendChild(c); }
     if (broken) { const r = el('button', 'btn', '🔁 Try again'); r.onclick = goBuild; dn.appendChild(r); }
+    drawAfter(p);
+  }
+  /* ✅ ↩ 📱 after the build (M4): what changed, merge with 2 taps, undo with 2 taps, run the build's touch test */
+  function drawAfter(p) {
+    let box = $('brafter'); if (!box) { box = el('div'); box.id = 'brafter'; box.style.cssText = 'display:grid;gap:8px'; $('buildrun').appendChild(box); }
+    box.innerHTML = ''; const sm = p.summary; touchLive = false;
+    if (!sm || sm.error) { if (sm && sm.error) box.appendChild(el('div', 'note', '⚠ ' + sm.error)); return; }
+    box.appendChild(el('div', '', `📊 ${sm.stat || 'no file changes'}`));
+    if (sm.files.length) { const dt = el('details'); dt.appendChild(el('summary', '', `📄 ${sm.files.length} file${sm.files.length > 1 ? 's' : ''} changed`));
+      dt.appendChild(el('div', 'apeek', sm.files.join('\n'))); box.appendChild(dt); }
+    if (sm.handoff_head) { const dt = el('details'); dt.appendChild(el('summary', '', '📝 What the build says it did'));
+      dt.appendChild(el('div', 'apeek', sm.handoff_head)); box.appendChild(dt); }
+    const row = el('div', 'row'), merged = sm.merged && !sm.reverted;
+    const act = async (what, label) => {
+      if (armMerge !== what) { armMerge = what; drawBuild(p); setTimeout(() => { if (armMerge === what) { armMerge = ''; drawBuild(p); } }, 4000); return; }
+      armMerge = '';
+      try { clear(); const v = await api('POST', 'build/' + what, { bid: p.id, id: chat.id }); drawBuild(v); refresh().catch(() => {}); }
+      catch (e) { oops(e); drawBuild(p); }
+    };
+    if (!merged) { const m = el('button', 'btn pri', armMerge === 'merge' ? 'Tap again to merge ✅' : '✅ Merge');
+      m.title = 'Merge the build branch into the project — one commit you can undo'; m.onclick = () => act('merge'); row.appendChild(m); }
+    else { const u = el('button', 'btn', armMerge === 'undo' ? 'Tap again to undo ↩' : '↩ Undo merge'); u.onclick = () => act('undo'); row.appendChild(u); }
+    if (sm.touch.length) { const t = el('button', 'btn', '📱 Touch test'); t.title = sm.touch.join(', ');
+      t.onclick = async () => { try { clear(); drawBuild(await api('POST', 'build/touch', { bid: p.id, id: chat.id })); pollBuild(); } catch (e) { oops(e); } };
+      row.appendChild(t); }
+    box.appendChild(row);
+    if (merged) { box.appendChild(el('div', 'note', `✅ Merged into ${sm.merged.into} (${(sm.merged.sha || '').slice(0, 8)}) — restart to see it live:`));
+      const cmd = p.project === 'ailab' ? '~/hermes/scripts/safe_restart.sh ailab' : p.project === 'hermes' ? 'systemctl --user restart iris-receiver && ~/hermes/scripts/safe_restart.sh hermes-mcp' : '';
+      if (cmd) { const c = el('button', 'btn', '📋 ' + cmd); c.onclick = () => copy(cmd, c); box.appendChild(c); } }
+    if (sm.reverted) box.appendChild(el('div', 'note', `↩ Undone (${(sm.reverted.sha || '').slice(0, 8)}).`));
+    const tr = sm.touch_run;
+    if (tr) { touchLive = tr.state === 'running';
+      box.appendChild(el('div', '', tr.state === 'running' ? '📱 Touch test running…' : tr.state === 'passed' ? '📱 ✅ Touch test passed' : '📱 ⚠ Touch test failed'));
+      if (tr.tail) box.appendChild(el('div', 'apeek', tr.tail)); }
+    else if (!sm.touch.length) box.appendChild(el('div', 'note', '📱 No touch test in this build — check it on the phone yourself.'));
   }
 
   /* ---------- 📎 attachments (guided G6, 2026-11-27): 📎 · paste · drop → Hermes reads them on gandalf ---------- */
