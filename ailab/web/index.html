@@ -3527,8 +3527,13 @@ function loraPicker(p) {
         return h("div", { class: "loraitem", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:48px;border-bottom:1px solid var(--line,#444);padding:4px 0" },
           h("label", { style: "display:flex;gap:8px;align-items:center;min-height:44px;flex:1 1 220px" }, box,
             h("span", {}, h("b", {}, r.title || r.name), h("div", { class: "note" },
-              `${r.base} · ${r.mb} MB${r.triggers && r.triggers.length ? " · 🔑 " + r.triggers.slice(0, 3).join(", ") : ""}${r.client_ok ? "" : " · personal use only"}`))),
-          h("span", { class: "rngpad", style: "display:flex;gap:6px;align-items:center" }, rng, lab));
+              `${r.base} · ${r.mb} MB${r.triggers && r.triggers.length ? " · 🔑 " + r.triggers.slice(0, 3).join(", ") : ""}${r.artist_style ? " · 🎨 artist style — never client work" : r.client_ok ? "" : " · personal use only"}`))),
+          h("span", { class: "rngpad", style: "display:flex;gap:6px;align-items:center" }, rng, lab),
+          /* 🎨 Scott 2026-11-27: he marks a LoRA that copies an artist's style → Hermes never uses it on client work */
+          h("label", { class: "note", style: "display:flex;gap:6px;align-items:center;min-height:44px", title: "Copies an artist's style — never used for client work" },
+            h("input", { type: "checkbox", checked: !!r.artist_style, "aria-label": `${r.name} copies an artist's style`,
+              onchange: async e => { const x = await api("/api/loras/mark", { project: p.id, name: r.name, artist_style: e.target.checked });
+                if (x.ok) { await load(); paintList(); } else { e.target.checked = !e.target.checked; msg.textContent = `${x.icon || "⚠️"} ${x.message}`; } } }), "🎨 artist"));
       }));
     }
     async function lookUp() {
@@ -3544,6 +3549,7 @@ function loraPicker(p) {
         h("b", {}, v.title || v.file), h("div", { class: "note" }, `${v.base_label || v.base || "model family unknown"} · ${v.mb ? v.mb + " MB" : "size unknown"}${v.nsfw ? " · 🔞" : ""}`),
         v.triggers && v.triggers.length ? h("div", { class: "note" }, `🔑 trigger words: ${v.triggers.join(", ")}`) : null,
         h("div", { class: "note" }, `📜 ${v.licence || "licence not stated"} — personal use until you've read it`),
+        v.artist_style ? h("div", { class: "note lookwarn" }, "🎨 CivitAI tags it as an artist's style — it will be marked so it never goes into client work") : null,
         h("div", { class: "runbar" }, dl)));
     }
     async function download(url, btn) {
