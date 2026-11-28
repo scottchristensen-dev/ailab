@@ -5,6 +5,7 @@
  * B1 the chat AI sees what the terminal prints, C1 Guided / Improve / Iris web first.
  *
  * Copies: ~/ailab/ailab/web/term-mode.js (served at /term-mode.js) · ~/hermes/companion-app/www/term-mode.js
+ *         · ~/hermes/dist/hermes-local/hermes_local/web/term-mode.js (studio ⌨️ dock, T3)
  *         (+ the APK assets copy on the next Iris rebuild). Edit one, copy all.
  *
  * HermesTerm.mount({
@@ -385,5 +386,5 @@
       });
     }).catch(function () {});
   }
-  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn };
+  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
 })();
