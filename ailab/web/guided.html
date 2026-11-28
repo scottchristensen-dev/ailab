@@ -344,6 +344,7 @@
   </div>
 </footer>
 <script src="/term-mode.js?v=8"></script>
+<script src="/chat-sidebar.js?v=1"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1087,8 +1088,23 @@
         api('GET', 'focus').catch(() => ({ projects: [], modes: [] }))]);
       tiers = t.tiers || []; cards = c.cards || []; recipes = r.recipes || []; drawRecipes();
       projects = f.projects || []; modes = f.modes || []; drawProjects(); drawModes(); drawPresets();
-      const id = read(KEY);
-      if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat();
+      const qp = new URLSearchParams(location.search);
+      const want = qp.get('chat'); if (qp.get('new') === '1') { await newChat(); }
+      else if (want) { try { chat = { id: want }; store(KEY, want); await refresh(); loadPickup(); } catch (e) { await newChat(); } }
+      else { const id = read(KEY); if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat(); }
+      if (want || qp.get('new')) history.replaceState(null, '', location.pathname);
+      try {
+        window.SIDEBAR = ChatSidebar.mount({
+          app: 'lab',
+          get: sub => api('GET', sub),
+          post: (sub, body) => api('POST', sub, body),
+          onNew: () => newChat().catch(oops),
+          onOpen: async c => { try { chat = { id: c.id }; store(KEY, c.id); await refresh(); loadPickup(); } catch (e) { oops(e); } },
+          projectHead: proj => ({
+            onConsolidate: () => $('consolidate') && $('consolidate').click(),
+          }),
+        });
+      } catch (e) {}
       tick();
     } catch (e) { oops(e); drawThread(); }
   }

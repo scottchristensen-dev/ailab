@@ -6,6 +6,7 @@
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/term-mode.js?v=8"></script>
+<script src="/chat-sidebar.js?v=1"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -759,6 +760,18 @@ const ASK = (() => { const m = /^#ask=(.*)$/s.exec(location.hash || ""); if (!m)
   try { return decodeURIComponent(m[1]).slice(0, 2000); } catch (e) { return ""; } })();
 if (ASK) { C.id = ""; store.set("chat.id", ""); $("msgin").value = ASK; store.set("chat.draft", ASK); history.replaceState(null, "", location.pathname + location.search);
   $("msgin").scrollIntoView({ block: "center" }); say("🚨 Error typed in 👉 pick a brain, then ▶"); }
+const QCHAT = new URLSearchParams(location.search).get("chat");
+if (QCHAT) { C.id = QCHAT; store.set("chat.id", QCHAT); history.replaceState(null, "", location.pathname); }
+try {
+  window.SIDEBAR = ChatSidebar.mount({
+    app: "labchat",
+    get: sub => api("/api/guided/" + sub),
+    post: (sub, body) => api("/api/guided/" + sub, body),
+    onNew: () => showPicker(),
+    onOpen: c => { openChat(c.id); },
+    projectHead: proj => ({ onConsolidate: () => $("consolidate") && $("consolidate").click() }),
+  });
+} catch (e) {}
 api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else if (ASK) { showPicker(); $("msgin").value = ASK; } else loadChats(); });
 
 /* ⌨️ Terminal Everywhere (2026-11-28): ⌨️ next to ▶ turns the box into a command line on gandalf (tmux phone · chat tab) */
