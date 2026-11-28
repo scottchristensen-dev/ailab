@@ -16,13 +16,22 @@ a 1-click button / command starts it, and an animation shows build progress. **P
   🎯 readiness bar + 🚀 Build it (glows at 80%+, 2nd tap under 80%); build card: 📋→🔨→🧪→📝→✅ rail (pulse, hammer,
   striped bar), live "now doing" line, 📦 commit ticks, copy continue line / branch, 🔁 retry. tests/test_guided **13 passed**.
 
+## Added 03:20 — ❓ questions + 🚦 gates (Scott: "multiple choice + write-in, plan progress, colour when safe")
+- **hermes `bf53b90a`** — COACH asks ONE question as a ```ask block (2-5 options, ⭐ pick); `parse_ask()` falls back to
+  the last numbered list near the end (small models). `GATES:` line → goal/done/module/risks; **project gate = 🎯 focus,
+  set by code**. `gate_view()` colour red/amber/green. `buildrun.preflight()` rows + `GET /iris/chat/preflight` (login
+  check cached 60 s). forge/chat **71 passed**.
+- **ailab `93c391c`** — ❓ card under the latest reply (tap = sends "2. label", write-in box + Send); 🚦 panel 🔴 Planning →
+  🟠 Getting close → 🟢 Safe to build (green border, 5 gate chips ⚪🟡🟢, ✈ pre-flight n/n); 🚀 green only when all gates +
+  pre-flight clear, else 2-tap "Build anyway"; disabled if pre-flight fails. Rendered in Chrome at phone size, no page errors.
+
 ## Owed (gandalf)
 ```
-systemctl --user restart iris-receiver ailab
+systemctl --user restart iris-receiver ailab     # again after bf53b90a / 93c391c
 cd ~/hermes && python3 -c "from forge.chat import buildrun as B; print(B.checks() or 'ready to build')"
 ```
 - Live: chat in Guided with 🎯 on ailab → readiness climbs → 🚀 → card animates → branch + handoff.
-- Argus touch test: 🚀 tap, second-tap-under-80%, thumbnail tap opens the viewer, ✕ Close.
+- Argus touch test: ❓ option tap + write-in, 🚀 tap, second-tap-under-80%, thumbnail tap opens the viewer, ✕ Close.
 - Not done: ✅ merge button for a finished branch (merge by hand/Claude for now); small local models may skip the
   BUILD line — the meter then shows "keep talking" and 🚀 Build anyway still works.
 
