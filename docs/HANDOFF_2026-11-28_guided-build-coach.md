@@ -25,9 +25,21 @@ a 1-click button / command starts it, and an animation shows build progress. **P
   🟠 Getting close → 🟢 Safe to build (green border, 5 gate chips ⚪🟡🟢, ✈ pre-flight n/n); 🚀 green only when all gates +
   pre-flight clear, else 2-tap "Build anyway"; disabled if pre-flight fails. Rendered in Chrome at phone size, no page errors.
 
+## Added 04:20 — ✍ blend + 💬 chat space (Scott: "no promoted answers toward my goal"; "screen too full")
+- Live finding: Dolphin (Underground) never writes the ```ask block or BUILD/GATES lines — writes "Questions:" bullets.
+- **hermes `8d26ba43`** — `forge/chat/coachfill.py`: only when the reply lacks the card or the gates, local
+  `qwen3.5:4b` (env HERMES_COACH_MODEL) fills a JSON-schema form (one goal-moving question, 2-4 options, ⭐ + why, gates,
+  %). Model's own card/gates win. `tests/conftest.py` stubs it. forge/chat **74 passed**.
+- **ailab `03cb241`** — ⭐ shows "↳ why"; "✍ filled in on gandalf" note; 💬 header toggle = chat only (hides side cards,
+  starters, Park/Build-prompt row); tap the plan line → one line + 🚀; both kept in localStorage; ⭐ border was red
+  (clashed with the 🎤 `.rec` class) → `.pick`. Rendered at phone size, toggles survive reload, no page errors.
+- Note: the live chat in 20261128-427670ee is planning DRM circumvention (StreamFab-style). Not helped; 🚀 would hand it
+  to Claude Code, which refuses that work.
+
 ## Owed (gandalf)
 ```
-systemctl --user restart iris-receiver ailab     # again after bf53b90a / 93c391c
+systemctl --user restart iris-receiver ailab     # again after 8d26ba43 / 03cb241
+ollama list | grep 'qwen3.5:4b'                   # the fill-in model must be pulled
 cd ~/hermes && python3 -c "from forge.chat import buildrun as B; print(B.checks() or 'ready to build')"
 ```
 - Live: chat in Guided with 🎯 on ailab → readiness climbs → 🚀 → card animates → branch + handoff.
