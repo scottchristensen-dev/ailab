@@ -4,6 +4,7 @@ Hermes `forge/mind/reflector.py` writes proposals into <mind store>/mind/proposa
 anything. This module is where Scott's tap turns a proposal into a change — the Lab stays the only writer:
   remove   ✅ → the line goes (same path as a review apply, so ↶ undo works) · ✗ → never proposed again
   conflict keep A / keep B → the other line goes · both → never asked again
+  add      ✅ → a mined rule becomes his [scott] line in `mined-rules` · ✗ → never proposed again
   now      ✅ → the lines become one summary line; originals move to now-archive.jsonl (↶ puts them back)
 A proposal whose line changed since the night (edited, moved) is marked stale and nothing is written.
 Gate B1 (week 1): nothing here runs without a tap.
@@ -100,6 +101,16 @@ def decide(rid: str, choice: str) -> dict:
     elif x["kind"] == "conflict" and choice in ("keep_a", "keep_b"):
         drop = x["b"] if choice == "keep_a" else x["a"]
         res = _remove_line(drop["subject"], drop["n"], drop["text"])
+    elif x["kind"] == "add" and choice == "ok":          # a mined rule (Scott 17:22) → his own line in mined-rules
+        try:
+            have = {l["text"].lower() for l in memory.read(x["subject"])["lines"]}
+        except memory.MemError:
+            have = set()
+        if x["text"].lower() in have:
+            res = {"ok": False, "code": "stale", "message": "That rule is already in memory."}
+        else:
+            w = memory.apply_answers(f"- ({x['subject']}#new) [add] {x['text']}\n")
+            res = {"ok": bool(w.get("applied")), "undo": w.get("undo") or [], "kind": "memory"}
     elif x["kind"] == "now" and choice == "ok":
         r = now.condense(x["rows"], x["text"], where=x.get("where") or "reflector")
         res = {"ok": r["ok"], "undo": r.get("id"), "kind": "now", **({} if r["ok"] else r)}

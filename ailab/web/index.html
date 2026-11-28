@@ -1454,6 +1454,10 @@ function memoryView() {
           h("br"), h("span", { class: "st" }, "B · " + x.b.subject), " ", x.b.text);
         if (wait) acts = [btn("A", "Keep A, remove B", () => tap(x.id, "keep_a")), btn("B", "Keep B, remove A", () => tap(x.id, "keep_b")),
           btn("Both", "Both are true", () => tap(x.id, "both"))];
+      } else if (x.kind === "add") {
+        body = h("span", {}, h("b", {}, "📏 Rule found "), h("span", { class: "st" }, x.why), h("br"), x.text,
+          x.orig && x.orig !== x.text ? h("div", { class: "note" }, "Original: " + x.orig) : null);
+        if (wait) acts = [btn("✗", "Not a rule", () => tap(x.id, "no")), btn("✅", "Keep this rule", () => tap(x.id, "ok"), true)];
       } else {
         body = h("span", {}, h("b", {}, "🕒 Now → one line "), h("span", { class: "st" }, x.why), h("br"), x.text,
           h("details", {}, h("summary", { style: "cursor:pointer;min-height:44px" }, `the ${x.texts.length} lines`),
@@ -1467,7 +1471,7 @@ function memoryView() {
     const refl = h("details", { class: "keyrow", style: "display:block" },
       h("summary", { style: "cursor:pointer;min-height:44px" }, h("b", {}, "🌙 Reflector"), " ",
         h("span", { class: "st" }, rf.ok && rf.date ? `${rf.waiting} to look at · ${rf.date}` : "no pass yet")),
-      h("p", { class: "note" }, "Each night gandalf looks for duplicates, lines that disagree and repeated Now notes. Nothing changes without your tap; ↶ undoes."),
+      h("p", { class: "note" }, "Each night gandalf looks for duplicates, lines that disagree, repeated Now notes and up to 5 lasting rules from your build docs. Nothing changes without your tap; ↶ undoes."),
       rlist);
     if (rf.ok && rf.waiting) refl.open = true;
     mindBox.append(refl, cons, first, nowCard, arch);
@@ -3474,6 +3478,98 @@ function motPreview(c, big) {
   }
   return h("img", { class: "motprev" + (big ? " big" : ""), src, alt: `Preview of ${c.name}`, loading: "lazy" });
 }
+/* ---------- 🧩 LoRA shelf (mage M5, 2026-11-27): up to 3 LoRAs per project, a strength each; paste a CivitAI / HF link →
+   Hermes shows what it is (size, model family, trigger words, licence) → ⬇ downloads only on his tap. One line, like 🏃 Motion. */
+function loraPicker(p) {
+  let shown = false, view = null;
+  const row = h("div", { class: "lookrow lorarow", id: "aglora", role: "group", "aria-label": "LoRAs", hidden: true });
+  const note = h("span", { class: "note", role: "status" });
+  async function load() { view = await api(`/api/loras?project=${encodeURIComponent(p.id)}`); paint(); }
+  async function save(picks) {
+    const r = await api("/api/loras/pick", { project: p.id, picks });
+    if (!r.ok) { note.textContent = `${r.icon || "⚠️"} ${r.message}`; return false; }
+    view = { ...(view || {}), picks: r.picks }; paint(); return true;
+  }
+  function paint() {
+    row.hidden = !shown;
+    if (!shown) return;
+    const picks = (view && view.picks) || [];
+    lookFill(row, h("span", { class: "tlead" }, "🧩 LoRAs:"),
+      picks.length ? picks.map(x => h("button", { class: "lchip", type: "button", "aria-label": `Take ${x.name} off`, title: "Take it off",
+        onclick: () => save(picks.filter(y => y.name !== x.name)) }, `${x.name.replace(/\.safetensors$/, "")} ${(+x.strength).toFixed(2)}`, h("span", { "aria-hidden": "true" }, " ✕")))
+        : [h("span", { class: "note" }, "none")],
+      h("button", { class: "btn lookbtn", type: "button", id: "agloraopen", onclick: () => openShelf() }, "🧩 Change"), note);
+  }
+  function openShelf() {
+    const dlg = h("dialog", { class: "lookdlg loradlg", "aria-label": "LoRA shelf", style: "max-width:min(96vw,620px)" });
+    const list = h("div", { class: "loralist" }), msg = h("div", { class: "note", role: "status" });
+    const link = h("input", { type: "url", placeholder: "Paste a CivitAI or Hugging Face link", "aria-label": "LoRA link", style: "flex:1;min-height:44px" });
+    const card = h("div", { class: "loracard" });
+    let picks = ((view && view.picks) || []).map(x => ({ ...x }));
+    function paintList() {
+      const inst = (view && view.installed) || [];
+      if (!inst.length) { list.replaceChildren(h("p", { class: "note" }, view && view.ok === false ? `🔌 ${view.message}` : "No LoRAs on gandalf yet — paste a link below.")); return; }
+      list.replaceChildren(...inst.map(r => {
+        const on = picks.find(x => x.name === r.name);
+        const box = h("input", { type: "checkbox", checked: !!on, "aria-label": `Use ${r.title || r.name}` });
+        const lab = h("span", { class: "note" }), v0 = on ? +on.strength : 0.8;
+        const rng = h("input", { type: "range", min: "0", max: "1.5", step: "0.05", value: String(v0), disabled: !on, "aria-label": `Strength of ${r.name}` });
+        const say = v => { lab.textContent = `${(+v).toFixed(2)}`; };
+        say(v0);
+        box.onchange = () => {
+          if (box.checked) {
+            if (picks.length >= ((view && view.max) || 3)) { box.checked = false; msg.textContent = "🧩 Up to 3 at once — take one off first."; return; }
+            picks.push({ name: r.name, strength: +rng.value });
+          } else picks = picks.filter(x => x.name !== r.name);
+          rng.disabled = !box.checked; msg.textContent = "";
+        };
+        rng.oninput = () => { say(rng.value); const x = picks.find(y => y.name === r.name); if (x) x.strength = +rng.value; };
+        return h("div", { class: "loraitem", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:48px;border-bottom:1px solid var(--line,#444);padding:4px 0" },
+          h("label", { style: "display:flex;gap:8px;align-items:center;min-height:44px;flex:1 1 220px" }, box,
+            h("span", {}, h("b", {}, r.title || r.name), h("div", { class: "note" },
+              `${r.base} · ${r.mb} MB${r.triggers && r.triggers.length ? " · 🔑 " + r.triggers.slice(0, 3).join(", ") : ""}${r.client_ok ? "" : " · personal use only"}`))),
+          h("span", { class: "rngpad", style: "display:flex;gap:6px;align-items:center" }, rng, lab));
+      }));
+    }
+    async function lookUp() {
+      const url = link.value.trim();
+      if (!url) { msg.textContent = "Paste a link first."; return; }
+      msg.textContent = "⏳ Asking Hermes what it is…"; card.replaceChildren();
+      const r = await api("/api/loras/fetch", { project: p.id, url });
+      if (!r.ok) { msg.textContent = `${r.icon || "⚠️"} ${r.message}`; return; }
+      const v = r.preview || {}; msg.textContent = "";
+      const dl = h("button", { class: "btn pri", type: "button", disabled: !!v.installed }, v.installed ? "✓ Already on gandalf" : `⬇ Download${v.mb ? ` (${v.mb} MB)` : ""}`);
+      dl.onclick = () => download(url, dl);
+      card.replaceChildren(h("div", { style: "border:1px solid var(--line,#444);border-radius:8px;padding:8px;margin-top:6px" },
+        h("b", {}, v.title || v.file), h("div", { class: "note" }, `${v.base_label || v.base || "model family unknown"} · ${v.mb ? v.mb + " MB" : "size unknown"}${v.nsfw ? " · 🔞" : ""}`),
+        v.triggers && v.triggers.length ? h("div", { class: "note" }, `🔑 trigger words: ${v.triggers.join(", ")}`) : null,
+        h("div", { class: "note" }, `📜 ${v.licence || "licence not stated"} — personal use until you've read it`),
+        h("div", { class: "runbar" }, dl)));
+    }
+    async function download(url, btn) {
+      btn.disabled = true; btn.textContent = "⏳ Downloading…";
+      const r = await api("/api/loras/fetch", { project: p.id, url, confirm: true });
+      if (!r.ok) { btn.disabled = false; btn.textContent = "⬇ Try again"; msg.textContent = `${r.icon || "⚠️"} ${r.message}`; return; }
+      if (!r.key) { await load(); paintList(); btn.textContent = "✓ On gandalf"; return; }
+      for (let i = 0; i < 400; i++) {
+        await new Promise(res => setTimeout(res, 3000));
+        const j = await api(`/api/loras/job?key=${encodeURIComponent(r.key)}`);
+        if (j.ok && j.state === "done") { btn.textContent = "✓ Downloaded"; await load(); paintList(); return; }
+        if (!j.ok || j.state === "failed") { btn.disabled = false; btn.textContent = "⬇ Try again";
+          msg.textContent = `⚠️ ${(j.error && j.error.message) || j.message || "The download stopped."}`; return; }
+      }
+      msg.textContent = "⏳ Still downloading — it will show here when it's done.";
+    }
+    const done = h("button", { class: "btn pri", type: "button", onclick: async () => { if (await save(picks)) { dlg.close(); dlg.remove(); } else msg.textContent = note.textContent; } }, "✓ Use these");
+    dlg.append(h("h3", {}, "🧩 LoRAs"),
+      h("p", { class: "note" }, "Up to 3. They steer local SDXL pictures (Illustrious / Pony / SDXL — the run picks the model they fit). Trigger words go after your words. $0."),
+      list, h("h4", {}, "➕ Add one"), h("div", { class: "runbar" }, link, h("button", { class: "btn", type: "button", onclick: lookUp }, "🔎 Look it up")), card, msg,
+      h("div", { class: "runbar" }, done, h("button", { class: "btn", type: "button", onclick: () => { dlg.close(); dlg.remove(); } }, "✕ Close")));
+    document.body.append(dlg); paintList(); dlg.showModal();
+    if (!view || !view.installed) load().then(paintList);
+  }
+  return { row, show(on) { if (shown !== !!on) { shown = !!on; if (shown && !view) load(); else paint(); } }, refresh: load };
+}
 function motionPicker(p, ctl) {
   let shown = false, view = null;
   const row = h("div", { class: "lookrow motrow", id: "agmotion", role: "group", "aria-label": "Motion", hidden: true });
@@ -4128,6 +4224,7 @@ function agentView(wb) {
   const look = lookPicker(p.id);                         /* 🎨 shows only while 🖼 Image is picked */
   const prod = productionPicker(p, look, { kinds: () => typePicked(), task: () => task });   /* 🎬 cast + crew interview (2026-11-26) */
   const motion = motionPicker(p, { start: (...a) => startWith(...a), idea: () => task.value });   /* 🏃 Motion Presets */
+  const lora = loraPicker(p);                            /* 🧩 LoRA shelf (mage M5) — 🖼 Image only */
   const src = sourcePicker(p, () => { const on = typePicked(); if (!on.includes("image")) { store.set(tkey, { ids: on.concat("image"), manual: true }); paintTypes(); suggest(); } task.focus(); });
   let typesOpen = false;                                   /* phones: all chips shown only after ▾ All types */
   function paintTypes() {
@@ -4147,6 +4244,7 @@ function agentView(wb) {
     capGlow();
     look.show(on.includes("image") || on.includes("video"));   /* 🎬 2026-11-25 (Scott: "I need access to the mood/theme options") */
     motion.show(on.includes("image") || on.includes("video"));
+    lora.show(on.includes("image"));
     prod.show(on.includes("image") || on.includes("video"));
   }
   /* 👉 🎥 Capture (Lab capture C2, Scott 2026-11-25 "make where I type glow"): with 🎥 on, the box glows until he has
@@ -4436,9 +4534,9 @@ function agentView(wb) {
     if (pend) store.set("chg." + r.run.id, pend);                /* 🔁 the Stage asks "did the change work?" when it's done */
     store.set("agrun." + p.id, r.run.id); paint(r.run); return r;
   }
-  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow };
+  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, lora.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow };
   return [projectRow(), h("section", { class: "agent" },
-    typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, prod.row, look.row, motion.row, hint, batchRow, repoRow, goals,
+    typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, prod.row, look.row, motion.row, lora.row, hint, batchRow, repoRow, goals,
     h("div", { class: "runbar" }, startBtn, src.btn, stopBtn, newBtn, askRow, held,
       S.flags.preview ? h("button", { class: "btn", onclick: () => go("preview") }, "👁 Preview") : null),
     cenCard, liveRow, status, final, steps,

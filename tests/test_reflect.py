@@ -82,6 +82,17 @@ class ReflectTest(unittest.TestCase):
         self.assertEqual(M.read("b")["lines"], [])
         self.assertFalse(reflect.decide("r1", "keep_b")["ok"])          # wrong choice for a remove
 
+    def test_mined_rule_added_once_and_undone(self):
+        d = config.mind_home() / "mind" / "proposals" / "2026-11-28.json"
+        prop = json.loads(d.read_text())
+        prop["items"].append({"id": "r4", "kind": "add", "subject": "mined-rules", "text": "Credentials stay in Vault only.",
+                              "orig": "x", "why": "miner", "key": "k4", "state": "waiting"})
+        d.write_text(json.dumps(prop))
+        self.assertTrue(reflect.decide("r4", "ok")["ok"])
+        self.assertEqual(M.read("mined-rules")["lines"], [{"source": "scott", "text": "Credentials stay in Vault only."}])
+        self.assertTrue(reflect.undo("r4")["ok"])
+        self.assertEqual(M.read("mined-rules")["lines"] if (config.mind_home() / "memory" / "mined-rules.md").exists() else [], [])
+
     def test_voice_review_asks_duplicates_first(self):
         q = M.questions(5)
         self.assertEqual(q[0]["id"], "a#1")
