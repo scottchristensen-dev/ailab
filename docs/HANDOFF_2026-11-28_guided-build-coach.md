@@ -54,8 +54,8 @@ ollama list | grep -E 'qwen3.5:(4b|9b)'            # fill-in (4b) + review (9b) 
 cd ~/hermes && python3 -c "from forge.chat import buildrun as B; print(B.checks() or 'ready to build')"
 ```
 - Live: chat in Guided with 🎯 on ailab → readiness climbs → 🚀 → card animates → branch + handoff.
-- Argus touch test: ❓ option tap + write-in, 🚀 tap, second-tap-under-80%, thumbnail tap opens the viewer, ✕ Close.
-- Not done: ✅ merge button for a finished branch (merge by hand/Claude for now); small local models may skip the
-  BUILD line — the meter then shows "keep talking" and 🚀 Build anyway still works.
+- Argus touch test: ❓ option tap + write-in, 💬 chat-only, plan-line shrink, ✅/↩ two-tap, 🚀 tap, second-tap-under-80%, thumbnail tap opens the viewer, ✕ Close.
+- Live: 🚀 → 🔍 review (gaps card or straight on) → build → ✅ Merge → restart → 📱 Touch test → ↩ Undo works.
+- Not proven: the review model's gap quality on real prompts; a touch test only exists if the build adds tools/*touch*.py.
 
 Continue: `continue guided build coach from the 2026-11-28 handoff`
