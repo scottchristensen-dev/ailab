@@ -443,13 +443,16 @@
       const d = el('div', 'msg ' + m.role);
       if (m.role === 'assistant') d.appendChild(el('span', 'who', `${name}${m.model ? ' · ' + m.model : ''}`));
       if (m.kind === 'buildprompt') {
-        d.appendChild(el('div', '', `🧾 Build prompt saved on gandalf: ${(m.file || '').split('/').pop()}`));
+        const tf = (m.task_file || '').replace(/^\/home\/[^/]+\//, '~/');      /* 📁 2026-11-28: Hermes already put it in tasks/ */
+        d.appendChild(el('div', '', tf ? `🧾 Build prompt saved: ${tf}` : `🧾 Build prompt saved on gandalf: ${(m.file || '').split('/').pop()}`));
         const row = el('div', 'row');
         const cp = el('button', 'btn pri', '📋 Copy'); cp.onclick = () => copy(m.content, cp);
         const dl = el('button', 'btn', '⬇ .md'); dl.onclick = () => download((m.file || 'BUILD_PROMPT.md').split('/').pop(), m.content);
+        row.append(cp, dl);
+        if (tf) { const cpp = el('button', 'btn', '📋 Copy path'); cpp.onclick = () => copy(tf, cpp); row.append(cpp); }
+        d.appendChild(row);
         const tp = savePaths(), base = (m.file || 'BUILD_PROMPT.md').split('/').pop();
-        row.append(cp, dl); d.appendChild(row);
-        d.appendChild(saveRow(tp.length ? tp : ['~/hermes-forge/tasks/' + base]));
+        if (!tf) d.appendChild(saveRow(tp.length ? tp : ['~/hermes-forge/tasks/' + base]));   /* old prompts only */
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') { d.appendChild(md(m.content || ''));
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
