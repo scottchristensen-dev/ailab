@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<script src="/term-mode.js?v=7"></script>
+<script src="/term-mode.js?v=8"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -164,6 +164,7 @@
       <div class="chatbar"><button class="chip2" id="brainchip" type="button" title="Change brain"></button>
         <span class="pages" id="cpages"></span><span style="flex:1"></span>
         <button class="chip2" id="speakc" type="button" title="🔊 Read replies aloud" aria-pressed="false">🔇</button>
+        <button class="chip2" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
         <button class="chip2" id="newchat" type="button" title="New chat">🆕</button></div>
       <div class="row" id="saybar" hidden style="gap:6px;align-items:center"><span aria-hidden="true">🔊</span>
         <button class="btn iconbtn" id="sayp" style="flex:0 0 auto" type="button" title="Pause / carry on reading" aria-label="Pause reading">⏸</button>
@@ -597,7 +598,10 @@ function paintChat(c) {
   const b = c.brain || {}; $("brainchip").textContent = `${b.type === "uncontrolled" ? "🔓" : "🔒"} ${({ quick: "⚡", strong: "💪", strongest: "🧠" })[b.strength] || ""} ${b.name || ""}`;
   C.page = c.page || "/"; paintPicker();
   const ts = c.turns || []; const th = $("thread"); const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
-  th.replaceChildren(...ts.flatMap((t, i) => turnView(c, t, i === ts.length - 1)));
+  const ctx = c.context ? [h("details", { class: "card", open: ts.length ? null : "" }, h("summary", {}, c.context_note || "📝 Handoff — already read"),
+    h("pre", { style: "white-space:pre-wrap;margin:0" }, c.context),
+    c.continue_phrase ? h("button", { type: "button", class: "btn", onclick: () => copy(c.continue_phrase, "📋 ✔") }, "📋 " + c.continue_phrase) : "")] : [];
+  th.replaceChildren(...ctx, ...ts.flatMap((t, i) => turnView(c, t, i === ts.length - 1)));
   const lt = ts[ts.length - 1]; $("croad").hidden = !lt; if (lt) roadInto($("croad"), $("cbar"), phase2(lt));
   const working = c.busy || !!(lt && lt.run_view && lt.run_view.state === "running");
   $("stopc").hidden = !working; $("send").disabled = !!c.busy;
@@ -733,6 +737,15 @@ $("restartc").onclick = async () => { const r = await api("/api/lchat/restart", 
   const back = async (n) => { try { const x = await api("/api/lchat"); if (x.ok && n < 58) { if (C.id) openChat(C.id, true); return; } } catch (e) {} if (n < 60) setTimeout(() => back(n + 1), 3000); };
   setTimeout(() => back(0), 6000); };
 $("newchat").onclick = () => showPicker();
+$("consolidate").onclick = async () => {        /* 🔄 2026-11-28: every Lab chat on this project → one fresh chat */
+  const proj = (FB && FB.state && FB.state.project) || (C.last && C.last.focus && C.last.focus.project) || "";
+  if (!proj) { say("🔄 Set a project focus first — then Consolidate can gather its chats."); return; }
+  if (!confirm("🔄 Pull every Lab chat on " + proj + " into one fresh source-of-truth chat?")) return;
+  say("🔄 Reading the project\u2019s chats and untangling them…");
+  const r = await api("/api/lchat/consolidate", { project: proj, brain: (C.last && C.last.brain && C.last.brain.id) || "", page: C.page || "/" });
+  if (!r.ok) { say("🔄 " + (r.message || r.error || "Could not consolidate.")); return; }
+  paintChat(r.chat); say("🔄 Done — this chat is your single source of truth.");
+};
 $("brainchip").onclick = async () => {   // switch brain mid-chat: cycles through what the picker would choose, type by type
   const order = []; for (const ty of ["controlled", "uncontrolled"]) for (const st of ["quick", "strong", "strongest"]) { const b = slotBrains(ty, st)[0]; if (b) order.push(b); }
   const cur = order.findIndex(b => C.last && b.id === C.last.brain.id); const nx = order[(cur + 1) % order.length]; if (!nx) return;
