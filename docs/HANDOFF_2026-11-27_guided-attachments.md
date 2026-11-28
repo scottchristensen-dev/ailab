@@ -11,11 +11,12 @@ read them. **Scott's pick:** 1 — gandalf reads every file locally, for every t
 - **ailab `b894bf8`** — Guided page: 📎 (multi), Ctrl+V paste anywhere, drag-and-drop, chips ⏳→✅ with "what Hermes read"
   peek + ✕, files listed under the sent message. Lab body cap 64 MB for `/api/guided/attach`. 12/12 `tests/test_guided.py`.
 
-## Not done — needs gandalf (Cowork shell has no host/network/adb)
-1. Restart: `systemctl --user restart iris-receiver` and the AI Lab service.
-2. Live check: `python3 ~/ailab/tools/guided_attach_smoke.py` → expect `PASS` (picture text "ERROR 42" copied).
-3. Argus touch test (TOUCH_TEST_STANDARD): 📎 opens the phone picker, chip shows ⏳→✅, ✕ removes, Send with a photo.
-4. Check on gandalf: `which pdftotext ffmpeg ffprobe` (apt: poppler-utils, ffmpeg) — unconfirmed from here.
+## Live ✅ 2026-11-28
+- Restarted iris-receiver + ailab; `guided_attach_smoke.py` → **PASS in 12 s** (picture read incl. "ERROR 42", .txt, .md).
+
+## Not done
+1. Argus touch test (TOUCH_TEST_STANDARD): 📎 opens the phone picker, chip shows ⏳→✅, ✕ removes, Send with a photo.
+2. PDF + video not live-tested yet — check `which pdftotext ffmpeg ffprobe` (apt: poppler-utils, ffmpeg) — unconfirmed from here.
 
 ## Limits / notes
 - 45 MB per file, 8 files per message, ~40k characters per file to the model (80k per message).
