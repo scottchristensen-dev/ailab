@@ -1096,8 +1096,55 @@ function newProject() {
 /* ---------- ⚙️ Settings → 🔑 Keys (2026-11-23) ----------
    Standalone: keys go to the OS keyring, else ~/.config/ailab/keys.env (owner-only). Never shown back; Test = list models.
    Connected: Hermes holds every hosted key (Vault) — this page shows Hermes's answer and links to its Settings. */
+/* ---------- ⚙️ Settings → 📂 Folder access (Scott 2026-11-28: "grant ailab access to folders and files") ----------
+   👁 read = look + copy · ✏️ read + write = new files go straight in; changing or deleting an existing file waits for
+   your ✅ in 📋 Review (backup / trash kept 30 days). ERASMUS + bot folders stay 👁. Only this panel changes the list. */
+function accessPanel() {
+  const list = h("div", {}), logBox = h("div", { class: "note" }), msg = h("p", { class: "note" });
+  const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? "var(--bad, inherit)" : ""; };
+  const ICON = { grant: "➕", mode: "🔁", revoke: "✖", find: "🔎", list: "📄", pull: "📥", write_new: "✏️", change_asked: "✋",
+    delete_asked: "✋🗑", deleted: "🗑", applied: "✅" };
+  const draw = async () => {
+    const r = await api("/api/access");
+    list.replaceChildren(); logBox.replaceChildren();
+    if (!r.ok) { say("✗ " + (r.message || r.code), true); return; }
+    if (!(r.grants || []).length) list.append(h("p", { class: "note" }, "No folders shared yet. The Lab can still read its own projects and your linked code (🔗 hermes, ailab)."));
+    (r.grants || []).forEach(g => {
+      const rw = g.mode === "readwrite";
+      const flip = h("button", { class: "btn", type: "button", disabled: g.locked, title: g.locked ? "ERASMUS / bot folders stay read only" : "",
+        onclick: async () => { const x = await api("/api/access", { op: "mode", name: g.name, mode: rw ? "read" : "readwrite" });
+          x.ok ? draw() : say("✗ " + (x.message || x.code), true); } }, rw ? "👁 Make read only" : "✏️ Allow changes");
+      const rm = h("button", { class: "btn", type: "button", onclick: async () => {
+        const x = await api("/api/access", { op: "remove", name: g.name }); x.ok ? (say(`✖ ${g.name} no longer shared.`), draw()) : say("✗ " + (x.message || x.code), true); } }, "✖ Stop sharing");
+      list.append(h("div", { class: "keyrow" },
+        h("div", {}, h("b", {}, `📂 ${g.name}`), h("div", { class: "note" }, g.path)),
+        h("div", { class: "st" }, rw ? "✏️ Lab can read and change — changes & deletes wait for your ✅" : "👁 Lab can read and copy" + (g.locked ? " · 🔒 always" : "")),
+        h("div", { class: "acts" }, flip, rm)));
+    });
+    const rows = (r.log || []).slice(0, 12);
+    if (rows.length) {
+      const d = h("details", {}, h("summary", {}, `🧾 What the Lab did (${rows.length} latest)`));
+      rows.forEach(x => d.append(h("div", {}, `${ICON[x.action] || "•"} ${new Date(x.at * 1000).toLocaleString()} · ${x.folder || ""} ${x.path || ""}`)));
+      logBox.append(d);
+    }
+  };
+  const path = h("input", { type: "text", placeholder: "Folder path, e.g. ~/Pictures/art", "aria-label": "Folder path", autocomplete: "off", spellcheck: "false" });
+  const mode = h("select", { "aria-label": "Access" }, h("option", { value: "readwrite" }, "✏️ Read + write ⭐"), h("option", { value: "read" }, "👁 Read only"));
+  const add = h("button", { class: "btn pri", type: "button", onclick: async () => {
+    if (!path.value.trim()) { say("Type the folder path first.", true); path.focus(); return; }
+    add.disabled = true; const x = await api("/api/access", { op: "add", path: path.value, mode: mode.value }); add.disabled = false;
+    if (!x.ok) { say("✗ " + (x.message || x.code), true); return; }
+    path.value = ""; say(`✅ Shared ${x.grant.path} as 📂 ${x.grant.name}.` + (x.grant.note ? " " + x.grant.note : "")); draw();
+  } }, "➕ Share folder");
+  const box = h("details", { open: true }, h("summary", {}, h("b", {}, "📂 Folder access")),
+    h("p", { class: "note" }, "Pick folders the Lab may use. ✏️ = new files go straight in; changing or deleting a file waits for your ✅ in 📋 Review (undo for 30 days)."),
+    h("div", { class: "keyrow" }, path, mode, add), msg, list, logBox);
+  draw();
+  return box;
+}
+
 function settingsView() {
-  const box = h("div", { class: "keys" }, h("h2", {}, "⚙️ Settings"), h("h3", {}, "🔑 Keys"), h("p", { class: "note", id: "keysnote" }, "⏳"));
+  const box = h("div", { class: "keys" }, h("h2", {}, "⚙️ Settings"), accessPanel(), h("h3", {}, "🔑 Keys"), h("p", { class: "note", id: "keysnote" }, "⏳"));
   api("/api/keys").then(k => {
     const note = $("#keysnote");
     if (k.mode === "connected") {

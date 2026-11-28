@@ -45,6 +45,11 @@ def linked(cfg: dict) -> dict[str, Path]:
             continue
         if parts and rp.is_dir() and not any(s.startswith(".") for s in parts):
             out[str(name)] = rp
+    from . import access                                    # noqa: PLC0415 — 📂 folders Scott shared in ⚙️ (2026-11-28)
+    for g in access.grants():
+        rp = Path(g["path"])
+        if g["name"] not in out and NAME_RX.fullmatch(g["name"]) and rp.is_dir() and not rp.is_symlink():
+            out[g["name"]] = rp
     return out
 
 

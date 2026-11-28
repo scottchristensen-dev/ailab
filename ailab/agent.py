@@ -20,7 +20,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, memory, picture, preview, repos, secretscan, store, creation
+from . import access, config, memory, picture, preview, repos, secretscan, store, creation
 from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 art in every form (2026-11-24)
 from . import batch as batchmod
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
@@ -117,6 +117,21 @@ time), check it with "run" (python3 -m py_compile repos/NAME/x.py, or node --che
 changed. Scott sees each with your "plain" words and Before | After pictures and applies it himself — he does not read
 code, so "plain" is required: no code words, say what he will see or what will work differently. Keep changes small."""
 
+# 📂 Folders Scott shared in ⚙️ Settings (2026-11-28). Added when any are shared.
+SHARED_GUIDE = """
+Folders Scott shared with you (same find / list / pull as above): {rows}.
+👁 read = look and copy only — "propose" is refused there.
+✏️ read + write = put your file at repos/NAME/<path> in this project, then
+{{"action":"repo","do":"write","repo":"NAME","paths":["notes/plan.md"]}}   -> a NEW file is written straight in; a file that
+already exists is held for Scott's ✅ like a proposal (add "plain").
+{{"action":"repo","do":"delete","repo":"NAME","paths":["old.txt"],"plain":{{"what":"...","where":"...","risk":"data"}}}}   -> held for
+Scott's ✅; the file goes to a trash folder for 30 days, never gone at once."""
+
+
+def _shared_guide() -> str:
+    rows = [f"{g['name']} ({'✏️ read + write' if access.mode_of(g['name']) == 'readwrite' else '👁 read'})" for g in access.grants()]
+    return SHARED_GUIDE.format(rows=", ".join(rows)) if rows else ""
+
 
 def _short(x, n):
     """Trim to n chars at a word break with … — never cut mid-word (2026-11-24 Argus touch test)."""
@@ -138,13 +153,13 @@ def _approvals() -> Path:
 
 
 def hold_for_approval(pid: str, run_id: str, path: str, content: str, note: str = "", plain: dict | None = None,
-                      base: str | None = None) -> dict:
+                      base: str | None = None, kind: str = "write_outside_project") -> dict:
     """A write outside the project folder: kept, not applied. Scott decides (📋 Review, M6).
     plain = {what, where, risk} in everyday words (2026-11-25); base = sha256 of the real file when it was proposed —
     apply refuses if the real file changed since (a whole-file write would undo someone else's edit)."""
     aid = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
     (_approvals() / f"{aid}.txt").write_text(content)
-    item = {"id": aid, "at": time.time(), "kind": "write_outside_project", "project": pid, "run": run_id,
+    item = {"id": aid, "at": time.time(), "kind": kind, "project": pid, "run": run_id,
             "path": path[:300], "bytes": len(content.encode()), "state": "waiting", **({"note": note[:300]} if note else {}),
             **({"plain": {k: str(plain.get(k) or "")[:300] for k in ("what", "where", "risk")}} if plain else {}),
             **({"base": base} if base else {})}
@@ -764,6 +779,9 @@ class Run:
         try:
             name, do = str(a.get("repo") or ""), str(a.get("do") or "")
             root = repos.root_of(self.cfg, name)
+            amode = access.mode_of(name)                        # '' = code link · read · readwrite (📂 2026-11-28)
+            if amode and do in ("find", "list", "pull"):
+                access.log(do, name, str(a.get("pattern") or a.get("dir") or ",".join(map(str, a.get("paths") or [])))[:200])
             if do == "find":
                 res = repos.find(root, str(a.get("pattern") or ""), str(a.get("glob") or ""), str(a.get("dir") or ""))
                 if not res.get("matches"):                    # point the model at the program's other folders
@@ -775,15 +793,65 @@ class Run:
                 return repos.ls(root, str(a.get("dir") or ""))
             if do == "pull":
                 return repos.pull(root, name, a.get("paths"), self.root)
-            if do != "propose":
-                return {"error": "repo \"do\" must be find, list, pull or propose."}
+            if do not in ("propose", "write", "delete"):
+                return {"error": "repo \"do\" must be find, list, pull, propose, write or delete."}
             if self.is_lane:
                 return {"error": "Proposing is off in ⚖️ Compare — run the task in the workbench to propose."}
+            if amode == "read" and do != "find":
+                return {"error": f"{name!r} is shared 👁 read only — you can look and copy, not change. Ask Scott to set it to ✏️ read + write in ⚙️ Settings."}
+            if do in ("write", "delete") and amode != "readwrite":
+                return {"error": f"\"{do}\" works only in folders Scott shared ✏️ read + write. Use \"propose\" for {name!r}."}
             paths = a.get("paths") if isinstance(a.get("paths"), list) else []
             if not paths:
                 return {"error": "paths must be a list of the files you changed (paths inside the linked folder)."}
             note, proposed, skipped = str(a.get("note") or "")[:300], [], []
             plain = a.get("plain") if isinstance(a.get("plain"), dict) else {}
+            written: list = []
+            if do == "delete":
+                if not str(plain.get("what") or "").strip():
+                    plain = {"what": f"Delete {len(paths)} file(s) from your {name} folder", "where": name, "risk": "data"}
+                for rel in [str(x) for x in paths][:repos.MAX_PULL]:
+                    try:
+                        target = repos.safe(root, rel)
+                    except repos.RepoError as e:
+                        skipped.append(str(e))
+                        continue
+                    if not target.is_file():
+                        skipped.append(f"{rel}: no such file.")
+                        continue
+                    item = hold_for_approval(self.project["id"], self.id, str(target), "", note=f"{name}: delete {rel}",
+                                             plain=plain, base=hashlib.sha256(target.read_bytes()).hexdigest(), kind="delete")
+                    access.log("delete_asked", name, rel, approval=item["id"])
+                    proposed.append({"path": rel, "approval": item["id"]})
+                return {"held": proposed, "skipped": skipped,
+                        "note": "Held for Scott's ✅. Nothing was deleted yet — when he taps it goes to a trash folder for 30 days."}
+            if do == "write":
+                rest = []
+                for rel in [str(x) for x in paths][:repos.MAX_PULL]:
+                    rel = rel.removeprefix(f"repos/{name}/")
+                    mine = self._inside(f"repos/{name}/{rel}")
+                    try:
+                        target = repos.safe(root, rel)
+                    except repos.RepoError as e:
+                        skipped.append(str(e))
+                        continue
+                    if target.exists():
+                        rest.append(rel)
+                        continue
+                    if not mine or not mine.is_file():
+                        skipped.append(f"{rel}: write it in this project first at repos/{name}/{rel}.")
+                        continue
+                    text = mine.read_text(errors="replace")
+                    if len(text.encode()) > preview.MAX_EDIT or secretscan.has_secret(text):
+                        skipped.append(f"{rel}: too big, or it holds something that looks like a key — not written.")
+                        continue
+                    written.append(access.write_new(root, name, rel, text))
+                if not rest:
+                    return {"written": written, "skipped": skipped, "note": "New files written straight into Scott's folder."}
+                paths = rest
+                if not str(plain.get("what") or "").strip():
+                    plain = {"what": f"Change {len(rest)} existing file(s) in your {name} folder", "where": name, "risk": "data"}
+                    plain["where"] = plain["where"] or name
             if not str(plain.get("what") or "").strip() or not str(plain.get("where") or "").strip():
                 return {"error": 'Add "plain": {"what": "what Scott will notice, in everyday words", "where": "which '
                                  'screen or feature", "risk": "look only | how it works | data"} — Scott does not read code.'}
@@ -813,7 +881,10 @@ class Run:
                 item = hold_for_approval(self.project["id"], self.id, str(target), text, note=f"{name}: {note}" if note else name,
                                          plain=plain, base=hashlib.sha256(cur).hexdigest())
                 proposed.append({"path": rel, "approval": item["id"]})
-            return {"proposed": proposed, "skipped": skipped,
+            if amode:
+                for x in proposed:
+                    access.log("change_asked", name, x["path"], approval=x["approval"])
+            return {"proposed": proposed, "skipped": skipped, **({"written": written} if written else {}),
                     "note": "Held for Scott — he sees each as a diff and applies it himself. Nothing was written to the real folder."}
         except repos.RepoError as e:
             return {"error": str(e)}
@@ -997,6 +1068,7 @@ class Run:
         return [{"role": "system", "content": SYSTEM + (ASK_FIRST if self.ask_first else "") + creation.brief(getattr(self, "ctypes", []), self.ask_first)
                  + (HERMES_GUIDE if self.connected else "")
                  + (REPO_GUIDE.format(names=", ".join(linked)) if linked else "")
+                 + _shared_guide()
                  + (("\n\n" + mem + "\nUse it to match how Scott likes things; the task still wins — except over a 📜 constitution line.") if mem else "")},
                 {"role": "user", "content": f"Task: {self.task}\nFiles: "
                  + ", ".join(f["path"] for f in preview.list_root(self.root))}]

@@ -241,6 +241,16 @@ def apply(aid: str, sha: str, confirm: str) -> dict:
         raise ReviewError("It changed since you looked — reload and check it again.", "stale", "🔁")
     t = _safe_target(target(item))
     _check_moved(item, t)
+    if item.get("kind") == "delete":                               # 📂 shared folder delete (2026-11-28) → trash, 30 days
+        from . import access                                       # noqa: PLC0415
+        if guardlink.program_of(config.load(), t):
+            raise ReviewError("Lab/Hermes code files aren't deleted from here.", "guard", "🛡")
+        if not t.is_file():
+            raise ReviewError("That file is already gone.", "state", "📋")
+        kept = access.to_trash(t, aid)
+        access.log("deleted", "", str(t), trash=kept, approval=aid)
+        agent.set_approval_state(aid, "applied", target=str(t), backup=kept)
+        return {"ok": True, "id": aid, "state": "applied", "target": str(t), "backup": kept, "deleted": True}
     if guardlink.program_of(config.load(), t):                     # 🛡 the Lab or Hermes → only through the Guard
         return apply_group([{"id": aid, "sha": sha}], confirm)
     backup = ""
@@ -257,6 +267,9 @@ def apply(aid: str, sha: str, confirm: str) -> dict:
         raise ReviewError("The file was written but doesn't read back the same — not marked applied. Check it by hand.",
                           "readback", "⚠️")
     agent.set_approval_state(aid, "applied", target=str(t), backup=backup)
+    from . import access                                           # noqa: PLC0415 — 📂 log + 30-day undo copies
+    access.log("applied", "", str(t), backup=backup, approval=aid)
+    access.prune()
     return {"ok": True, "id": aid, "state": "applied", "target": str(t), "backup": backup}
 
 
