@@ -33,8 +33,10 @@ def main() -> int:
     time.sleep(4)
     if not check("Improve page open", wait_for("!!document.getElementById('focuscard')", 30), ev("location.href")):
         return GT.report()
-    ev("localStorage.removeItem('ailab.improve.focus'), location.reload(), 1")
-    time.sleep(5)
+    ev("localStorage.removeItem('ailab.improve.focus'), localStorage.removeItem('ailab.chat.id'), location.reload(), 1")
+    time.sleep(5)                                           # no open chat: an open chat shows its own focus (correct)
+    ev("(()=>{const b=[...document.querySelectorAll('#focuscard .fb-btn')].find(x=>x.textContent.includes('Change'));"
+       " if (b) b.click(); return 1})()")
     check("focus picker shows", wait_for("!!document.querySelector('#focuscard select')", 20), "")
     shot("01-picker")
     FT.layout("picker")
