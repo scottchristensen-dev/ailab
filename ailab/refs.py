@@ -127,7 +127,7 @@ def set_role(root, rel: str, role: str) -> dict:
 
 
 STYLE_DEFAULT, STYLE_MIN, STYLE_MAX = 0.8, 0.2, 1.2
-POSE_DEFAULT, POSE_MIN, POSE_MAX = 0.85, 0.4, 1.5      # 🦴 Hermes pose_strength (pose.py clamps 0.1–1.5, default 0.85)
+POSE_DEFAULT, POSE_MIN, POSE_MAX = 1.2, 0.4, 1.5       # 🦴 Hermes pose_strength (pose.py clamps 0.1–1.5). Live A/B 2026-11-27: 0.85 ignored the pose, 1.4 followed it
 
 
 def _range(role: str) -> tuple[float, float, float]:

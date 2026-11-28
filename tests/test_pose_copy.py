@@ -119,7 +119,7 @@ class PoseStrength(Edits):
         (root / "pictures/a.png").write_bytes(png())
         refs.pin(root, "pictures/a.png", role="pose")
         self.assertEqual(refs.strength(root, "pictures/a.png"), refs.POSE_DEFAULT)
-        self.assertEqual(next(x for x in refs.pool_view(root) if x["path"] == "pictures/a.png")["strength"], 0.85)
+        self.assertEqual(next(x for x in refs.pool_view(root) if x["path"] == "pictures/a.png")["strength"], refs.POSE_DEFAULT)
         self.assertEqual(refs.set_strength(root, "pictures/a.png", 1.4)["strength"], 1.4)    # above the style max
         self.assertEqual(refs.set_strength(root, "pictures/a.png", 9)["strength"], refs.POSE_MAX)
         self.assertEqual(refs.set_strength(root, "pictures/a.png", 0.1)["strength"], refs.POSE_MIN)

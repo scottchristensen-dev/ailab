@@ -3959,7 +3959,7 @@ function sourcePicker(p, onAdd) {
     const SL = x.role === "style" ? { lo: 0.2, hi: 1.2, d: 0.8, icon: "🎨", aria: "Style strength",
         word: v => v <= 0.4 ? "subtle" : v <= 0.7 ? "light" : v <= 0.95 ? "medium" : "strong",
         title: "How strongly this picture's look is applied — subtle keeps your Look (e.g. Photo), strong paints everything in its style" }
-      : x.role === "pose" ? { lo: 0.4, hi: 1.5, d: 0.85, icon: "🦴", aria: "Pose strength",
+      : x.role === "pose" ? { lo: 0.4, hi: 1.5, d: 1.2, icon: "🦴", aria: "Pose strength",
         word: v => v <= 0.6 ? "loose" : v <= 1.0 ? "guided" : v <= 1.3 ? "strict" : "very strict",
         title: "How closely new pictures follow this pose — strict copies the legs and stride too; loose keeps only the rough shape" } : null;
     if (SL) {
