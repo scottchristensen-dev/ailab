@@ -247,17 +247,23 @@
       } catch (e) { say(e); live = null; return null; } finally { o.send.disabled = false; }
     }
     var pendingQueue = null;
-    async function runAll(cmds, btn) {
+    async function runAll(cmds, btn, keepGoing) {
+      var fails = [];                                          /* v7: keepGoing = status sweep, a non-zero exit is an answer, not a stop */
       for (var i = 0; i < cmds.length; i++) {
         if (btn) btn.textContent = '⏳ ' + (i + 1) + '/' + cmds.length;
         var m = await new Promise(function (res) {
           pendingQueue = res;                                    /* a ⚠️ second tap continues the queue */
           runCmd(cmds[i]).then(function (r) { if (r) { pendingQueue = null; res(r); } });
         });
+        if (m && m.rc !== 0 && keepGoing) { fails.push(i + 1); continue; }
         if (!m || m.rc !== 0) {
           var why = m ? '⛔ Run all stopped at ' + (i + 1) + '/' + cmds.length + ': ' + cmds[i].split('\n')[0] + ' (exit ' + m.rc + ')' : '⛔ Run all stopped';
           if (btn) btn.textContent = why; say(new Error(why + (m && m.rc ? ' — the rest did not run.' : ''))); return;
         }
+      }
+      if (fails.length) {
+        var sum = '✅ ran all ' + cmds.length + ' · ' + (cmds.length - fails.length) + ' ok · ⚠ non-zero: #' + fails.join(', #');
+        if (btn) btn.textContent = sum; toast(sum); return;
       }
       if (btn) btn.textContent = '✅ all ' + cmds.length + ' ran'; toast('✅ All ' + cmds.length + ' commands ran');
     }
@@ -345,6 +351,8 @@
     if (cs.length > 1) {
       var all = el('button', 'ht-all', '▶▶ Run all ' + cs.length + ' in order (stops on an error)'); all.type = 'button';
       all.onclick = function () { inst.runAll(cs, all); }; d.appendChild(all);
+      var keep = el('button', 'ht-all', '⏭ Run all ' + cs.length + ', keep going (status checks)'); keep.type = 'button';
+      keep.onclick = function () { inst.runAll(cs, keep, true); }; d.appendChild(keep);
     }
     return d;
   }
