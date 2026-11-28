@@ -24,7 +24,7 @@ POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/ap
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take",
-         "term/run", "term/keys"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "term/run", "term/keys", "term/paths"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [

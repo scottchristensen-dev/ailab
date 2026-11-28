@@ -19,7 +19,9 @@
  * })  → { on(), off(), isOn(), takePending() }
  * Pages without an engine chat call takePending() when they send a normal message and put it in front of the text —
  * that is how the AI there sees the terminal (decision B1).
- * HermesTerm.bubble(m) → a mono bubble element for a saved `term` chat message. */
+ * HermesTerm.bubble(m, ask, inst) → a mono bubble for a saved `term` chat message (inst = the mount → 🔧 fix chips run).
+ * v5 (F1–F6): one-row key bar (⋯ swaps the rest), wrapped code, one-line ok/no-output results, reload resumes a running
+ * command, 🔧 read-only fix chips on a failure, ⚠ chips whose paths don't exist on gandalf. */
 (function () {
   if (window.HermesTerm) return;
   var CSS = '' +
@@ -27,8 +29,8 @@
     '.ht-tog[aria-pressed="true"]{background:#2f4a3a;border-color:#7fb08f;color:#e8f3ea}' +
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
     '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}' +
-    '.ht-keys{display:flex;gap:6px;flex-wrap:wrap}' +
-    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 auto!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;word-break:break-all}' +
+    '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
+    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 auto!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
     '.ht-cmd{font:600 15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#d9c27a;word-break:break-all}' +
@@ -44,7 +46,11 @@
     '.ht-chipw{display:flex;gap:6px;max-width:100%;align-items:stretch}.ht-chipw .ht-chip{flex:1 1 auto}' +
     '.ht-go{flex:0 0 auto;min-width:48px;min-height:44px;border-radius:10px;border:1px solid #c9a646;background:#c9a646;color:#14202c;font-size:18px;cursor:pointer}' +
     '.ht-all{min-height:44px;border-radius:10px;border:1px solid #c9a646;background:transparent;color:#e8dfc8;padding:0 12px;font-size:16px;cursor:pointer}' +
-    '.ht-mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px;font-size:15px}';
+    '.ht-mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:44px;font-size:15px}' +
+    '.ht-fix{margin-top:6px;display:flex;flex-direction:column;gap:6px}.ht-fixh{font-size:15px;color:#d9c27a}' +
+    '.ht-why{font-size:14px;color:#b9b09a;font-family:inherit}' +
+    '.ht-miss{display:block;margin-top:4px;font:14px/1.3 inherit;color:#f1c98a;word-break:break-word}' +
+    '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}';
 
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -55,7 +61,7 @@
   }
   function aiText(m) {
     var out = (m.out || '').slice(-3000), st = m.rc == null ? 'still running when this was taken' : 'exit code ' + m.rc;
-    return '⌨️ I ran this in my terminal on gandalf: `' + m.cmd + '` → ' + st + '.\n```\n' + (out || '(no output)') + '\n```';
+    return '⌨️ I ran this in my terminal on gandalf: `' + m.cmd + '` → ' + st + (m.cwd ? ' (shell now in ' + m.cwd + ')' : '') + '.\n```\n' + (out || '(no output)') + '\n```';
   }
   function rawCopy(t) {
     try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t); return true; } } catch (e) {}
@@ -73,6 +79,11 @@
   /* 📋 tap a code / output box = copy it (Scott 2026-11-28). Skips links, buttons and a text selection in progress. */
   function autoCopy(sel) {
     css();
+    if (!document.getElementById('htWrap')) {                 /* F2: code + output wrap on a phone, no sideways scrolling */
+      var w = document.createElement('style'); w.id = 'htWrap';
+      w.textContent = sel + '{white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden!important;max-width:100%}';
+      document.head.appendChild(w);
+    }
     document.addEventListener('click', function (e) {
       var box = e.target.closest && e.target.closest(sel);
       if (!box || e.target.closest('a,button,input,textarea,select,summary')) return;
@@ -82,8 +93,28 @@
     });
   }
 
-  function bubble(m, ask) {
+  function chipRow(c, inst, label) {
+    var w = el('div', 'ht-chipw');
+    var b = el('button', 'ht-chip', label || ('⌨️ ' + (c.indexOf('\n') > -1 ? c.split('\n')[0] + '  … +' + (c.split('\n').length - 1) + ' lines' : c)));
+    b.type = 'button'; b.title = 'Tap: copy it and put it in the box'; b.onclick = function () { inst.load(c); };
+    var g = el('button', 'ht-go', '▶'); g.type = 'button'; g.title = 'Run it now on gandalf'; g.setAttribute('aria-label', 'Run ' + c.slice(0, 60));
+    g.onclick = function () { inst.run(c); };
+    w.append(b, g); return w;
+  }
+  /* F5 🔧 read-only next looks Hermes worked out from the error (where is the file, what holds the port…). */
+  function fixBox(m, inst) {
+    if (!inst || !m.fixes || !m.fixes.length) return null;
+    var f = el('div', 'ht-fix'); f.appendChild(el('div', 'ht-fixh', '🔧 Look first (read-only):'));
+    m.fixes.forEach(function (x) { var w = chipRow(x.cmd, inst); w.firstChild.appendChild(el('span', 'ht-why', '  — ' + x.why)); f.appendChild(w); });
+    return f;
+  }
+  function bubble(m, ask, inst) {
     css();
+    if (m.status === 'done' && m.rc === 0 && !String(m.out || '').trim()) {   /* F3: ok + nothing printed = one line */
+      var one = el('div', 'ht-b ht-mini');
+      one.appendChild(el('span', 'ht-cmd', '$ ' + (m.cmd || m.content || ''))); one.appendChild(badge(m)); one.appendChild(el('span', 'ht-why', '· no output'));
+      return one;
+    }
     var d = el('div', 'ht-b');
     var top = el('div', 'ht-row'); top.style.marginTop = '0'; top.style.alignItems = 'center';
     top.appendChild(el('span', 'ht-cmd', '$ ' + (m.cmd || m.content || ''))); top.appendChild(badge(m)); d.appendChild(top);
@@ -93,12 +124,13 @@
     var cp = el('button', 'ht-act', '📋 Copy'); cp.type = 'button'; cp.onclick = function () { copy('$ ' + m.cmd + '\n' + (m.out || ''), cp); }; row.appendChild(cp);
     if (ask && m.rc && m.status === 'done') {
       var a = el('button', 'ht-act', '🩺 Ask about this'); a.type = 'button';
-      a.onclick = function () { ask('That command failed (exit ' + m.rc + '). What went wrong, and what is the fix?'); }; row.appendChild(a);
+      a.onclick = function () { ask('That command failed (exit ' + m.rc + ')' + (m.cwd ? ' in ' + m.cwd : '') + '. What went wrong, and what is the fix? Use paths that exist.'); }; row.appendChild(a);
     } else if (ask && m.status === 'done' && m.rid) {
       var nx = el('button', 'ht-act', '💬 Next step?'); nx.type = 'button';
       nx.onclick = function () { ask('That ran (output above). What is the next step?'); }; row.appendChild(nx);
     }
     d.appendChild(row);
+    var fx = m.rc ? fixBox(m, inst) : null; if (fx) d.appendChild(fx);
     return d;
   }
 
@@ -122,20 +154,28 @@
     tog.title = 'Terminal mode — Send runs the box as a command on gandalf (tmux phone · chat tab)'; tog.setAttribute('aria-label', 'Terminal mode');
     if (o.box.parentNode === o.row) o.row.insertBefore(tog, o.box); else o.row.insertBefore(tog, o.row.firstChild);
     var strip = el('div', 'ht-strip'); strip.hidden = true;
-    var keys = el('div', 'ht-keys');
-    [['Esc', 'esc'], ['Tab', 'tab'], ['✋ ^C', 'ctrl-c'], ['↑', 'up'], ['↓', 'down'], ['y', 'y'], ['n', 'n'], ['q', 'q'], ['^D', 'ctrl-d']].forEach(function (k) {
-      var b = el('button', '', k[0]); b.type = 'button';
-      b.onclick = function () { call('POST', 'keys', { key: k[1] }).then(function () { if (live) poll(); }).catch(say); };
-      keys.appendChild(b);
-    });
-    var lineBtn = el('button', '', '⏎ Answer'); lineBtn.type = 'button'; lineBtn.title = 'Send the box as a reply to a prompt (y/n, a password…) without starting a new command';
+    /* F1: one row. Main keys, and ⋯ swaps in the rest (y n q ^D 📜 👀) — never a second row. */
+    var keys = el('div', 'ht-keys'), more = el('div', 'ht-keys'); more.hidden = true;
+    function addKey(bar, label, k, title) {
+      var b = el('button', '', label); b.type = 'button'; if (title) { b.title = title; b.setAttribute('aria-label', title); }
+      b.onclick = function () { call('POST', 'keys', { key: k }).then(function () { if (live) poll(); }).catch(say); };
+      bar.appendChild(b); return b;
+    }
+    addKey(keys, '^C', 'ctrl-c', 'Stop it (Ctrl+C)'); addKey(keys, '↑', 'up', 'Up'); addKey(keys, '↓', 'down', 'Down'); addKey(keys, 'Tab', 'tab'); addKey(keys, 'Esc', 'esc');
+    var lineBtn = el('button', '', '⏎'); lineBtn.type = 'button'; lineBtn.title = 'Answer a prompt (y/n, a password…) with the box, without starting a new command';
+    lineBtn.setAttribute('aria-label', 'Answer a prompt with the box');
     lineBtn.onclick = function () { var t = o.box.value; if (!t) return; call('POST', 'keys', { text: t }).then(function () { o.box.value = ''; if (live) poll(); }).catch(say); };
     keys.appendChild(lineBtn);
-    var logBtn = el('button', '', '📜 Log'); logBtn.type = 'button'; logBtn.onclick = function () { toggleLog(); }; keys.appendChild(logBtn);
-    var eyeBtn = el('button', '', '👀 Screen'); eyeBtn.type = 'button'; eyeBtn.title = 'What the chat tab shows right now'; eyeBtn.onclick = function () { showScreen(); }; keys.appendChild(eyeBtn);
+    var moreBtn = el('button', '', '⋯'); moreBtn.type = 'button'; moreBtn.title = 'More keys, 📜 log, 👀 screen'; moreBtn.setAttribute('aria-label', 'More keys');
+    moreBtn.onclick = function () { keys.hidden = true; more.hidden = false; }; keys.appendChild(moreBtn);
+    var back = el('button', '', '←'); back.type = 'button'; back.title = 'Back to the main keys'; back.setAttribute('aria-label', 'Back to the main keys');
+    back.onclick = function () { more.hidden = true; keys.hidden = false; }; more.appendChild(back);
+    addKey(more, 'y', 'y'); addKey(more, 'n', 'n'); addKey(more, 'q', 'q'); addKey(more, '^D', 'ctrl-d', 'End input (Ctrl+D)');
+    var logBtn = el('button', '', '📜'); logBtn.type = 'button'; logBtn.title = 'Log of what ran'; logBtn.setAttribute('aria-label', 'Log of what ran'); logBtn.onclick = function () { toggleLog(); }; more.appendChild(logBtn);
+    var eyeBtn = el('button', '', '👀'); eyeBtn.type = 'button'; eyeBtn.title = 'What the chat tab shows right now'; eyeBtn.setAttribute('aria-label', 'Screen now'); eyeBtn.onclick = function () { showScreen(); }; more.appendChild(eyeBtn);
     var msg = el('div', 'ht-warn'); msg.hidden = true;
     var runBox = el('div'); var logBox = el('div', 'ht-log'); logBox.hidden = true;
-    strip.append(keys, msg, runBox, logBox);
+    strip.append(keys, more, msg, runBox, logBox);
     if (o.stripAt) o.stripAt.appendChild(strip); else o.row.parentNode.insertBefore(strip, o.row.nextSibling);
 
     function say(e, actions) {
@@ -165,9 +205,9 @@
       runBox.innerHTML = ''; if (!m) return;
       if (o.chatId && o.chatId() && m.status === 'done' && m.rid) {        /* saved in the chat ↑ — one line here */
         var line = el('div', 'ht-run ht-mini'); line.appendChild(el('span', 'ht-cmd', '$ ' + m.cmd)); line.appendChild(badge(m));
-        line.appendChild(el('span', '', '· output in the chat ↑')); runBox.appendChild(line); return;
+        line.appendChild(el('span', '', m.rc ? '· output + 🔧 in the chat ↑' : '· output in the chat ↑')); runBox.appendChild(line); return;
       }
-      runBox.appendChild(bubble(m, o.ask));
+      runBox.appendChild(bubble(m, o.ask, api));
     }
     function poll() {}                                           /* waitDone() polls now; the keys keep calling this */
     function done(m) {
@@ -263,11 +303,24 @@
       try { o.box.focus(); o.box.setSelectionRange(cmd.length, cmd.length); } catch (e) {}
       o.box.scrollIntoView({ block: 'nearest' });
     }
-    return {
+    /* F4: a reload (or another device) picks a still-running command back up and shows how it ends. */
+    function resume() {
+      call('GET', 'log?limit=3').then(function (d) {
+        var r = (d.rows || []).filter(function (x) { return x.status === 'running' && x.rid; })[0];
+        if (!r || live) return;
+        if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
+        live = r; showRun(r); toast('⏳ Still running: ' + String(r.cmd).split('\n')[0].slice(0, 40));
+        waitDone(r.rid).then(function (m) { if (m) done(m); else live = null; });
+      }).catch(function () {});
+    }
+    var api = {
       load: load, run: runCmd, runAll: runAll,
+      paths: function (ps) { return call('POST', 'paths', { paths: ps }).then(function (d) { return d.rows || []; }); },
       on: function () { if (!on) tog.click(); }, off: function () { if (on) tog.click(); }, isOn: function () { return on; },
       takePending: function () { var t = pending.map(aiText).join('\n\n'); pending = []; return t; }
     };
+    setTimeout(resume, 300);
+    return api;
   }
   var CMDW = /^(sudo\s+)?(git|ls|cd|mkdir|cat|less|python3?|pip3?|uv|npm|npx|node|systemctl|journalctl|bash|sh|tmux|ollama|curl|wget|grep|rg|find|tail|head|cp|mv|chmod|touch|docker|make|pytest|ra|echo|df|du|free|nvidia-smi|ps|tree|which|code|nano|sed|awk|wc|tar|unzip|ssh|scp|rsync|apt|flatpak|adb|gradle|\.\/|~\/)\b/;
   function commands(text) {
@@ -286,19 +339,51 @@
   function chips(text, inst) {
     var cs = commands(text); if (!cs.length || !inst) return null;
     css(); var d = el('div', 'ht-chips');
-    cs.forEach(function (c) {
-      var w = el('div', 'ht-chipw');
-      var b = el('button', 'ht-chip', '⌨️ ' + (c.indexOf('\n') > -1 ? c.split('\n')[0] + '  … +' + (c.split('\n').length - 1) + ' lines' : c));
-      b.type = 'button'; b.title = 'Tap: copy it and put it in the box'; b.onclick = function () { inst.load(c); };
-      var g = el('button', 'ht-go', '▶'); g.type = 'button'; g.title = 'Run it now on gandalf'; g.setAttribute('aria-label', 'Run ' + c.slice(0, 60));
-      g.onclick = function () { inst.run(c); };
-      w.append(b, g); d.appendChild(w);
-    });
+    var rows = cs.map(function (c) { var w = chipRow(c, inst); d.appendChild(w); return w; });
+    checkPaths(cs, rows, inst);
     if (cs.length > 1) {
       var all = el('button', 'ht-all', '▶▶ Run all ' + cs.length + ' in order (stops on an error)'); all.type = 'button';
       all.onclick = function () { inst.runAll(cs, all); }; d.appendChild(all);
     }
     return d;
   }
-  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText };
+  /* F6: paths a command READS (not ones it makes) — checked on gandalf; a missing one gets ⚠ + close real names. */
+  var MAKES = /^(mkdir|touch|tee|cat\s*>|git\s+clone|cp|mv|ln|wget|curl|echo|printf|python3?\s+-m\s+venv|tar\s+-?c)/;
+  function pathsIn(c) {
+    var line = c.split('\n')[0].replace(/^\s*sudo\s+/, ''), got = [], base = '';
+    function put(t) { if (base && !/^(~\/|\/)/.test(t)) t = base.replace(/\/$/, '') + '/' + t.replace(/^\.\//, ''); if (got.indexOf(t) < 0) got.push(t); }
+    if (MAKES.test(line)) return got;
+    line.split(/\s*(?:&&|\|\||;|\|)\s*/).forEach(function (part) {
+      if (MAKES.test(part)) return;
+      var cd = part.match(/^cd\s+(['"]?)((?:~|\/)[^'"\s]*)\1\s*$/);
+      if (cd) { put(cd[2]); base = cd[2]; return; }
+      var toks = part.match(/'[^']*'|"[^"]*"|\S+/g) || [], skip = false;
+      toks.forEach(function (t, i) {
+        if (skip) { skip = false; return; }
+        if (/^\d?>>?$/.test(t)) { skip = true; return; }
+        if (/^\d?>>?\S/.test(t) || i === 0 && !/^(\.\/|~\/|\/)/.test(t)) return;
+        t = t.replace(/^['"]|['"]$/g, '');
+        if (/^(~\/|\/|\.\.?\/)[^\s$*<>|]*$/.test(t) && !/^\/(dev|proc|sys)\b/.test(t) && !/^\/\//.test(t)) put(t);
+        else if (/^[\w.-]+\/[\w./-]+$/.test(t) && !/:\/\//.test(t)) put(t);
+      });
+    });
+    return got.slice(0, 4);
+  }
+  function checkPaths(cs, rows, inst) {
+    if (!inst || !inst.paths) return;
+    var all = [], at = cs.map(function (c) { var ps = pathsIn(c); ps.forEach(function (p) { if (all.indexOf(p) < 0) all.push(p); }); return ps; });
+    if (!all.length) return;
+    inst.paths(all).then(function (res) {
+      var by = {}; res.forEach(function (r) { by[r.p] = r; });
+      at.forEach(function (ps, i) {
+        var bad = ps.map(function (p) { return by[p]; }).filter(function (r) { return r && !r.ok; });
+        if (!bad.length) return;
+        var chip = rows[i].firstChild; chip.classList.add('ht-bad');
+        bad.forEach(function (r) {
+          chip.appendChild(el('span', 'ht-miss', '⚠ not on gandalf: ' + r.p + (r.close && r.close.length ? ' — did you mean ' + r.close.join(' · ') + '?' : ' — nearest real folder ' + r.near)));
+        });
+      });
+    }).catch(function () {});
+  }
+  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn };
 })();
