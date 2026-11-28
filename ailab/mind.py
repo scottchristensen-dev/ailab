@@ -218,3 +218,21 @@ def view(ask: str = "", project: str = "", aud: str = "cloud", portal: str = "vi
     c = context(portal, ask, project, aud)
     return {**c, "always_chars": len(c["always"]), "task_chars": len(c["task"]), "index": index() if c["audience"] == "local" else [],
             "constitution": constitution() if c["audience"] == "local" else [], "proposals": proposals() if c["audience"] == "local" else []}
+
+
+def snapshot(hours: float = 24) -> dict:
+    """📱 Mind C3 (Scott 17:46, A1): the copy Iris keeps for when gandalf can't be reached — the hosted-size always
+    block (rules + preferences), the subject index, the last `hours` of Now, and how many 🌙 proposals wait.
+    Nothing the sensitive filter flags is included (the phone is not gandalf)."""
+    from . import now as _now, reflect  # noqa: PLC0415
+    always, _ = always_block("cloud")
+    idx = [{"name": i["name"], "description": i["description"]} for i in index()
+           if not memory.sensitive(f"{i['name']} {i['description']}")]
+    rows = [{"at": r["at"], "where": r.get("where", ""), "kind": r.get("kind", "note"), "text": r["text"]}
+            for r in _now.recent(hours, 40) if r.get("text") and not memory.sensitive(r["text"])]
+    try:
+        waiting = reflect.listing()["waiting"]
+    except Exception:  # noqa: BLE001
+        waiting = 0
+    import time as _t  # noqa: PLC0415
+    return {"made": _t.time(), "always": always, "index": idx, "now": rows, "waiting": waiting}

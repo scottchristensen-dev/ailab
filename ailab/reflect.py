@@ -7,6 +7,8 @@ anything. This module is where Scott's tap turns a proposal into a change — th
   add      ✅ → a mined rule becomes his [scott] line in `mined-rules` · ✗ → never proposed again
   now      ✅ → the lines become one summary line; originals move to now-archive.jsonl (↶ puts them back)
 A proposal whose line changed since the night (edited, moved) is marked stale and nothing is written.
+📱 Mind C3 (Scott 17:46, B1): "Hey Iris, remember …" lands in proposals/inbox.json as an `add` to `iris-notes`; the
+card shows inbox items with last night's, and they wait there until tapped (a nightly file never hides them).
 Gate B1 (week 1): nothing here runs without a tap.
 """
 from __future__ import annotations
@@ -61,12 +63,51 @@ def _line_now(subject: str, n: int) -> str | None:
     return lines[n - 1]["text"] if 1 <= n <= len(lines) else None
 
 
+INBOX_SUBJECT = "iris-notes"
+
+
+def _inbox() -> Path:
+    return _dir() / "inbox.json"
+
+
+def remember(text: str, where: str = "iris", rid: str = "") -> dict:
+    """Add one "remember …" to the inbox. Idempotent on `rid` (the phone may resend after a dropped reply)."""
+    text = " ".join(str(text or "").split())[:memory.MAX_LINE]
+    if len(text) < 3:
+        return {"ok": False, "code": "empty", "message": "Nothing to remember."}
+    rid = "".join(ch for ch in str(rid) if ch.isalnum() or ch in "-_")[:40]
+    with memory._lock():
+        p = _inbox()
+        d = _load(p) if p.exists() else {"date": "inbox", "items": []}
+        items = d.setdefault("items", [])
+        if rid and any(x.get("src_id") == rid for x in items):
+            return {"ok": True, "dup": True}
+        n = 1 + max([int(str(x.get("id", "i0"))[1:] or 0) for x in items if str(x.get("id", "")).startswith("i")] or [0])
+        import time as _t  # noqa: PLC0415
+        items.append({"id": f"i{n}", "kind": "add", "subject": INBOX_SUBJECT, "text": text, "why": f"you told {where}",
+                      "key": "", "state": "waiting", "src_id": rid, "at": _t.time()})
+        d["items"] = items[-200:]
+        _save(p, d)
+    return {"ok": True, "id": f"i{n}"}
+
+
+def _find(rid: str):
+    for p in ([_inbox()] if str(rid).startswith("i") else []) + ([_latest()] if _latest() else []):
+        if p and p.exists():
+            d = _load(p)
+            x = next((i for i in d.get("items") or [] if i.get("id") == rid), None)
+            if x:
+                return p, d, x
+    return None, {}, None
+
+
 def listing() -> dict:
     p = _latest()
-    if not p:
+    inbox = [x for x in (_load(_inbox()).get("items") or []) if x.get("state") == "waiting"] if _inbox().exists() else []
+    if not p and not inbox:
         return {"date": "", "items": [], "waiting": 0, "summary": "No Reflector pass yet — it runs after the Night window."}
-    d = _load(p)
-    items = d.get("items") or []
+    d = _load(p) if p else {}
+    items = inbox + (d.get("items") or [])
     for x in items:                                 # mark stale on read so the card never offers a wrong line
         if x.get("state") == "waiting" and x["kind"] == "remove" and _line_now(x["subject"], x["n"]) != x["before"]:
             x["state"] = "stale"
@@ -83,18 +124,15 @@ def _remove_line(subject: str, n: int, before: str) -> dict:
 
 def decide(rid: str, choice: str) -> dict:
     """choice: ok | no (remove, now) · keep_a | keep_b | both (conflict)."""
-    p = _latest()
-    if not p:
-        return {"ok": False, "code": "none", "message": "No proposals."}
-    d = _load(p)
-    x = next((i for i in d.get("items") or [] if i.get("id") == rid), None)
+    p, d, x = _find(rid)
     if not x:
         return {"ok": False, "code": "gone", "message": "No such proposal."}
     if x.get("state") != "waiting":
         return {"ok": False, "code": "done", "message": f"Already {x.get('state')}."}
     res: dict = {"ok": True}
     if choice in ("no", "both"):
-        _reject(x.get("key", ""))
+        if x.get("key"):
+            _reject(x["key"])
         x["state"] = "kept" if choice == "both" else "rejected"
     elif x["kind"] == "remove" and choice == "ok":
         res = _remove_line(x["subject"], x["n"], x["before"])
@@ -126,9 +164,7 @@ def decide(rid: str, choice: str) -> dict:
 
 
 def undo(rid: str) -> dict:
-    p = _latest()
-    d = _load(p) if p else {}
-    x = next((i for i in d.get("items") or [] if i.get("id") == rid), None)
+    p, d, x = _find(rid)
     if not x or x.get("state") != "applied":
         return {"ok": False, "code": "not_applied", "message": "Nothing to undo."}
     r = now.uncondense(x["undo"]) if x["kind"] == "now" else memory.undo_ids(list(x.get("undo") or []))

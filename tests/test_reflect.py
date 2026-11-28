@@ -93,6 +93,28 @@ class ReflectTest(unittest.TestCase):
         self.assertTrue(reflect.undo("r4")["ok"])
         self.assertEqual(M.read("mined-rules")["lines"] if (config.mind_home() / "memory" / "mined-rules.md").exists() else [], [])
 
+    def test_iris_remember_lands_in_inbox_once_and_applies(self):
+        self.assertTrue(reflect.remember("My test phone is the S24+", "iris", "q1")["ok"])
+        self.assertTrue(reflect.remember("My test phone is the S24+", "iris", "q1")["dup"])      # resend
+        L = reflect.listing()
+        self.assertEqual(L["items"][0]["id"], "i1")
+        self.assertEqual(L["waiting"], 4)
+        self.assertTrue(reflect.decide("i1", "ok")["ok"])
+        self.assertEqual(M.read("iris-notes")["lines"][0]["text"], "My test phone is the S24+")
+        self.assertEqual(reflect.listing()["waiting"], 3)
+        self.assertTrue(reflect.undo("i1")["ok"])
+        self.assertFalse(reflect.remember("  ")["ok"])
+
+    def test_snapshot_drops_sensitive_and_counts_waiting(self):
+        from ailab import mind
+        now.add("Took my medication at noon", "iris")
+        snap = mind.snapshot()
+        texts = [r["text"] for r in snap["now"]]
+        self.assertNotIn("Took my medication at noon", texts)
+        self.assertIn("Grok research stuck at step 2", texts)
+        self.assertEqual(snap["waiting"], 3)
+        self.assertIn("always", snap)
+
     def test_voice_review_asks_duplicates_first(self):
         q = M.questions(5)
         self.assertEqual(q[0]["id"], "a#1")

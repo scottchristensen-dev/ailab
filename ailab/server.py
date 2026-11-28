@@ -273,6 +273,8 @@ class App:
         aud = "local" if g("audience") == "local" else "cloud"       # unknown caller → the smaller block
         if g("open"):
             return 200, {"ok": True, **mind.open_subject(g("open"), aud, g("ask")[:2000])}
+        if g("snapshot"):                                            # 📱 C3: Iris's offline copy (hosted-size, no sensitive)
+            return 200, {"ok": True, **mind.snapshot()}
         if g("search"):                                              # 🗄 M4 archive search
             return 200, {"ok": True, **mind.search(g("search")[:500], aud, min(12, int(g("limit") or 6)) if g("limit").isdigit() else 6)}
         return 200, {"ok": True, **mind.view(g("ask")[:2000], g("project")[:120], aud, g("portal") or "http")}
@@ -312,6 +314,9 @@ class App:
         if op == "reflect":                                          # 🌙 M5: Scott's tap on one proposal
             r = reflect.decide(str(b.get("id") or ""), str(b.get("choice") or ""))
             return 200, {**r, "reflector": reflect.listing()}
+        if op == "remember":                                         # 📱 C3 (B1): "Hey Iris, remember …" → a 🌙 proposal
+            r = reflect.remember(str(b.get("text") or ""), str(b.get("from") or "iris"), str(b.get("id") or ""))
+            return 200, r
         if op == "reflect_undo":
             r = reflect.undo(str(b.get("id") or ""))
             return 200, {**r, "reflector": reflect.listing()}
@@ -534,6 +539,11 @@ class App:
         if not url:
             return 200, {"ok": False, "icon": "🧩", "message": "Paste a CivitAI or Hugging Face link first."}
         return self._cast_do(lambda: self._cast_mcp().call("lora_fetch", {"url": url, "confirm": bool(b.get("confirm"))}))
+
+    def loras_mark(self, b: dict) -> tuple[int, dict]:
+        """🎨 mark a LoRA as an artist's style → never on client work (Hermes lora_mark)."""
+        return self._cast_do(lambda: self._cast_mcp().call("lora_mark", {"name": str(b.get("name") or ""),
+                                                                         "artist_style": bool(b.get("artist_style"))}))
 
     def loras_job(self, q: dict) -> tuple[int, dict]:
         key = str((q.get("key") or [""])[0])
@@ -2056,8 +2066,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
             if p in ("/api/cast/choose", "/api/cast/import"):
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
-            if p in ("/api/loras/pick", "/api/loras/fetch"):   # 🧩 LoRA shelf (mage M5)
-                return self._run(app.loras_pick if p.endswith("pick") else app.loras_fetch, b)
+            if p in ("/api/loras/pick", "/api/loras/fetch", "/api/loras/mark"):   # 🧩 LoRA shelf (mage M5)
+                return self._run({"pick": app.loras_pick, "fetch": app.loras_fetch, "mark": app.loras_mark}[p.rsplit("/", 1)[1]], b)
             if p in ("/api/motion/scene", "/api/motion/save", "/api/motion/delete"):   # 🏃 Motion Presets
                 return self._run(getattr(app, {"/api/motion/scene": "motion_scene_set", "/api/motion/save": "motion_save",
                                                "/api/motion/delete": "motion_delete"}[p]), b)
