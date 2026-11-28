@@ -219,6 +219,7 @@
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
   <span class="title">🧭 Guided</span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
+  <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
@@ -598,6 +599,18 @@
     setChat(v); drawGuide(); loadPickup();
   }
   $('newchat').onclick = () => newChat().catch(oops);
+  $('consolidate').onclick = async () => {
+    const proj = (chat && chat.focus && chat.focus.project) || '';
+    if (!proj) { $('status').textContent = '🔄 Set a project focus first — then Consolidate can gather its chats.'; return; }
+    if (!confirm('🔄 Pull every chat on ' + proj + ' into one fresh source-of-truth chat?')) return;
+    try {
+      clear(); $('status').textContent = '🔄 Reading the project\u2019s chats and untangling them…';
+      const r = await api('POST', 'consolidate', { project: proj, face: 'lab' });
+      if (!r.ok) { $('status').textContent = '🔄 ' + (r.error || 'Could not consolidate.'); return; }
+      store(KEY, r.id); setChat(r.chat); $('status').textContent = '🔄 Done — this chat is your single source of truth.';
+      const g = await api('GET', 'guide?id=' + encodeURIComponent(r.id)); guide = g.guide; drawGuide(); loadPickup();
+    } catch (e) { oops(e); }
+  };
 
   async function send(override) {
     const text = (typeof override === 'string' ? override : $('box').value).trim(), att = (chat && chat.pending) || [];
