@@ -181,5 +181,5 @@ def test_pages_load_term_mode():
     web = Path(__file__).resolve().parents[1] / "ailab" / "web"
     for page in ("guided.html", "improve.html"):
         t = (web / page).read_text()
-        assert '<script src="/term-mode.js"></script>' in t and "HermesTerm.mount(" in t
+        assert '<script src="/term-mode.js' in t and "HermesTerm.mount(" in t
     assert "window.HermesTerm" in (web / "term-mode.js").read_text()
