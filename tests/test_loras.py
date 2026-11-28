@@ -98,8 +98,32 @@ class LoraRun(Edits):
         self.assertNotIn("loras", made[1])
         self.assertTrue(any(s.get("action") == "loras" and "not used" in s["why"] for s in r.steps))
 
+    def test_loras_go_full_steps(self):
+        """2026-11-28 A/B: ⚡ 8-step + LoRAs → cracked texture, so LoRA runs use full steps."""
+        m = LoraMCP()
+        r = self.run_l(m, [{"name": "ill-lines.safetensors", "strength": 0.7}], task="a girl in watercolour")
+        a = self.imgs(m)[0]
+        self.assertEqual(a.get("speed"), "full")
+        self.assertTrue(any(s.get("action") == "route" and "full steps" in s["why"] for s in r.steps))
+
     def test_no_picks_no_lora_call(self):
         m = LoraMCP()
         self.run_l(m, [])
         self.assertNotIn("lora_list", m.calls)
         self.assertNotIn("loras", self.imgs(m)[0])
+
+
+def test_sent_prompt_shows_only_a_change():
+    from ailab.picture import sent_prompt
+    assert sent_prompt("a girl", "a girl") == "" and sent_prompt("a girl", None) == ""
+    assert sent_prompt("a girl", "1girl, solo, a girl, La9y") == "1girl, solo, a girl, La9y"
+
+
+def test_medium_tags_for_painting_looks():
+    from ailab import looks
+    assert looks.medium_tags(["Watercolor", "Moody"]) == ["watercolor \\(medium\\)", "traditional media"]
+    assert looks.medium_tags(["Playful"], "a girl, oil painting with impasto") == ["oil painting \\(medium\\)", "traditional media"]
+    assert looks.medium_tags(["Photo"]) == [] and looks.medium_tags(["Impressionism"]) == ["impressionism"]
+    p, add = looks.with_medium("1girl, watercolor \\(medium\\), solo", ["watercolor \\(medium\\)", "traditional media"])
+    assert add == ["traditional media"] and p.startswith("traditional media, 1girl")
+    assert looks.with_medium("1girl", [])[0] == "1girl"

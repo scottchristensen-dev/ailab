@@ -2352,7 +2352,8 @@ function startView() {
           running ? null : rateRow(p.id, { path: pc.path, kind: "pic", run: run.id, task: run.task, sources: pc.sources || [] }, startNew),
           pc.sources && pc.sources.length ? h("div", { class: "note" }, `🗂 Made from ${pc.sources.length} source${pc.sources.length > 1 ? "s" : ""}: ${pc.sources.map(x => x.split("/").pop()).join(", ")}`) : null,
           pc.style_from ? h("div", { class: "note" }, `🎨 Style from ${pc.style_from.split("/").pop()}`) : null,
-          pc.prompt ? h("details", {}, h("summary", {}, "✍️ The prompt it used"), h("p", {}, pc.prompt)) : null,
+          pc.prompt ? h("details", {}, h("summary", {}, "✍️ The prompt it used"), h("p", {}, pc.prompt),
+            pc.sent ? h("p", { class: "note" }, "➡ Sent to the model (tags + 🧩 LoRA words): ", pc.sent) : null) : null,
           h("a", { class: "btn", href: url, download: pc.path.split("/").pop() }, "⬇ Download"));
       })));
       if (!running && ag && ag.startWith) {                      /* 🔁 Make another · ✏️ Change it */

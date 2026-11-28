@@ -283,6 +283,12 @@ def low_score(run, e: dict | None) -> bool:
     return sc is not None and sc < eyes.settings(getattr(run, "cfg", None))["low"]
 
 
+def sent_prompt(prompt: str, sent) -> str:
+    """What went to Hermes when it differs from the written prompt (anime tags, LoRA trigger words). '' = the same."""
+    sent = str(sent or "").strip()
+    return sent if sent and sent != str(prompt or "").strip() else ""
+
+
 def redo_prompt(prompt: str, e: dict | None, tags: bool) -> str:
     """🔁 $0 redo with no writer: the prompt that was sent, plus the misses said plainly (his words stay first, untouched).
     A count miss alone adds nothing — the count line is already in the prompt; a new seed is the fix."""
@@ -526,6 +532,7 @@ def run(run) -> None:
             run.state, run.why = "failed", "🦴 The pose needs the local picture service — it isn't running."
             return
     lora_rows, lora_said = ([] if ed else loras.for_run(run)), False   # 🧩 mage M5: his picked LoRAs (local SDXL only)
+    med_said = False                                         # 🖌 M5: one Steps line per run
     if lora_rows:
         want = loras.model_for(lora_rows, picture_route.ready(run)) or \
             next((m for m in queue if m.startswith("local/") and "flux" not in m), "")
@@ -592,6 +599,11 @@ def run(run) -> None:
             if lora_rows and pmodel.startswith("local/") and "flux" not in pmodel and not args.get("reference_images") else []
         if use_loras:
             args["loras"] = [{"name": r["name"], "strength": r["strength"]} for r in use_loras]
+            if args.get("speed") == "fast":                  # 🧩 M5 A/B 2026-11-28: ⚡ 8-step + style LoRAs → crackled mosaic
+                args["speed"] = "full"
+                if not lora_said:
+                    run._record({"action": "route", "why": "🎨 full steps — your LoRAs' look comes out clean only at full steps (⚡ fast gives a cracked texture)",
+                                 "result": {"speed": "full"}, "usd": 0.0})
         else:
             args.pop("loras", None)
         if tag_prompt.wants(pmodel, run):                    # 🏷 Illustrious / Pony read comma tags (Hermes prompt_style)
@@ -603,7 +615,12 @@ def run(run) -> None:
                              + (" (simple rules — no writer helped)" if tagged[1] == "rules" else f" (tags by {tagged[1].split('/')[-1]})"),
                              "result": {"tags": tagged[0], "by": tagged[1], "prompt": tagged[2]}, "usd": 0.0})
                 run._check_stop()
-            args["prompt"], args["negative_prompt"] = tagged[2], base_neg      # Hermes adds the model's quality tags + negative
+            med_p, med_add = looks.with_medium(tagged[2], looks.medium_tags(t_names, words))   # 🖌 M5: medium as a booru tag
+            if med_add and not med_said:
+                med_said = True
+                run._record({"action": "tags", "why": "🖌 medium tag added for the anime model: " + ", ".join(med_add),
+                             "result": {"added": med_add}, "usd": 0.0})
+            args["prompt"], args["negative_prompt"] = med_p, base_neg      # Hermes adds the model's quality tags + negative
         else:
             args["prompt"], args["negative_prompt"] = base_prompt, base_neg
         if use_loras:                                        # 🧩 trigger words after his words, once per run on the Steps line
@@ -749,6 +766,7 @@ def run(run) -> None:
         usd = float(out.get("usd") or 0)
         run.usd += usd
         pic = {"path": rel, "prompt": prompt, "model": out.get("model", model), "usd": round(usd, 4),
+               "sent": sent_prompt(prompt, args.get("prompt")),     # 🧩 M5: tags + LoRA trigger words as sent (2026-11-28)
                "seconds": int(time.time() - t0), "library": out.get("library") or "", "style": style, "shape": shape,
                "look": look, "keys": picture_route.keys_line(run, pmodel or "")}
         try:                                                 # ⭐ which model made it — ratings steer the route

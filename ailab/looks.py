@@ -303,3 +303,37 @@ def public() -> dict:
     cat = catalog()
     return {"ok": True, "tabs": cat["tabs"], "max_total": int(cat.get("max_total") or 8), "clash": cat.get("clash") or [],
             **saved()}
+
+
+# 🖌 mage M5 (2026-11-28): the anime (tag) model needs the medium as a booru tag — `watercolor \(medium\)` alone gave most of
+# the look in the 2026-11-27 Illustrious A/B; a plain "watercolor" phrase did much less. Parentheses escaped: ComfyUI reads
+# bare ( ) as weights. Tag names are Danbooru's; unverified ones are left out rather than guessed.
+MEDIUM_TAGS = {
+    "oil painting": "oil painting \\(medium\\)", "watercolor": "watercolor \\(medium\\)",
+    "acrylic": "acrylic paint \\(medium\\)", "gouache": "gouache \\(medium\\)", "charcoal": "charcoal \\(medium\\)",
+    "pencil sketch": "graphite \\(medium\\)", "colored pencil": "colored pencil \\(medium\\)",
+    "soft pastel": "pastel \\(medium\\)", "ink wash": "ink wash painting", "impressionism": "impressionism",
+}
+_MEDIUM_WORDS = ((r"\bwater ?colou?r", "watercolor"), (r"\boil[- ]paint|\bimpasto\b", "oil painting"), (r"\bgouache\b", "gouache"),
+                 (r"\bcharcoal\b", "charcoal"), (r"\bink wash\b|\bsumi-?e\b", "ink wash"))
+TRAD = ("oil painting", "watercolor", "acrylic", "gouache", "charcoal", "pencil sketch", "colored pencil", "soft pastel", "ink wash")
+
+
+def medium_tags(names: list[str], words: str = "") -> list[str]:
+    """Booru medium tags for the Look's painting/drawing chips and his own words ("watercolour", "impasto"), plus
+    `traditional media` once. [] for a photo / digital / no-medium picture."""
+    import re as _re
+    keys = [n.lower() for n in names or [] if n.lower() in MEDIUM_TAGS]
+    low = (words or "").lower()
+    keys += [k for pat, k in _MEDIUM_WORDS if _re.search(pat, low) and k not in keys]
+    out = list(dict.fromkeys(MEDIUM_TAGS[k] for k in keys))
+    if any(k in TRAD for k in keys):
+        out.append("traditional media")
+    return out
+
+
+def with_medium(prompt: str, tags: list[str]) -> tuple[str, list[str]]:
+    """Put the medium tags missing from a tag prompt at its front. (prompt, added)."""
+    low = (prompt or "").lower().replace("\\", "")
+    add = [t for t in tags if t.lower().replace("\\", "") not in low]
+    return ((", ".join(add) + ", " + prompt) if add and prompt else prompt), add
