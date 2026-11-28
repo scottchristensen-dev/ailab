@@ -38,7 +38,7 @@ def picture() -> bytes:
 
 def main() -> int:
     c = api("POST", "new", {"face": "iris"})
-    files = [("pasted-shot.png", "image/png", picture()), ("notes.txt", "text/plain", b"buy milk\nfix the 📎 button"),
+    files = [("pasted-shot.png", "image/png", picture()), ("notes.txt", "text/plain", "buy milk\nfix the 📎 button".encode()),
              ("plan.md", "text/markdown", b"# Plan\n- step one")]
     for name, mime, raw in files:
         api("POST", "attach", {"id": c["id"], "name": name, "mime": mime,
