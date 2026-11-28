@@ -368,3 +368,51 @@ class PauseAndVoice(Base):
         for said, want in (("one", "1"), ("Option two.", "2"), ("the star one", "1"), ("the recommended one", "1"),
                            ("two things to fix", ""), ("make it bigger", "")):
             self.assertEqual(LC.voice_choice(said, t), want, said)
+
+
+class FocusG6(Turns):
+    """🎯 G6 (2026-11-27): the Lab chat gets the Focus Pack — Claude Code once per focus, Lab models every turn."""
+
+    def test_cc_gets_the_pack_once_per_focus(self):
+        from ailab import guided as GD
+        packs = []
+        with mock.patch.object(GD, "focus_pack", lambda f, tier="indie": packs.append(tier) or f"# 🎯 Focus — {f['area']}"):
+            c = LC.new(BR.find(self.app.lab, "cc"), "/improve")
+            LC.set_focus(c["id"], {"project": "ailab", "area": "page:guided", "mode": "fix"})
+            with mock.patch.object(LC, "_scoped", lambda cmd, unit: cmd), \
+                    mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+                LC.send(self.app, c["id"], "make it calmer", shooter=lambda *a: None, launcher=self.launch(commit=False))
+                first = self.cmd[self.cmd.index("-p") + 1]
+                self.assertIn("# 🎯 Focus — page:guided", first)
+                self.assertEqual(packs, ["licensed"])
+                c2 = LC.load(c["id"])
+                self.assertEqual(c2["focus_sent"], "ailab|page:guided|fix")
+                c2["cc_session"] = "s1"
+                LC.save(c2)
+                LC.send(self.app, c["id"], "again", shooter=lambda *a: None, launcher=self.launch(commit=False))
+                self.assertNotIn("Focus", self.cmd[self.cmd.index("-p") + 1])        # same focus → not sent twice
+                LC.set_focus(c["id"], {"project": "ailab", "area": "page:loop", "mode": ""})
+                LC.send(self.app, c["id"], "now this", shooter=lambda *a: None, launcher=self.launch(commit=False))
+                p3 = self.cmd[self.cmd.index("-p") + 1]
+                self.assertIn("🎯 Focus changed", p3)
+                self.assertIn("page:loop", p3)
+
+    def test_lab_model_turn_gets_the_pack(self):
+        from ailab import guided as GD
+        with mock.patch.object(GD, "focus_pack", lambda f, tier="indie": f"# 🎯 Focus — {tier}"):
+            c = LC.new(BR.find(self.app.lab, "ollama:dolphin3:8b"), "/improve")
+            LC.set_focus(c["id"], {"project": "ailab", "area": "all", "mode": ""})
+            with mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+                LC.send(self.app, c["id"], "hello there", shooter=lambda *a: None)
+        sys_msg = self.app.lab.calls[-1][2][0]["content"]
+        self.assertIn("# 🎯 Focus —", sys_msg)
+
+
+class GuidedFocusPack(unittest.TestCase):
+    def test_clean_focus_and_no_project(self):
+        from ailab import guided as GD
+        self.assertIsNone(GD.clean_focus({}))
+        self.assertIsNone(GD.clean_focus({"focus": {"project": " "}}))
+        self.assertEqual(GD.clean_focus({"focus": {"project": "ailab", "area": "all", "mode": "fix", "x": 1}}),
+                         {"project": "ailab", "area": "all", "mode": "fix", "label": ""})
+        self.assertEqual(GD.focus_pack(None), "")

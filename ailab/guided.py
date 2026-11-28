@@ -18,7 +18,7 @@ TIMEOUT_S = 20
 SLOW = {"hear": 90, "focus": 45, "focus/areas": 45, "attach": 120}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
-        "focus", "focus/areas", "pickup", "estimate"}                                    # 🎯 guided focus 2026-11-27
+        "focus", "focus/areas", "focus/pack", "pickup", "estimate"}                                    # 🎯 guided focus 2026-11-27
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "hear",
          "attach", "attach/remove"}                                                       # 📎 G6 files read on gandalf
@@ -44,6 +44,23 @@ def _token() -> str:
     if not t:
         raise GuidedError(f"Iris's token isn't at {TOKEN_FILE} — is the Iris receiver set up on this machine?")
     return t
+
+
+def focus_pack(focus: dict | None, tier: str = "indie") -> str:
+    """🎯 G6: the Focus Pack text for {project, area, mode} from Hermes — "" when unset or Hermes can't be reached."""
+    f = focus or {}
+    if not f.get("project"):
+        return ""
+    code, d = call("GET", "focus/pack", {"project": f["project"], "area": f.get("area") or "all", "mode": f.get("mode") or "",
+                                         "tier": tier})
+    return str(d.get("text") or "") if code == 200 else ""
+
+
+def clean_focus(b: dict) -> dict | None:
+    f = b.get("focus") if isinstance(b.get("focus"), dict) else None
+    if not f or not str(f.get("project") or "").strip():
+        return None
+    return {k: str(f.get(k) or "")[:120] for k in ("project", "area", "mode", "label")}
 
 
 def suggest(text: str) -> str:

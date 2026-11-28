@@ -191,11 +191,42 @@ def _transcript(c: dict, upto: int) -> str:
     return "\n".join(rows)
 
 
+def _focus_key(c: dict) -> str:
+    f = c.get("focus") or {}
+    return f"{f.get('project')}|{f.get('area')}|{f.get('mode')}" if f.get("project") else ""
+
+
+def _focus_text(c: dict, tier: str) -> str:
+    """🎯 G6: the Focus Pack for this chat (from Hermes); "" when no focus or Hermes is away."""
+    if not c.get("focus"):
+        return ""
+    try:
+        from . import guided as GD
+        return GD.focus_pack(c["focus"], tier)
+    except Exception:                                          # noqa: BLE001 — focus helps, never blocks
+        return ""
+
+
+def set_focus(cid: str, focus: dict | None) -> dict:
+    c = load(cid)
+    if busy(c):
+        raise ChatError("⏳ Wait for this message to finish first.")
+    c["focus"] = focus or None
+    return save(c)
+
+
 def cc_prompt(c: dict, text: str) -> str:
+    key = _focus_key(c)
+    fresh = key and c.get("focus_sent") != key                 # 🎯 G6: Claude Code gets the pack once per focus
+    pack = _focus_text(c, "licensed") if fresh else ""
+    if pack:
+        c["focus_sent"] = key
     if c.get("cc_session"):
-        return text
+        return (f"## 🎯 Focus changed\n{pack}\n\n## Scott now\n{text}") if pack else text
     first = not c["turns"][:-1]
     starter = improve.chat_starter(text if first else "")      # lean (2026-11-27): a one-line job cost $0.28 on the full one
+    if pack:
+        starter += "\n\n" + pack
     if first:
         return starter
     return starter + "\n\n## Conversation so far (another brain)\n" + _transcript(c, len(c["turns"]) - 1) + f"\n\n## Scott now\n{text}"
@@ -277,8 +308,10 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
         out, err = d / f"turn-{n}.jsonl", d / f"turn-{n}.err"
         env = {**os.environ, "PATH": os.pathsep.join([str(Path.home() / ".npm-global/bin"), str(Path.home() / ".local/bin"),
                                                        "/usr/local/bin", "/usr/bin", "/bin"])}
+        prompt = cc_prompt(c, text) + _pics_note(t["pics"], True)
+        save(c)                                                 # keeps focus_sent
         with open(out, "w") as fo, open(err, "w") as fe:
-            p = launcher(_scoped(cc_cmd(c, cc_prompt(c, text) + _pics_note(t["pics"], True), claude), f"ailab-chat-{cid}-{n}"),
+            p = launcher(_scoped(cc_cmd(c, prompt, claude), f"ailab-chat-{cid}-{n}"),
                          cwd=str(improve.repo()),
                          stdout=fo, stderr=fe, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         t["pid"] = p.pid
@@ -310,6 +343,10 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
         sys_msg = RULES + "\n\nYou can't edit files yourself. Talk it through; when Scott agrees on a plan, tell him to tap " \
                           "🔨 Build — a Lab agent run then makes the change and it waits for his ✅ in Review.\n\n" + \
                   improve.starter("", "chat")
+        prov0 = getattr(app.lab, "providers", {}).get(b.get("provider"))
+        fp = _focus_text(c, "underground" if getattr(prov0, "local", False) else "indie")   # 🎯 G6
+        if fp:
+            sys_msg += "\n\n" + fp
         if (app.cfg.get("flags") or {}).get("memory"):         # 🧠 Mind M1 (2026-11-27): Lab chat knows Scott too
             try:
                 prov = getattr(app.lab, "providers", {}).get(b.get("provider"))

@@ -952,6 +952,9 @@ class App:
         cid = str(b.get("id") or "")
         if what == "new":
             c = LC.new(BR.find(self.lab, str(b.get("brain") or "")), str(b.get("page") or "/"))
+            from . import guided as GD
+            if GD.clean_focus(b):                                 # 🎯 G6: a new chat starts with the screen's focus
+                c = LC.set_focus(c["id"], GD.clean_focus(b))
             pics = b.get("pics") if isinstance(b.get("pics"), list) else None   # 🕒 M3: 📎 on a brand-new chat too
             if str(b.get("text") or "").strip() or pics:
                 c = LC.send(self, c["id"], str(b.get("text") or ""), pics=pics)
@@ -980,6 +983,9 @@ class App:
             c = LC.set_brain(cid, BR.find(self.lab, str(b.get("brain") or "")))
         elif what == "page":
             c = LC.set_page(cid, str(b.get("page") or "/"))
+        elif what == "focus":                                     # 🎯 G6: project ▸ area ▸ mode for this chat
+            from . import guided as GD
+            c = LC.set_focus(cid, GD.clean_focus(b))
         elif what == "restart":
             return 200, {"ok": True, "icon": "🔄", "message": LC.restart_lab()}
         elif what == "probe":
@@ -1036,7 +1042,12 @@ class App:
             raise IM.ImproveError("Tell the Lab what to improve first — its own model needs a job to start on.")
         if who == "lab" and not str(b.get("provider") or ""):
             raise IM.ImproveError("Pick a model in the Lab first (🤖 Make) — this uses the same one.")
-        s = IM.new(str(b.get("ask") or ""), who)
+        from . import guided as GD
+        ask = str(b.get("ask") or "")
+        fp = GD.focus_pack(GD.clean_focus(b), "licensed")          # 🎯 G6: Claude Code / the Lab model start aimed at the files
+        if fp and ask.strip():
+            ask += "\n\n" + fp
+        s = IM.new(ask, who)
         if who == "lab":
             code, r = self.agent_start({"project": IM.project_id(), "provider": b.get("provider") or "",
                                         "model": b.get("model") or "", "task": s["prompt"], "ask_first": True})
