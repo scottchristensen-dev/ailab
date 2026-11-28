@@ -50,9 +50,20 @@ def tap(sel: str, i: int = 0, label: str = "") -> bool:
     if hidden:
         return check(f"tap {label or sel}", False, "hidden behind the bottom bar")
     xd, yd = round((x + w / 2) * dpr), round(top - (ih - (y + h / 2)) * dpr)          # top = WebView bottom here
+    hit = ev(f"(()=>{{const e=document.elementFromPoint({x + w / 2},{y + h / 2}); return e ? (e.id || e.tagName.toLowerCase()) + ' ' + (e.textContent || '').trim().slice(0, 24) : ''}})()")
     GT.TG._adb("shell", "input", "tap", str(xd), str(yd), timeout=10)
     time.sleep(1.5)
-    return check(f"tap {label or sel}", True, f"{w:.0f}×{h:.0f} css px at ({xd},{yd})")
+    return check(f"tap {label or sel}", True, f"{w:.0f}×{h:.0f} css px at ({xd},{yd}) → {hit}")
+
+
+def tap_until(sel: str, i: int, label: str, done: str) -> bool:
+    """Tap, confirm with `done` (JS); one retry if the phone dropped the tap (seen on Argus mid-scroll)."""
+    tap(sel, i, label)
+    if ev(done):
+        return True
+    time.sleep(1)
+    tap(sel, i, label + " (again)")
+    return bool(ev(done))
 
 LAYOUT = """(()=>{const s=[...document.querySelectorAll('button,select,textarea,input,a.ib,label.btn')].filter(e=>e.offsetParent);
   const small=s.filter(e=>{const b=e.getBoundingClientRect();return b.height<44||b.width<44}).map(e=>(e.id||e.textContent||'').trim().slice(0,20));
@@ -96,7 +107,9 @@ def main() -> int:
     tap("#flist button", idx if isinstance(idx, int) and idx >= 0 else 0, "📄 guided")
     check("area picked", ev("document.querySelector('#flist button[aria-pressed=\"true\"]')?.textContent||''") == "📄 guided", "")
     mi = ev("[...document.querySelectorAll('#fmodes button')].findIndex(b=>b.textContent.includes('Explain'))")
-    tap("#fmodes button", mi if isinstance(mi, int) and mi >= 0 else 0, "🔍 Explain")
+    mi = mi if isinstance(mi, int) and mi >= 0 else 0
+    check("🔍 Explain selected", tap_until("#fmodes button", mi, "🔍 Explain",
+          f"document.querySelectorAll('#fmodes button')[{mi}].getAttribute('aria-pressed')==='true'"), "")
     tap("#fgo", label="🎯 Set focus")
     lab = wait_for("!document.getElementById('fsum').hidden && document.getElementById('flabel').textContent", 30)
     check("focus set", isinstance(lab, str) and "guided" in lab and "Explain" in lab, lab)
