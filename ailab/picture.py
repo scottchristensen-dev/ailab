@@ -501,7 +501,8 @@ def run(run) -> None:
             run._pose_abs = sk
             dropped = [Path(x).name for x in ref_paths]
             run._record({"action": "pose", "why": f"🦴 pose copied from {Path(pose_src).name}"
-                         + (f" — the pose wins, so {', '.join(dropped)} aren't sent this time (your words still describe them)"
+                         + (f" — the pose wins, so {', '.join(dropped)} {'aren’t' if len(dropped) > 1 else 'isn’t'} sent this time "
+                            "(your words still describe them)"
                             if dropped else ""),
                          "result": {"src": pose_src, "skeleton": sk, "dropped_refs": dropped}, "usd": 0.0})
             ref_paths = []
@@ -510,7 +511,8 @@ def run(run) -> None:
                          "result": {"src": pose_src}, "usd": 0.0})
     pose0, pose_retried = (getattr(run, "batch", None) or {}).get("pose_abs") or run._pose_abs, False
     if pose0 and not ref_paths:                              # 🏃 a pose only steers local SDXL — put one first (M6 live: plain words routed to FLUX and dropped it)
-        sdxl = next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
+        sdxl = next((m for m in plan["models"] if m.startswith("local/") and "flux" not in m), "") or \
+            next((m for m in queue if m.startswith("local/") and "flux" not in m), "") or \
             next((m for k in ("photo", "drawn", "anime") for m in picture_route.ROUTES[k]
                   if "flux" not in m and m in picture_route.ready(run)), "")
         if sdxl:

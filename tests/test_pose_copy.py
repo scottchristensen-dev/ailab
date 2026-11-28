@@ -82,7 +82,7 @@ class PoseRole(Edits):
         a = self.imgs(m)[0]
         self.assertNotIn("reference_images", a)
         self.assertEqual(a["pose_image"], str(skel))
-        self.assertTrue(any(s.get("action") == "pose" and "ref.png aren't sent" in s["why"] for s in r.steps))
+        self.assertTrue(any(s.get("action") == "pose" and "ref.png isn’t sent" in s["why"] for s in r.steps))
 
     def test_no_person_found_words_only(self):
         m = PoseMCP(skeleton="")
@@ -92,3 +92,20 @@ class PoseRole(Edits):
         a = self.imgs(m)[0]
         self.assertNotIn("pose_image", a)
         self.assertTrue(any(s.get("action") == "pose" and "no pose copied" in s["why"] and "no person found" in s["why"] for s in r.steps))
+
+
+class PoseSwitch(Edits):
+    def test_new_pose_switches_old_pose_off(self):
+        import tempfile
+        root = Path(tempfile.mkdtemp())
+        (root / "pictures").mkdir()
+        for n in ("a.png", "b.png"):
+            (root / "pictures" / n).write_bytes(png())
+        refs.pin(root, "pictures/a.png", role="pose")
+        refs.pin(root, "pictures/b.png", role="pose")
+        self.assertNotIn("pictures/a.png", refs.get(root), "old pose must not stay in use as a sent picture")
+        self.assertIn("pictures/a.png", refs._load(root)["pool"], "it stays in the pool")
+        refs.pin(root, "pictures/a.png")
+        refs.set_role(root, "pictures/a.png", "pose")
+        self.assertNotIn("pictures/b.png", refs.get(root))
+        self.assertEqual(refs.pose_source(root), "pictures/a.png")

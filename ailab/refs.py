@@ -89,6 +89,8 @@ def pin(root, rel: str, role: str = "", frm: str = "") -> dict:
         if role in ONE_ONLY:                                      # only one 🖼 Start from / 🦴 Pose — the old one goes back to ❔
             for k, v in pool.items():
                 if k != rel and v.get("role") == role:
+                    if role == "pose":                            # live M4 2026-11-27: an old pose source must not become a
+                        xs = [x for x in xs if x != k]            # picture that's sent — it is switched off (stays in the pool)
                     v["role"] = "auto"
                     v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
         e["role"] = role
@@ -109,15 +111,18 @@ def set_role(root, rel: str, role: str) -> dict:
     d = _load(root)
     if rel not in d["pool"]:
         return {"ok": False, "icon": "🗂", "message": "That picture isn't in the source pool."}
+    on = get(root)
     if role in ONE_ONLY:
-        for v in d["pool"].values():
-            if v.get("role") == role:
+        for k, v in d["pool"].items():
+            if v.get("role") == role and k != rel:
+                if role == "pose" and k in on:                    # the old 🦴 Pose is switched off, not sent as a picture
+                    on.remove(k)
                 v["role"] = "auto"
                 v.pop("guessed", None); v.pop("why", None)         # demoted Start from → the 👁 guesses its job again
     d["pool"][rel]["role"] = role
     d["pool"][rel]["by"] = "scott"
     d["pool"][rel].pop("why", None)
-    _save(root, get(root), d["pool"])
+    _save(root, on, d["pool"])
     return {"ok": True, "refs": get(root), "pool": pool_view(root)}
 
 
