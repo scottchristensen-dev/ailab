@@ -40,7 +40,8 @@ LOOKS = re.compile(r"\s*,?\s*\b(?:with |who has |having )?(?:(?:(?:long|short|cu
 REWRITE_SYS = ("You re-tell a video's spoken words in completely new words for Scott's remake, same meaning and timing. "
                "Reply with JSON only: a list of strings, exactly one per numbered beat, each short enough to say in that "
                "beat's seconds (about 2.5 words per second). An empty beat may get a short new line or \"\".")
-NOT_YET_L3 = "🏃 Same movement needs a hosted motion-transfer service — none is wired into Hermes yet, so this rebuild uses 🎯 same shots."
+NOT_YET_L3 = ("🏃 Same movement needs a hosted motion-transfer service (Venice Kling, or fal / WaveSpeed keys in Hermes → Settings → "
+              "API keys → Video) and a fresh probe — until then this rebuild uses 🎯 same shots.")
 NOT_YET_LIPS = "👄 Lip sync needs a hosted service that isn't wired in yet — each character gets their own voice instead."
 
 
@@ -236,8 +237,13 @@ def motion_host() -> dict:
     except (OSError, ValueError):
         return {}
     ms = [m for m in d.get("models") or [] if m.get("usd_5s") is not None]
-    ms.sort(key=lambda m: ("standard" not in m["id"], m["usd_5s"]))           # standard (cheaper) first
-    return {"model": ms[0]["id"], "usd_5s": ms[0]["usd_5s"]} if d.get("ok") and ms else {}
+    # mage M6 (Scott 2026-11-28 "1+2"): Venice Kling standard first, then the hosted Wan 2.2 Animate (fal, WaveSpeed),
+    # cheapest first; Kling pro last. A shot one host refuses (e.g. Kling's content rules) is retried on the next one.
+    ms.sort(key=lambda m: (0 if "standard" in m["id"] else 1 if m.get("host") else 2, m["usd_5s"], m["id"]))
+    if not (d.get("ok") and ms):
+        return {}
+    return {"model": ms[0]["id"], "usd_5s": ms[0]["usd_5s"],
+            "next": [{"model": m["id"], "usd_5s": m["usd_5s"]} for m in ms[1:] if m.get("host")]}
 
 
 def level3_block(private: bool, host: dict | None = None) -> str:
@@ -389,7 +395,7 @@ def _motion(run, rec: dict, bs: list[dict], cast: list[dict], host: dict, notes:
     each = " · ".join(f"shot {k + 1} ${q[0]:.2f}" for k, q in quotes.items())
     over = today + tot > cap
     ans = makers.ask(run, f"rebuild-motion-{rec['bd']}-{len(quotes)}", [{
-        "q": f"🏃 Same movement (hosted {model}): {each} — ${tot:.2f} total. Your clip's moves leave gandalf for Venice. "
+        "q": f"🏃 Same movement (hosted {model}): {each} — ${tot:.2f} total. Your clip's moves leave gandalf for " + ("fal" if model.startswith("fal/") else "WaveSpeed" if model.startswith("wavespeed/") else "Venice") + (" (if it refuses, the next host is tried — never above this price)" if host.get("next") else "") + ". "
              f"Video spend today ${today:.2f} of ${cap:.2f}." + (" Over the cap." if over else ""),
         "choices": ([] if over else [f"▶ Copy the movement (${tot:.2f})"]) + ["🎯 Same shots instead ($0)"], "best": 0,
         "why": "price first, nothing spent without your tap"}], always=True)
@@ -412,6 +418,27 @@ def _motion(run, rec: dict, bs: list[dict], cast: list[dict], host: dict, notes:
                 raise
             res = {"state": "failed", "error": {"message": str(getattr(e, "message", "") or e)}}
         out = res.get("result") or {}
+        paid = quotes[x["k"]][0]
+        for alt in host.get("next") or []:                       # 🕺 M6: one refusal → the next host, never over the tapped price
+            if res.get("state") == "done" and out.get("path"):
+                break
+            if alt["model"] == model or alt["usd_5s"] / 5 * x["seconds"] > paid + 0.01:
+                continue
+            why0 = str((res.get("error") or {}).get("message") or "no clip came back")[:160]
+            run._record({"action": "route", "why": f"🏃 shot {x['k'] + 1}: {makers.short(model)} said no ({why0}) — trying {alt['model']}",
+                         "result": {}, "usd": 0.0})
+            try:
+                stt = run.lab.mcp.call("video_make", {
+                    "model": alt["model"], "prompt": words_for(x, cast)[:1500], "duration": f"{x['seconds']}s", "name": f"rebuild shot {x['k'] + 1}",
+                    "task": f"lab-video:{run.project['id']}", "image_b64": base64.b64encode((root / x["still"]).read_bytes()).decode(),
+                    "video_b64": base64.b64encode((root / drivers[x["k"]]).read_bytes()).decode()})
+                res = makers.wait_job(run, stt["key"], "🏃", f"Shot {x['k'] + 1} copying the movement ({alt['model']})",
+                                      float(stt.get("est_usd") or 0), "2–8 min", 20 * 60)
+            except Exception as e:                               # noqa: BLE001
+                if _hard(e):
+                    raise
+                res = {"state": "failed", "error": {"message": str(getattr(e, "message", "") or e)}}
+            out = res.get("result") or {}
         if res.get("state") != "done" or not out.get("path"):
             x["motion_error"] = str((res.get("error") or {}).get("message") or "no clip came back")[:200]
             run._record({"action": "route", "why": f"🏃 shot {x['k'] + 1}: {x['motion_error']} — level-2 clip instead", "result": {}, "usd": 0.0})
