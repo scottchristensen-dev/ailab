@@ -27,8 +27,8 @@
     '.ht-tog[aria-pressed="true"]{background:#2f4a3a;border-color:#7fb08f;color:#e8f3ea}' +
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
     '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}' +
-    '.ht-keys{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}' +
-    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 12px}' +
+    '.ht-keys{display:flex;gap:6px;flex-wrap:wrap}' +
+    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 auto!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;word-break:break-all}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
     '.ht-cmd{font:600 15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#d9c27a;word-break:break-all}' +
@@ -72,6 +72,7 @@
     var key = o.key || ('hermes.term.' + (o.source || 'chat')), on = false, pending = [], live = null, armed = '';
     try { on = localStorage.getItem(key) === '1'; } catch (e) {}
     var place = o.box.getAttribute('placeholder') || '', sendText = o.send.textContent;
+    o.send.setAttribute('data-ht-al', o.send.getAttribute('aria-label') || 'Send');
     var hdr = function () { var h = (o.headers && o.headers()) || {}; h['Content-Type'] = 'application/json'; return h; };
 
     async function call(method, path, body) {
@@ -107,11 +108,20 @@
       if (actions) { var r = el('div', 'ht-row'); actions.forEach(function (a) { r.appendChild(a); }); msg.appendChild(r); }
     }
     function hush() { msg.hidden = true; armed = ''; }
+    function hideList() {
+      var l = typeof o.hide === 'function' ? o.hide() : o.hide;
+      if (!l) l = Array.prototype.filter.call(o.row.children, function (c) { return c !== tog && c !== o.box && c !== o.send && c !== strip; });
+      return l.filter(Boolean);
+    }
     function paint() {
       tog.setAttribute('aria-pressed', on ? 'true' : 'false'); strip.hidden = !on;
-      o.box.classList.toggle('ht-mono', on);
-      o.box.setAttribute('placeholder', on ? '$ type a command — runs on gandalf (chat tab of your phone terminal)' : place);
-      o.send.textContent = on ? '▶ Run' : sendText;
+      o.box.classList.toggle('ht-mono', on); o.box.classList.toggle('ht-boxon', on);
+      hideList().forEach(function (c) {          /* ⌨️ mode = ⌨️ + box + ▶ only; everything else steps aside, then comes back */
+        if (on) { if (c.dataset.htHid == null) { c.dataset.htHid = c.style.display || ''; c.style.display = 'none'; } }
+        else if (c.dataset.htHid != null) { c.style.display = c.dataset.htHid; delete c.dataset.htHid; }
+      });
+      o.box.setAttribute('placeholder', on ? '$ command for gandalf' : place);
+      o.send.textContent = on ? '▶' : sendText; o.send.setAttribute('aria-label', on ? 'Run command' : (o.send.getAttribute('data-ht-al') || 'Send'));
       o.box.setAttribute('autocapitalize', on ? 'off' : 'sentences'); o.box.setAttribute('autocorrect', on ? 'off' : 'on'); o.box.spellcheck = !on;
     }
     tog.onclick = function () { on = !on; try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {} hush(); paint(); o.box.focus(); };
@@ -177,10 +187,34 @@
       if (on && e.target === o.box && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); run(false); }
     }, true);
     paint();
+    function load(cmd) {
+      if (!on) tog.click();
+      o.box.value = cmd; o.box.dispatchEvent(new Event('input')); hush();
+      try { o.box.focus(); o.box.setSelectionRange(cmd.length, cmd.length); } catch (e) {}
+      o.box.scrollIntoView({ block: 'nearest' });
+    }
     return {
+      load: load,
       on: function () { if (!on) tog.click(); }, off: function () { if (on) tog.click(); }, isOn: function () { return on; },
       takePending: function () { var t = pending.map(aiText).join('\n\n'); pending = []; return t; }
     };
   }
-  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText };
+  var CMDW = /^(sudo\s+)?(git|ls|cd|mkdir|cat|less|python3?|pip3?|uv|npm|npx|node|systemctl|journalctl|bash|sh|tmux|ollama|curl|wget|grep|rg|find|tail|head|cp|mv|chmod|touch|docker|make|pytest|ra|echo|df|du|free|nvidia-smi|ps|tree|which|code|nano|sed|awk|wc|tar|unzip|ssh|scp|rsync|apt|flatpak|adb|gradle|\.\/|~\/)\b/;
+  function commands(text) {
+    var out = [], seen = {}, t = String(text || '');
+    function add(c) { c = c.replace(/^\s*\$\s+/, '').trim(); if (!c || c.length > 300 || c[0] === '#' || seen[c]) return; seen[c] = 1; out.push(c); }
+    t.replace(/```([a-z]*)\n([\s\S]*?)```/gi, function (_, lang, body) {
+      if (lang && !/^(bash|sh|shell|console|zsh|terminal)$/i.test(lang)) return '';
+      body.split('\n').forEach(function (l) { if (lang || CMDW.test(l.replace(/^\s*\$\s+/, ''))) add(l); }); return ''; });
+    t.replace(/(^|[^`])`([^`\n]{2,300})`(?!`)/g, function (_, a, c) { if (CMDW.test(c.trim())) add(c); return ''; });
+    return out.slice(0, 5);
+  }
+  function chips(text, inst) {
+    var cs = commands(text); if (!cs.length || !inst) return null;
+    css(); var d = el('div', 'ht-chips');
+    cs.forEach(function (c) { var b = el('button', 'ht-chip', '⌨️ ' + c); b.type = 'button'; b.title = 'Put this in the terminal box — you tap ▶ to run it';
+      b.onclick = function () { inst.load(c); }; d.appendChild(b); });
+    return d;
+  }
+  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips };
 })();
