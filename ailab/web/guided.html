@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>🧭 Guided — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script>
@@ -28,6 +28,9 @@
   .ib { background: none; border: 0; border-radius: 10px; min-width: 44px; height: 44px; font-size: 1.15rem; display: inline-flex;
     align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; }
   .ib:hover { background: var(--panel2); }
+  /* 2026-11-28: 8 header items overflowed a 393 px phone (☀ at 419 px) and pushed Send off-screen — fit them */
+  header { max-width: 100vw; overflow: hidden; }
+  @media (max-width: 480px) { header .ib { min-width: 40px; flex: 0 0 auto; } header .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   main { max-width: 760px; margin: 0 auto; padding: 10px 12px 240px; display: grid; gap: 12px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .chips select { flex: 1 1 150px; }
@@ -57,7 +60,14 @@
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
   footer .in { max-width: 760px; margin: 0 auto; display: grid; gap: 8px; }
   footer .row .btn { flex: 0 1 auto; }
-  footer .row textarea { flex: 1 1 200px; min-height: 48px; max-height: 30vh; }
+  footer .row textarea { flex: 1 1 0; min-width: 0; min-height: 48px; max-height: 30vh; }
+  /* 2026-11-28 declutter (Scott's phone screenshots): one composer row — ＋ tray holds 📎 🧭 ⌨️ · chips + cost hide while typing */
+  footer .in > * { min-width: 0; }
+  footer .row.comp { flex-wrap: nowrap; align-items: flex-end; }
+  #gtray[hidden] { display: none !important; }
+  #gplus { min-width: 48px; font-size: 22px; padding: 0 10px; }
+  body.gtyping .starts, body.gtyping #meter { display: none !important; }
+  .meter .note { flex: 1 1 0 !important; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* 🎯 Focus layer (guided focus 2026-11-27) */
   .focus { display: grid; gap: 10px; }
   .focus .sum { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -318,11 +328,11 @@
     <div class="starts" id="starts"></div>
     <div class="att" id="att" aria-live="polite"></div>
     <div class="apeek" id="apeek" hidden></div>
-    <div class="row">
+    <div class="row comp">
       <label class="btn" id="attbtn" title="Attach a picture, video, text or any file — or paste a screenshot into the box" aria-label="Attach a file" style="display:inline-flex;align-items:center;justify-content:center">📎<input type="file" id="attfile" multiple hidden></label>
       <button class="btn" id="recipebtn" type="button" title="Pick a recipe" aria-label="Pick a recipe">🧭</button>
       <button class="btn" id="mic" type="button" title="Talk — tap to start, tap again to stop" aria-label="Voice to text" hidden>🎤</button>
-      <textarea id="box" rows="1" placeholder="Say what you want made… (📎 or paste a screenshot)" aria-label="Message"></textarea>
+      <textarea id="box" rows="1" placeholder="Say what you want made…" aria-label="Message"></textarea>
       <button class="btn pri" id="send" type="button">Send</button>
     </div>
     <div class="meter">
@@ -333,7 +343,7 @@
     <div class="note" id="status"></div>
   </div>
 </footer>
-<script src="/term-mode.js?v=7"></script>
+<script src="/term-mode.js?v=8"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -635,8 +645,32 @@
      Results are saved into this chat on Hermes, so the AI reads them on the next turn. */
   try { if (window.HermesTerm) TM = HermesTerm.mount({ base: '/api/guided/term/', box: $('box'), send: $('send'), row: $('box').parentNode,
     chatId: () => (chat ? chat.id : ''), source: 'guided', ask: t => send(t), key: 'ailab.guided.term',
-    hide: () => [$('attbtn'), $('recipebtn'), $('mic'), $('starts'), $('ready'), $('att'), $('apeek'), $('parkbtn') && $('parkbtn').parentNode],
-    onDone: () => { if (chat) refresh().catch(() => {}); } }); HermesTerm.autoCopy('#thread pre, #thread code'); drawThread(); } catch (e) {}
+    hide: () => [$('gplus'), $('gtray'), $('attbtn'), $('recipebtn'), $('mic'), $('starts'), $('ready'), $('att'), $('apeek'), $('parkbtn') && $('parkbtn').parentNode],
+    onDone: () => { if (chat) refresh().catch(() => {}); }, aiName: 'the Lab' }); HermesTerm.autoCopy('#thread pre, #thread code'); drawThread(); } catch (e) {}
+  /* 2026-11-28 declutter: ＋ tray (📎 🧭, ⌨️ while off) · box gets the row · keyboard never covers the box */
+  try { (function () {
+    const row = $('box').parentNode, tray = document.createElement('div'), plus = document.createElement('button');
+    tray.id = 'gtray'; tray.className = 'row'; tray.hidden = true; row.parentNode.insertBefore(tray, row);
+    plus.id = 'gplus'; plus.type = 'button'; plus.className = 'btn'; plus.textContent = '＋'; plus.setAttribute('aria-label', 'Attach, recipe or terminal');
+    plus.onclick = () => { tray.hidden = !tray.hidden; };
+    let busy = false;
+    const sweep = () => { if (busy) return; busy = true; try {
+      const tog = row.querySelector('.ht-tog') || tray.querySelector('.ht-tog'), on = !!(tog && tog.getAttribute('aria-pressed') === 'true');
+      [$('attbtn'), $('recipebtn')].forEach(b => { if (b && b.parentNode !== tray) tray.appendChild(b); });
+      if (row.firstElementChild !== plus) row.insertBefore(plus, row.firstChild);
+      if (tog) { if (on) { if (tog.previousElementSibling !== plus) row.insertBefore(tog, plus.nextSibling); tray.hidden = true; }
+                 else if (tog.parentNode !== tray) tray.appendChild(tog); }
+    } finally { busy = false; } };
+    sweep(); new MutationObserver(sweep).observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+    new MutationObserver(sweep).observe(tray, { attributes: true, subtree: true, attributeFilter: ['aria-pressed'] });
+    $('attfile').addEventListener('change', () => { tray.hidden = true; });
+    $('recipebtn').addEventListener('click', () => { tray.hidden = true; });
+    const typing = () => document.body.classList.toggle('gtyping', !!$('box').value.trim());
+    $('box').addEventListener('input', typing); setInterval(typing, 700);
+    const vv = window.visualViewport, foot = document.querySelector('footer');       /* browsers without interactive-widget */
+    if (vv && foot) { const lift = () => { foot.style.bottom = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'; };
+      vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); }
+  })(); } catch (e) {}
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send(); } });
 
   function active() { return (chat && chat.busy) || buildLive || (chat && (chat.pending || []).some(a => a.state === 'reading')) || (guide && !['done', 'stopped'].includes(guide.status) && !guide.broken &&

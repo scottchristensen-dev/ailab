@@ -22,16 +22,18 @@
  * that is how the AI there sees the terminal (decision B1).
  * HermesTerm.bubble(m, ask, inst) → a mono bubble for a saved `term` chat message (inst = the mount → 🔧 fix chips run).
  * v5 (F1–F6): one-row key bar (⋯ swaps the rest), wrapped code, one-line ok/no-output results, reload resumes a running
- * command, 🔧 read-only fix chips on a failure, ⚠ chips whose paths don't exist on gandalf. */
+ * command, 🔧 read-only fix chips on a failure, ⚠ chips whose paths don't exist on gandalf.
+ * v8 (2026-11-28 screenshots): box takes the row (▶ never wraps) · a sentence typed in ⌨️ mode asks "run or ask?" ·
+ * exit 127 offers 💬 Send to <AI> instead · a finished result folds to one line (tap to open; typing folds it). */
 (function () {
   if (window.HermesTerm) return;
   var CSS = '' +
     '.ht-tog{min-width:48px;min-height:48px;font-size:20px;border-radius:12px;border:1px solid var(--line,#3a4656);background:var(--card,#16212e);color:inherit;cursor:pointer}' +
     '.ht-tog[aria-pressed="true"]{background:#2f4a3a;border-color:#7fb08f;color:#e8f3ea}' +
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
-    '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}' +
+    '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}.ht-strip[hidden]{display:none!important}' +
     '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys>button{flex:1 1 0!important;min-width:40px!important;padding:0 4px!important}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
-    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 auto!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
+    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:48px;min-height:44px;font-size:16px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 0!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ht-chip{min-height:44px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
     '.ht-cmd{font:600 15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#d9c27a;word-break:break-all}' +
@@ -55,7 +57,8 @@
     '.ht-chipw.ht-done .ht-go{background:#2a4a3a;border-color:#7fb08f;pointer-events:none;opacity:.6}' +
     '.ht-chipw.ht-fail .ht-go{background:#4a2a2a;border-color:#e6a0a0;pointer-events:none;opacity:.6}' +
     '.ht-badge{flex:0 0 auto;min-width:36px;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:10px;background:transparent;border:none;color:#e8dfc8}' +
-    '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}';
+    '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}' +
+    '.ht-fold>summary{list-style:none;min-height:44px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}.ht-fold>summary::-webkit-details-marker{display:none}.ht-fold>summary::after{content:"▾";margin-left:auto;opacity:.7}.ht-fold[open]>summary::after{content:"▴"}';
 
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -142,6 +145,10 @@
       var nx = el('button', 'ht-act', '💬 Next step?'); nx.type = 'button';
       nx.onclick = function () { ask('That ran (output above). What is the next step?'); }; row.appendChild(nx);
     }
+    if (m.rc === 127 && m.status === 'done' && inst && inst.askInstead) {      /* v8: "command not found" = it was probably a request */
+      var ai = el('button', 'ht-act', '💬 Send to ' + (inst.aiName || 'the AI') + ' instead'); ai.type = 'button';
+      ai.onclick = function () { inst.askInstead(m.cmd || ''); }; row.insertBefore(ai, row.firstChild);
+    }
     d.appendChild(row);
     var fx = m.rc ? fixBox(m, inst) : null; if (fx) d.appendChild(fx);
     return d;
@@ -220,8 +227,13 @@
         var line = el('div', 'ht-run ht-mini'); line.appendChild(el('span', 'ht-cmd', '$ ' + m.cmd)); line.appendChild(badge(m));
         line.appendChild(el('span', '', m.rc ? '· output + 🔧 in the chat ↑' : '· output in the chat ↑')); runBox.appendChild(line); return;
       }
-      runBox.appendChild(bubble(m, o.ask, api));
+      var b = bubble(m, o.ask, api);
+      if (m.status !== 'done' || b.classList.contains('ht-mini')) { runBox.appendChild(b); return; }
+      var f = el('details', 'ht-fold'), sm = el('summary', 'ht-run');           /* v8: one line; tap opens; a failure starts open */
+      sm.appendChild(el('span', 'ht-cmd', '$ ' + String(m.cmd || '').split('\n')[0].slice(0, 80))); sm.appendChild(badge(m));
+      f.append(sm, b); f.open = !!m.rc; runBox.appendChild(f);
     }
+    o.box.addEventListener('input', function () { if (on && o.box.value) runBox.querySelectorAll('details.ht-fold[open]').forEach(function (d) { d.open = false; }); });
     function poll() {}                                           /* waitDone() polls now; the keys keep calling this */
     function done(m) {
       live = null;
@@ -282,8 +294,18 @@
       }
       if (btn) btn.textContent = '✅ all ' + cmds.length + ' ran'; toast('✅ All ' + cmds.length + ' commands ran');
     }
-    async function run(confirm) {
+    function askInstead(text) {                                  /* v8: leave ⌨️ mode and send the words as a chat message */
+      hush(); if (on) { on = false; try { localStorage.setItem(key, '0'); } catch (e) {} paint(); }
+      if (o.box.value.trim() === String(text).trim()) o.box.value = '';
+      if (o.ask) o.ask(text); else { o.box.value = text; o.box.focus(); }
+    }
+    async function run(confirm, sure) {
       var cmd = (o.box.value || '').trim(); if (!cmd) return;
+      if (!sure && !confirm && looksLikeRequest(cmd)) {
+        var r1 = el('button', 'ht-act', '💬 Ask ' + (o.aiName || 'the AI')); r1.type = 'button'; r1.onclick = function () { askInstead(cmd); };
+        var r2 = el('button', 'ht-act', '▶ Run as a command'); r2.type = 'button'; r2.onclick = function () { hush(); run(false, true); };
+        say(new Error('That reads like a request, not a terminal command.'), [r1, r2]); return;
+      }
       o.box.value = ''; o.box.dispatchEvent(new Event('input'));
       var m = await runCmd(cmd, confirm);
       if (!m && armed === cmd) o.box.value = cmd;              /* kept while it waits for ⚠️ */
@@ -336,7 +358,7 @@
       }).catch(function () {});
     }
     var api = {
-      load: load, run: runCmd, runAll: runAll,
+      load: load, run: runCmd, runAll: runAll, askInstead: askInstead, aiName: o.aiName || 'the AI',
       paths: function (ps) { return call('POST', 'paths', { paths: ps }).then(function (d) { return d.rows || []; }); },
       on: function () { if (!on) tog.click(); }, off: function () { if (on) tog.click(); }, isOn: function () { return on; },
       takePending: function () { var t = pending.map(aiText).join('\n\n'); pending = []; return t; }
@@ -345,6 +367,13 @@
     return api;
   }
   var CMDW = /^(sudo\s+)?(git|ls|cd|mkdir|cat|less|python3?|pip3?|uv|npm|npx|node|systemctl|journalctl|bash|sh|tmux|ollama|curl|wget|grep|rg|find|tail|head|cp|mv|chmod|touch|docker|make|pytest|ra|echo|df|du|free|nvidia-smi|ps|tree|which|code|nano|sed|awk|wc|tar|unzip|ssh|scp|rsync|apt|flatpak|adb|gradle|\.\/|~\/)\b/;
+  /* v8: plain English typed in ⌨️ mode ("record me a demo of Hermes and email it to me") — ask before running it. */
+  function looksLikeRequest(c) {
+    c = String(c || '').trim(); if (!c || c.indexOf('\n') > -1 || CMDW.test(c) || /[|&;<>$`\\=*{}]|^[.~\/-]|\s-{1,2}\w/.test(c)) return false;
+    var words = c.split(/\s+/);
+    if (/\?$/.test(c) && words.length >= 2) return true;
+    return words.length >= 4 && /\b(me|my|please|can|could|would|you|i|it|the|to|and|for|of|a|an|what|how|why)\b/i.test(c);
+  }
   function commands(text) {
     var out = [], seen = {}, t = String(text || '');
     function add(c) { c = c.replace(/^\s*\$\s+/, '').trim(); if (!c || c.length > 300 || c[0] === '#' || seen[c]) return; seen[c] = 1; out.push(c); }
@@ -412,5 +441,5 @@
       });
     }).catch(function () {});
   }
-  window.HermesTerm = { mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
+  window.HermesTerm = { looksLikeRequest: looksLikeRequest, mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
 })();
