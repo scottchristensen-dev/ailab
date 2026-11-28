@@ -86,6 +86,21 @@
   .meter .note { flex: 1 1 160px; }
   details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
   .rec { border-color: var(--bad) !important; background: var(--calm) !important; }
+  /* 📐 layout: one column on a phone (side panel first), two on a wide screen (chat left, side panel right, sticky) */
+  :root { --fh: 170px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .side, .chatcol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  #thread { grid-template-columns: minmax(0, 1fr); }
+  .shotwrap img { max-height: 45vh; }
+  @media (min-width: 1100px) {
+    main { max-width: 1440px; grid-template-columns: minmax(0, 1fr) 460px; column-gap: 20px; }
+    .side { grid-column: 2; grid-row: 1; position: sticky; top: 64px; max-height: calc(100vh - 76px - var(--fh)); overflow-y: auto;
+      padding-right: 4px; scrollbar-width: thin; }
+    .chatcol { grid-column: 1; grid-row: 1; }
+    .shotwrap img { max-height: 60vh; }
+    footer .in { max-width: 1440px; padding-right: 480px; }
+    .chips select { flex-basis: 100%; }
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -99,12 +114,13 @@
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
 <main>
+<aside class="side" aria-label="Focus and the page being worked on">
+
   <div class="chips">
     <select id="tier" aria-label="Tier — who answers"></select>
     <select id="card" aria-label="Personality card"></select>
   </div>
   <div class="note" id="tiersay"></div>
-  <div id="err" class="err" hidden></div>
 
   <section class="card focus" id="focus" aria-label="Focus — what this chat is about">
     <div class="sum" id="fsum" hidden><b id="flabel"></b><button class="btn" id="fchange" type="button">🎯 Change</button></div>
@@ -142,6 +158,9 @@
     <div class="marklist" id="wmarks"></div>
   </section>
 
+</aside>
+<div class="chatcol">
+  <div id="err" class="err" hidden></div>
   <section class="card" id="guide" hidden>
     <h2 id="gname"></h2>
     <div class="rail" id="rail" aria-label="Steps"></div>
@@ -163,6 +182,7 @@
     <div class="note">Your words in the box fill in the details. Anything missing, it asks.</div>
     <div class="row" id="recipelist"></div>
   </section>
+</div>
 </main>
 <footer>
   <div class="in">
@@ -506,7 +526,8 @@
     const g = geom(); if (!g) return;
     const x = (e.clientX - g.r.left - g.left) / g.w, y = (e.clientY - g.r.top) / g.h;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
-    pendingMark = { x, y }; $('wnote').hidden = false; $('wnotetext').value = ''; $('wnotetext').focus();
+    pendingMark = { x, y }; $('wnote').hidden = false; $('wnotetext').value = '';
+    if (matchMedia('(pointer:fine)').matches) $('wnotetext').focus(); else $('wnote').scrollIntoView({ block: 'nearest' });
   };
   $('wnoteno').onclick = () => { pendingMark = null; $('wnote').hidden = true; };
   $('wnoteok').onclick = async () => { if (!pendingMark) return;
@@ -573,6 +594,7 @@
   /* the fixed bottom bar changes height (starters, wrapping) — keep page content and scrollIntoView clear of it */
   try { new ResizeObserver(() => { const h = document.querySelector('footer').offsetHeight;
     document.querySelector('main').style.paddingBottom = (h + 24) + 'px';
+    document.documentElement.style.setProperty('--fh', h + 'px');
     document.documentElement.style.scrollPaddingBottom = (h + 12) + 'px';
     document.documentElement.style.scrollPaddingTop = '64px'; }).observe(document.querySelector('footer')); } catch (e) {}
 

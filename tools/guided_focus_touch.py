@@ -18,26 +18,38 @@ ev, check, wait_for, shot = GT.ev, GT.check, GT.wait_for, GT.shot
 import json                                          # noqa: E402
 
 
+def webview_bottom() -> int:
+    """Bottom of Chrome's page area in device px. Android keeps reporting the WebView's old TOP when Chrome hides its
+    toolbar (Argus 2026-11-27: taps landed ~105 css px low), but the bottom stays put — so measure from the bottom."""
+    import re
+    xml = GT.TG._ui_dump()
+    for pat in (r'<node[^>]*class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
+        for m in re.finditer(pat, xml):
+            return int(m.group(4))
+    raise RuntimeError("Can't find Chrome's page area on the phone screen")
+
+
 def tap(sel: str, i: int = 0, label: str = "") -> bool:
     """Like guided_touch.tap, but waits until the element and Chrome's toolbar stop moving before measuring."""
     q = f"document.querySelectorAll({json.dumps(sel)})[{i}]"
     ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'center',behavior:'instant'}}); return 1}})()")
-    rect = f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio]}})()"
+    rect = f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio,innerHeight]}})()"
     last, top = None, None
     for _ in range(6):
         time.sleep(0.6)
-        r, t = ev(rect), GT.webview_top()
+        r, t = ev(rect), webview_bottom()
         if r == last and t == top:
             break
         last, top = r, t
     if not isinstance(last, list):
         return check(f"tap {label or sel}", False, "not on screen")
-    x, y, w, h, dpr = last
+    x, y, w, h, dpr, ih = last
     hidden = ev(f"(()=>{{const e={q}, b=e.getBoundingClientRect(), f=document.querySelector('footer').getBoundingClientRect();"
                 f" return e.closest('footer') ? false : b.y + b.height/2 > f.y}})()")
     if hidden:
         return check(f"tap {label or sel}", False, "hidden behind the bottom bar")
-    xd, yd = round((x + w / 2) * dpr), round(top + (y + h / 2) * dpr)
+    xd, yd = round((x + w / 2) * dpr), round(top - (ih - (y + h / 2)) * dpr)          # top = WebView bottom here
     GT.TG._adb("shell", "input", "tap", str(xd), str(yd), timeout=10)
     time.sleep(1.5)
     return check(f"tap {label or sel}", True, f"{w:.0f}×{h:.0f} css px at ({xd},{yd})")
