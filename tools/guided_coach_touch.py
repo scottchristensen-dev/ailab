@@ -103,8 +103,16 @@ def main() -> int:
 
     tap(".askc .wr input", 0, "✏ write-in box")
     check("write-in takes focus", ev("document.activeElement && document.activeElement.matches('.askc .wr input')"))
-    GT.TG._adb("shell", "input", "keyevent", "111", timeout=10)         # hide the keyboard
-    time.sleep(1)
+    check("plan panel folds while in the card (phone)", ev("document.body.classList.contains('incard') && getComputedStyle(document.getElementById('gates')).display==='none'"),
+          ev("[document.body.className, innerWidth]"))
+    shot("04b-writein")
+    # no Esc keyevent (2026-11-29: ⭐ tap then landed on the 🧵 drawer) — blur hides the keyboard; the drawer is shut on purpose
+    ev("document.activeElement && document.activeElement.blur(); 1")
+    time.sleep(1.5)
+    if ev("!!document.querySelector('#cs-side.cs-show')"):
+        ev("document.getElementById('cs-back').click(); 1")
+        time.sleep(0.8)
+    check("🧵 drawer shut before ⭐ tap", ev("!document.querySelector('#cs-side.cs-show')"))
     tap(".askc .opt.pick", 0, "⭐ option")
     check("answer sent as a message", wait_for("[...document.querySelectorAll('.msg.user')].some(m=>m.textContent.includes('1. Header'))", 15))
     shot("05-answered")
