@@ -119,7 +119,7 @@ def test_decide_wired(iris):  # noqa: F811
         assert GD.call("POST", sub, None, {"id": "dc-1", "act": "approve"})[0] == 200
     page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
     for bit in ("function runDecide(", "api('POST', 'decide/act'", "api('GET', 'decide/week')", "'decide/md?id='", "✅ Approve", "⏰ Not now",
-                "✕ Decline", "🚀 Mark built", "⬇ .md", "new Blob([text], { type: 'text/markdown' })", "h.has('decide')", "id=\"dbar\""):
+                "✕ Decline", "✔ Mark built", "⬇ .md", "new Blob([text], { type: 'text/markdown' })", "h.has('decide')", "id=\"dbar\""):
         assert bit in page, bit
 
 
@@ -134,3 +134,11 @@ def test_panel_and_talk_wired(iris):  # noqa: F811
         assert bit in page, bit
     g = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
     assert "sessionStorage.getItem('guided.prefill')" in g and "qp.get('prefill') === '1'" in g
+
+
+def test_build_this_wired(iris):  # noqa: F811
+    """🚀 M7: Build this passes through and opens the Guided chat where the plan is written first."""
+    assert GD.call("POST", "decide/build", None, {"id": "dc-1"})[0] == 200
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("api('POST', 'decide/build', { id: c.id })", "'/guided?chat=' + encodeURIComponent(id)", "🚀 Build this", "🚀 Open its build chat"):
+        assert bit in page, bit

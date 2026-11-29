@@ -288,7 +288,14 @@
     const btn = (t, act, pri) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), t); b.type = 'button';
       b.onclick = async () => { b.disabled = true; try { await api('POST', 'decide/act', { id: c.id, act }); runDecide(dp, ds); } catch (e) { oops(e); b.disabled = false; } }; return b; };
     if (['open', 'verified_bad', 'later'].includes(c.status)) acts.append(btn('✅ Approve', 'approve', true), btn('⏰ Not now', 'later'), btn('✕ Decline', 'decline'));
-    if (c.status === 'approved') acts.append(btn('🚀 Mark built', 'built', true));
+    if (['approved', 'verified_bad'].includes(c.status)) {          /* 🚀 M7: plan first, then you approve the build in Guided */
+      const bt = el('button', 'btn pri', c.build_chat ? '🚀 Open its build chat' : '🚀 Build this'); bt.type = 'button';
+      bt.title = 'Opens a Guided chat that writes the plan first — talk it over, then tap 🚀 Build there';
+      bt.onclick = async () => { bt.disabled = true; try { const id = c.build_chat || (await api('POST', 'decide/build', { id: c.id })).id;
+        location.href = '/guided?chat=' + encodeURIComponent(id); } catch (e) { oops(e); bt.disabled = false; } };
+      acts.append(bt);
+    }
+    if (c.status === 'approved') acts.append(btn('✔ Mark built', 'built'));
     if (['approved', 'declined', 'gone', 'verified_ok', 'built'].includes(c.status)) acts.append(btn('↩ Reopen', 'reopen'));
     const md = el('button', 'btn', '⬇ .md'); md.type = 'button'; md.title = 'Download this card to talk it over';
     md.onclick = async () => { try { const m = await api('GET', 'decide/md?id=' + encodeURIComponent(c.id)); download(m.name, m.md); } catch (e) { oops(e); } };
