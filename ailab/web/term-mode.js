@@ -36,7 +36,7 @@
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 12, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 13, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -180,7 +180,7 @@
   }
   function mount(o) {
     css();
-    var key = o.key || ('hermes.term.' + (o.source || 'chat')), on = false, pending = [], live = null, foreign = '', armed = '';
+    var key = o.key || ('hermes.term.' + (o.source || 'chat')), on = false, pending = [], live = null, foreign = '', armed = '', typedTo = false;
     try { on = localStorage.getItem(key) === '1'; } catch (e) {}
     var place = o.box.getAttribute('placeholder') || '', sendText = o.send.textContent;
     o.send.setAttribute('data-ht-al', o.send.getAttribute('aria-label') || 'Send');
@@ -260,7 +260,8 @@
       sm.appendChild(el('span', 'ht-cmd', '$ ' + String(m.cmd || '').split('\n')[0].slice(0, 80))); sm.appendChild(badge(m));
       f.append(sm, b); f.open = !!m.rc; runBox.appendChild(f);
     }
-    o.box.addEventListener('input', function () { if (on && o.box.value) runBox.querySelectorAll('details.ht-fold[open]').forEach(function (d) { d.open = false; }); });
+    o.box.addEventListener('input', function () { if (on && live && o.box.value) typedTo = true;   /* v12.1: typing an answer disarms the watchdog */
+      if (on && o.box.value) runBox.querySelectorAll('details.ht-fold[open]').forEach(function (d) { d.open = false; }); });
     function poll() {}                                           /* waitDone() polls now; the keys keep calling this */
     function done(m) {
       setLive(null);
@@ -277,7 +278,7 @@
             if (m.status !== 'running') { if (stopT) { m.stopped = why; toast('⏱ Stopped: ' + why); } res(m); return; }
             var now = Date.now();
             if (m.out !== lastOut) { lastOut = m.out; lastT = now; }
-            if (guard && !stopT && (m.waiting || now - lastT >= HT_SILENT_MS)) {
+            if (guard && !stopT && !typedTo && (m.waiting || now - lastT >= HT_SILENT_MS)) {   /* v12.1: you typed to it → it's yours, no watchdog */
               why = m.waiting ? 'it sat waiting for typing' : 'no output for ' + Math.round(HT_SILENT_MS / 1000) + ' s';
               stopT = now; call('POST', 'keys', { key: 'ctrl-c' }).catch(function () {});
               toast('⏱ ' + why + ' — sent ^C');
@@ -322,13 +323,13 @@
     function sendInput() {
       var t = o.box.value;
       if (t.indexOf('\n') >= 0) { say(new Error('One line at a time when typing into a running program.')); return; }
-      var body = t ? { text: t } : { key: 'enter' };
+      var body = t ? { text: t } : { key: 'enter' }; typedTo = true;
       call('POST', 'keys', body).then(function () {
         o.box.value = ''; o.box.dispatchEvent(new Event('input')); hush(); toast(t ? '⌨️ Sent to ' + progName((live && live.cmd) || foreign) : '⏎ Enter sent');
         if (!live && foreign) setTimeout(checkForeign, 800);
       }).catch(say);
     }
-    function setLive(x) { live = x; paint(); }
+    function setLive(x) { if (!x || !live || x.rid !== live.rid) typedTo = false; live = x; paint(); }
     function setForeign(p) { var was = foreign; foreign = p || ''; paint(); if (foreign && !was) setTimeout(checkForeign, 2000); }
     /* a program started some other way (typed by hand in the tab): input mode until it exits */
     function checkForeign() {
