@@ -275,7 +275,7 @@
     var pendingQueue = null;
     async function runAll(cmds, btn, keepGoing) {
       var fails = [];                                          /* v7: keepGoing = status sweep, a non-zero exit is an answer, not a stop */
-      var rows = btn && btn.parentNode ? Array.prototype.slice.call(btn.parentNode.querySelectorAll('.ht-chipw')) : [];
+      var rows = btn && btn._rows ? btn._rows : btn && btn.parentNode ? Array.prototype.slice.call(btn.parentNode.querySelectorAll('.ht-chipw')) : [];
       for (var i = 0; i < cmds.length; i++) {
         if (btn) btn.textContent = '⏳ ' + (i + 1) + '/' + cmds.length;
         if (rows[i]) { rows[i].classList.add('ht-active'); if (rows[i]._badge) rows[i]._badge.textContent = '⏳'; }
@@ -376,6 +376,13 @@
     if (/\?$/.test(c) && words.length >= 2) return true;
     return words.length >= 4 && /\b(me|my|please|can|could|would|you|i|it|the|to|and|for|of|a|an|what|how|why)\b/i.test(c);
   }
+  /* Track D (2026-11-28): mirror of forge/chat/term.py DANGER (test_chat_term checks they match). A risky command never
+     gets an inline chip and never joins Run all — Steve's "`git add -A` at home = chaos" warning became a ▶ chip. */
+  var DANGER_SRC = ["\\brm\\s+(-\\w*[rRf]\\w*\\s+|--recursive|--force)", "\\bsudo\\b", "\\b(mkfs|fdisk|parted|wipefs)\\b|\\bdd\\b.*\\bof=", "\\bgit\\s+push\\b.*(\\s-f\\b|--force)", "\\bgit\\s+(reset\\s+--hard|clean\\s+-\\w*f)", "\\bch(mod|own)\\s+-\\w*R", "\\b(shutdown|reboot|poweroff|halt)\\b|systemctl\\s+(reboot|poweroff|suspend)", "\\bsystemctl\\b.*\\b(stop|disable|kill|mask)\\b", "\\b(kill|pkill|killall)\\b", "erasmus|kraken|robinhood", "(curl|wget)\\b[^|]*\\|\\s*(sudo\\s+)?(ba|z)?sh\\b", ">\\s*/dev/(sd|nvme)|:\\(\\)\\s*\\{", "pywidevine|\\bmp4decrypt\\b.*--key|\\bshaka-packager\\b.*--keys|\\b(dump|extract)\\w*[ _-]*(cdm|l3|widevine)\\b|\\bkeydive\\b", "\\bgit\\s+add\\s+(-A\\b|--all\\b|\\.(\\s|$|;|&))"];  /* DANGER_SRC_END */
+  var DANGER = DANGER_SRC.map(function (x) { return new RegExp(x, 'i'); });
+  function risky(c) { return DANGER.some(function (rx) { return rx.test(c); }); }
+  /* inline `code` in prose is a chip only when it is a whole, safe command: no … / ..., not a bare verb */
+  function inlineOk(c) { return !/\u2026|\.\.\./.test(c) && /\s\S/.test(c) && !risky(c); }
   /* 2026-11-28: a bare path ("~/hermes/forge/harvest") or a lone "cd" is not a command — Scott got ▶ chips for both */
   function notCmd(c) { return /^cd\s*$/.test(c) || (/^[~\/][^\s]*\/?$/.test(c) && !/^\.?\/.+\.(sh|py)$/.test(c)); }
   function commands(text) {
@@ -388,7 +395,8 @@
       var b = body.replace(/\s+$/, '');
       if (/<<-?\s*['"]?\w+|\\\n|^\s*(for|while|if|case)\b/m.test(b)) { if (lang || CMDW.test(b.replace(/^\s*\$\s+/, ''))) addBlock(b); return ''; }
       b.split('\n').forEach(function (l) { if (lang || CMDW.test(l.replace(/^\s*\$\s+/, ''))) add(l); }); return ''; });
-    t.replace(/(^|[^`])`([^`\n]{2,300})`(?!`)/g, function (_, a, c) { if (CMDW.test(c.trim())) add(c); return ''; });
+    if (!out.length)                                        /* Track D: a fenced block wins — prose spans are talk, not commands */
+      t.replace(/(^|[^`])`([^`\n]{2,300})`(?!`)/g, function (_, a, c) { c = c.trim(); if (CMDW.test(c) && inlineOk(c)) add(c); return ''; });
     return out.slice(0, 8);
   }
   function chips(text, inst) {
@@ -396,11 +404,16 @@
     css(); var d = el('div', 'ht-chips');
     var rows = cs.map(function (c) { var w = chipRow(c, inst); d.appendChild(w); return w; });
     checkPaths(cs, rows, inst);
-    if (cs.length > 1) {
-      var all = el('button', 'ht-all', '▶▶ Run all ' + cs.length + ' in order (stops on an error)'); all.type = 'button';
-      all.onclick = function () { inst.runAll(cs, all); }; d.appendChild(all);
-      var keep = el('button', 'ht-all', '⏭ Run all ' + cs.length + ', keep going (status checks)'); keep.type = 'button';
-      keep.onclick = function () { inst.runAll(cs, keep, true); }; d.appendChild(keep);
+    var safe = [], srows = [];                               /* Track D: risky ones keep their own ⚠ chip, never a batch */
+    cs.forEach(function (c, i) {
+      if (!risky(c)) { safe.push(c); srows.push(rows[i]); return; }
+      rows[i].firstChild.classList.add('ht-bad'); rows[i].firstChild.appendChild(el('span', 'ht-miss', '⚠ asks first — not in Run all'));
+    });
+    if (safe.length > 1) {
+      var all = el('button', 'ht-all', '▶▶ Run all ' + safe.length + ' in order (stops on an error)'); all.type = 'button'; all._rows = srows;
+      all.onclick = function () { inst.runAll(safe, all); }; d.appendChild(all);
+      var keep = el('button', 'ht-all', '⏭ Run all ' + safe.length + ', keep going (status checks)'); keep.type = 'button'; keep._rows = srows;
+      keep.onclick = function () { inst.runAll(safe, keep, true); }; d.appendChild(keep);
     }
     return d;
   }
@@ -453,5 +466,5 @@
       });
     }).catch(function () {});
   }
-  window.HermesTerm = { looksLikeRequest: looksLikeRequest, mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
+  window.HermesTerm = { risky: risky, looksLikeRequest: looksLikeRequest, mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
 })();
