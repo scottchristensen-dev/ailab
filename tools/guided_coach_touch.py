@@ -69,8 +69,8 @@ def main() -> int:
       .map(e=>(e.id||e.className||e.tagName)+':'+Math.round(e.getBoundingClientRect().height))}})()""")
     check("no sideways scroll", isinstance(lay, dict) and lay["sw"] <= lay["w"] + 1, lay)
     check("coach tap targets ≥ 44 px", isinstance(lay, dict) and not lay["small"], lay)
-    check("⭐ pick marked with its why", ev("!!document.querySelector('.askc .opt.pick .why')"))
-    check("gate chips drawn", ev("document.querySelectorAll('#gates .gate').length") == 5, ev("document.querySelectorAll('#gates .gate').length"))
+    check("⭐ pick marked with its why", wait_for("!!document.querySelector('.askc .opt.pick .why')", 10))
+    check("gate chips drawn", wait_for("document.querySelectorAll('#gates .gate').length===5", 10), ev("document.querySelectorAll('#gates .gate').length"))
 
     tap(".fthumbs img", 0, "🖼 thumbnail")
     check("viewer opens", wait_for("document.getElementById('lightbox').open", 6))
