@@ -3,7 +3,7 @@
 
 Opens /projects in the phone's Chrome and taps for real (adb input tap): the wall draws cards with pictures, nothing
 wider than the screen, every target ≥ 44 px, text ≥ 17 px → tap the first card → the project page opens with ↩ Resume
-here first, sub-projects and the 🏁 Finish line (layout checked again) → tap "Whole project" → ← goes back to the wall
+here first, sub-projects and the 🏁 Finish line (layout checked again) → 🖥 live view card (picture loads and fits) → tap "Whole project" → ← goes back to the wall
 → 🔎 search 'harvest' (results, chips, layout) → Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
 Run on gandalf:   python3 ~/ailab/tools/projects_touch.py      Pictures: ~/hermes-data/_tmp/touch-projects/"""
 from __future__ import annotations
@@ -63,6 +63,13 @@ def main() -> int:
     shot("01-project")
     layout("project page")
 
+    check("🖥 live view card", wait_for("!!document.getElementById('lvcard') && !document.getElementById('lvcard').textContent.includes('Loading')", 30),
+          ev("document.getElementById('lvcard') && document.getElementById('lvcard').innerText.slice(0,120)"))
+    if ev("!!document.querySelector('#lvcard img')"):
+        check("live picture loads", wait_for("(()=>{const i=document.querySelector('#lvcard img');return i&&i.complete&&i.naturalWidth>0})()", 60))
+        lay2 = ev("(()=>{const i=document.querySelector('#lvcard img').getBoundingClientRect();return {w:i.width, iw:innerWidth}})()")
+        check("live picture fits the screen", isinstance(lay2, dict) and lay2["w"] <= lay2["iw"], lay2)
+    shot("01b-live")
     tap("#subs .subrow", 0, "Whole project")
     check("whole project selected", wait_for("document.querySelector('#subs .subrow').classList.contains('on')", 10))
     tap("#back", 0, "← back to the wall")

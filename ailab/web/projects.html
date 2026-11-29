@@ -104,6 +104,10 @@
   .ptile { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; min-height: 60px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; text-align: left; }
   .ptile img { width: 48px; height: 48px; border-radius: 12px; }
   #bigpic img { max-width: 100%; border-radius: 10px; }
+  /* 🖥 M4 live view + before/after */
+  .lv img { width: 100%; max-height: 520px; object-fit: contain; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: zoom-in; }
+  .seg { display: flex; gap: 6px; margin: 6px 0; } .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .seg button.on { outline: 2px solid var(--accent); font-weight: 700; }
 
   @media (max-width: 1250px) { #page { grid-template-columns: 260px minmax(0, 1fr); } #right { grid-column: 1 / -1; position: static; max-height: none; grid-row: 1; } }
   @media (max-width: 860px) {
@@ -425,6 +429,54 @@
     const ad = el('button', 'btn', '＋'); ad.type = 'submit';
     f.append(inp, ad); f.onsubmit = e => { e.preventDefault(); if (inp.value.trim()) fin({ text: inp.value.trim() }); };
     fc.append(f); R.append(fc);
+    const lv = el('div', 'card lv'); lv.id = 'lvcard'; lv.append(el('h2', null, '🖥 How it looks')); lv.append(el('p', 'note', 'Loading…'));
+    R.append(lv); loadLive(false);
+  }
+
+  // ── 🖥 live view + before/after (M4) ──
+  let LIVE = null, lvTab = 'now', lvPoll = 0;
+  const livePic = (pid, sid, v) => '/api/guided/projects/live/pic?id=' + encodeURIComponent(pid) + (sid ? '&sub=' + encodeURIComponent(sid) : '') + '&v=' + Math.round(v || 0);
+  const shotPic = (bid, name) => '/api/guided/build/shot?bid=' + encodeURIComponent(bid) + '&name=' + encodeURIComponent(name);
+  async function loadLive(force) {
+    const pid = PAGE.project.id, sid = CUR.sid, my = ++lvPoll;
+    try {
+      LIVE = force ? await api('POST', 'projects/live', { id: pid, sub: sid }) : await api('GET', 'projects/live?id=' + encodeURIComponent(pid) + (sid ? '&sub=' + encodeURIComponent(sid) : ''));
+      if (my !== lvPoll || PAGE.project.id !== pid || CUR.sid !== sid) return;
+      drawLive();
+      if (LIVE.live.state === 'working') setTimeout(() => { if (my === lvPoll) loadLive(false); }, 4000);
+    } catch (e) { const c = $('lvcard'); if (c) { c.lastChild.textContent = '⚠ ' + e.message; } }
+  }
+  function drawLive() {
+    const c = $('lvcard'); if (!c) return; c.textContent = '';
+    const L = LIVE.live, ba = LIVE.ba, hd = el('div'); hd.style.cssText = 'display:flex;align-items:center;gap:8px';
+    hd.append(el('h2', null, '🖥 How it looks')); hd.firstChild.style.flex = '1';
+    if (L.state !== 'no_page') { const now = el('button', 'ib', '🔄'); now.type = 'button'; now.title = 'Take a fresh picture now'; now.setAttribute('aria-label', 'Fresh picture'); now.onclick = () => loadLive(true); hd.append(now); }
+    c.append(hd);
+    if (L.page) c.append(el('div', 'note', L.page.label + (L.page.how === 'words' ? ' · matched by its name' : L.page.how === 'picked' ? ' · your pick' : '')));
+    if (L.state === 'no_page') {
+      c.append(el('p', 'note', 'No page found for this yet — pick the page it is about.'));
+    } else {
+      if (ba) {
+        const seg = el('div', 'seg');
+        [['now', '📸 Now'], ['before', '⬅ Before'], ['after', 'After ➡']].forEach(([k, t]) => { const b = el('button', lvTab === k ? 'on' : '', t); b.type = 'button'; b.onclick = () => { lvTab = k; drawLive(); }; seg.append(b); });
+        c.append(seg);
+      } else if (lvTab !== 'now') lvTab = 'now';
+      const im = el('img'); im.alt = 'How the page looks';
+      if (lvTab === 'now') {
+        if (L.state === 'ready' || L.at) im.src = livePic(PAGE.project.id, CUR.sid, L.at);
+        if (L.state === 'working') c.append(el('p', 'note', '📸 Taking a picture of the page…'));
+        if (L.state === 'failed') c.append(el('p', 'note', '⚠ ' + (L.error || 'The picture failed.')));
+      } else { im.src = shotPic(ba.bid, ba[lvTab]); }
+      if (im.src) { im.onclick = () => { $('bigimg').src = im.src; $('bigwhere').textContent = lvTab === 'now' ? (L.page ? L.page.url : '') : ('🚀 ' + ba.subject); $('bigpic').showModal(); }; c.append(im); }
+      if (ba && lvTab !== 'now') c.append(el('div', 'note', '🚀 ' + ba.subject));
+    }
+    if (L.pages && L.pages.length) {
+      const sel = el('select'); sel.setAttribute('aria-label', 'Pick the page'); sel.style.marginTop = '8px'; sel.style.width = '100%';
+      sel.append(new Option(L.state === 'no_page' ? 'Pick the page…' : 'Show a different page…', ''));
+      L.pages.forEach(pg => sel.append(new Option(pg.label, pg.id)));
+      sel.onchange = async () => { if (!sel.value) return; try { await api('POST', 'projects/update', { id: PAGE.project.id, sub: CUR.sid, page: sel.value }); lvTab = 'now'; loadLive(true); } catch (e) { oops(e); } };
+      c.append(sel);
+    }
   }
   async function fin(body) {
     try { await api('POST', 'projects/finish', { id: PAGE.project.id, sub: CUR.sid, ...body }); HOME = null; await loadPage(); } catch (e) { oops(e); }

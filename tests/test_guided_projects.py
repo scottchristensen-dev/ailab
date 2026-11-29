@@ -79,3 +79,32 @@ def test_find_route_and_thumbs(iris, monkeypatch):  # noqa: F811
                 "📄 Handoffs & plans", "🧩 Code", "id=\"bigpic\""):
         assert bit in page, bit
     assert '"/api/guided/find/thumb"' in (Path(GD.__file__).parent / "server.py").read_text()
+
+
+def test_live_view_wired(iris, monkeypatch):  # noqa: F811
+    """🖥 M4: live view passes through; the live picture door only takes a png and checked names."""
+    assert GD.call("GET", "projects/live", {"id": "hermes", "sub": "web-harvest"})[1]["path"] == "/iris/chat/projects/live?id=hermes&sub=web-harvest"
+    assert GD.call("POST", "projects/live", None, {"id": "hermes"})[0] == 200
+    assert GD.project_pic("hermes", "", "../etc")[0] == 404
+    monkeypatch.setattr(GD, "_token", lambda: "tok")
+    seen = {}
+
+    class R:
+        def __init__(self, data): self.data = data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=-1): return self.data
+
+    class Op:
+        def __init__(self, data): self.data = data
+        def open(self, req, timeout=0): seen["url"] = req.full_url; return R(self.data)
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"\x89PNG\r\n\x1a\nxx"))
+    assert GD.project_pic("hermes", "web-harvest", "live/pic")[0] == 200
+    assert seen["url"].endswith("/iris/chat/projects/live/pic?id=hermes&sub=web-harvest")
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<svg/>"))
+    assert GD.project_pic("hermes", "", "live/pic")[0] == 502
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("function loadLive(", "'/api/guided/projects/live/pic?id='", "'/api/guided/build/shot?bid='", "⬅ Before", "After ➡",
+                "Pick the page…", "projects/update', { id: PAGE.project.id, sub: CUR.sid, page:"):
+        assert bit in page, bit
+    assert '"/api/guided/projects/live/pic"' in (Path(GD.__file__).parent / "server.py").read_text()
