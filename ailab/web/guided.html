@@ -496,7 +496,7 @@
   </div>
 </dialog>
 <script src="/term-mode.js?v=15"></script>
-<script src="/chat-sidebar.js?v=5"></script>
+<script src="/chat-sidebar.js?v=6"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -822,7 +822,8 @@
     const d = el('div', 'schip'); d.appendChild(el('b', '', '🗂 ' + s.title));
     if (s.project) d.appendChild(el('span', 't', s.project));
     (s.tags || []).forEach(t => d.appendChild(el('span', 't', '#' + t)));
-    if (s.status) d.appendChild(el('span', 'st', s.status));
+    if (s.status) { const st = el('span', 'st', s.status); st.title = s.status_why || (s.status_by === 'auto' ? 'Updates itself' : 'You set this'); d.appendChild(st); }
+    if (s.status_by === 'auto' && s.status_why) d.appendChild(el('span', 't', s.status_why));
     const ed = el('button', 'ib', '✏'); ed.type = 'button'; ed.title = 'Edit name, project, tags, status'; ed.setAttribute('aria-label', 'Edit this session');
     ed.onclick = async () => { if (await sessionSheet('', s)) drawThread(); }; d.appendChild(ed);
     return d;
@@ -1551,6 +1552,7 @@
           projectHead: proj => ({
             onConsolidate: () => $('consolidate') && $('consolidate').click(),
           }),
+          sessions: { onUnnamed: () => backfillPanel() },    /* 🗂 S3–S5: one list, timeline, live status */
           threads: {                                         /* 🧵 2026-11-29: find the session, continue it */
             onContinue: async t => {
               try { clear(); $('status').textContent = '🧵 Opening ' + t.name + ' — the chat reads its newest handoff first…';

@@ -20,7 +20,8 @@ SLOW = {"session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "ter
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
-        "survey/scope", "survey/status", "survey/last", "threads", "threads/one"}                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
+        "sessions", "session/timeline"}                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
