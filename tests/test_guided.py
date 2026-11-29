@@ -183,3 +183,13 @@ def test_pages_load_term_mode():
         t = (web / page).read_text()
         assert '<script src="/term-mode.js' in t and "HermesTerm.mount(" in t
     assert "window.HermesTerm" in (web / "term-mode.js").read_text()
+
+
+def test_guided_show_me_pictures():
+    """🖼 2026-11-28: each reply's picture is drawn inline + on the 🎬 Stage; mockups run with no scripts and no network."""
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert 'id="stage"' in h and "function drawStage()" in h and "drawStage();" in h
+    assert "if (m.visual) d.appendChild(visEl(m.visual" in h
+    assert "f.setAttribute('sandbox', '')" in h and "default-src \\'none\\'" in h and "img-src data:" in h
+    assert "allow-scripts" not in h.split("function visEl")[1].split("function drawStage")[0]
