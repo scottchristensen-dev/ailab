@@ -292,6 +292,26 @@
     .vis .node { justify-content: flex-start; }
     .vis .arr { align-self: center; transform: rotate(90deg); line-height: 1; } }
   @media (prefers-reduced-motion: reduce) { .vis, .vis .node, .vis .node.hot, #stage .wait.busy::after { animation: none !important; } }
+
+  /* 🗺 Survey (2026-11-28) — native modal dialog; page behind does not scroll */
+  #survey { width: min(640px, 96vw); max-height: 90dvh; border: 1px solid var(--line); border-radius: var(--r);
+    background: var(--bg); color: var(--text); padding: 0; }
+  dialog:modal { overscroll-behavior: contain; }
+  #survey::backdrop { background: rgb(0 0 0 / .45); overflow: hidden; overscroll-behavior: contain; }
+  #survey .sv { display: grid; gap: 10px; padding: 14px; }
+  #survey h2 { margin: 0; font-size: 1.15rem; flex: 1 1 auto; }
+  #survey input[type=text] { flex: 1 1 200px; min-height: 44px; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
+  #survey .btn { min-height: 44px; }
+  .svchip { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 2px 2px 2px 12px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); }
+  .svchip button { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: var(--dim); cursor: pointer; border-radius: 999px; }
+  .svcount { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .svcount div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .svplan { display: grid; gap: 6px; }
+  .svplan .btn { text-align: left; width: 100%; white-space: normal; }
+  .svwarn { border-color: var(--warn); }
+  #svmd { white-space: pre-wrap; font-size: .9rem; max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
 </style>
 </head>
 <body>
@@ -300,6 +320,7 @@
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
   <span class="title"><span class="tname">🧭 Guided</span> <span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span></span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
+  <button class="ib" id="surveybtn" type="button" title="🗺 Survey — where are we on…? Built · in progress · left · needs fixing, then a plan" aria-label="Survey a subject">🗺</button>
   <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
@@ -420,6 +441,25 @@
     <div class="note" id="status"></div>
   </div>
 </footer>
+<dialog id="survey" aria-labelledby="svtitle" closedby="any">
+  <div class="sv">
+    <div class="row" style="align-items:center"><h2 id="svtitle">🗺 Where are we on…?</h2>
+      <form method="dialog"><button class="ib" value="" aria-label="Close">✕</button></form></div>
+    <label class="note" for="svsubj">Name a tool, a page or a situation</label>
+    <div class="row"><input id="svsubj" type="text" autocomplete="off" placeholder="e.g. coach lookup, Iris call recording" autofocus>
+      <button class="btn" id="svlook" type="button">🔍 Words</button></div>
+    <div id="svwords" hidden>
+      <div class="note">It looks for these. ✕ drops one · ＋ adds what the code calls it</div>
+      <div class="chips" id="svchips"></div>
+      <div class="row"><input id="svadd" type="text" autocomplete="off" placeholder="another word (e.g. dunno)">
+        <button class="btn" id="svaddbtn" type="button">＋ Add</button></div>
+      <label class="note"><input type="checkbox" id="svtests" checked> 🧪 Run the matching tests</label>
+      <button class="btn pri" id="svrun" type="button">🗺 Survey it</button>
+    </div>
+    <div id="svphase" class="note" role="status" aria-live="polite"></div>
+    <div id="svout" hidden></div>
+  </div>
+</dialog>
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=3"></script>
 <script>
@@ -792,6 +832,75 @@
       const g = await api('GET', 'guide?id=' + encodeURIComponent(r.id)); guide = g.guide; drawGuide(); loadPickup();
     } catch (e) { oops(e); }
   };
+
+
+  /* ---------- 🗺 Survey (2026-11-28) ---------- */
+  const sv = { scope: null, add: [], drop: [], job: '', t: 0 };
+  const svProjects = () => { const p = chat && chat.focus && chat.focus.project, base = ['hermes', 'ailab'];
+    return p && !base.includes(p) && p !== 'iris' ? base.concat(p) : base; };
+  $('surveybtn').onclick = () => {
+    const a = chat && chat.focus && chat.focus.area;
+    if (!$('svsubj').value && a && a !== 'all') $('svsubj').value = a.split(':').pop().replace(/[\/_.-]+/g, ' ').trim();
+    $('survey').showModal(); if (sv.job) pollSurvey();
+  };
+  async function svLook() {
+    const s = $('svsubj').value.trim(); if (!s) { $('svphase').textContent = 'Type what to look into first.'; return; }
+    try { $('svphase').textContent = '🔍 Working out the words…';
+      const d = await api('GET', 'survey/scope?subject=' + encodeURIComponent(s) + '&projects=' + svProjects().join(','));
+      sv.scope = d.scope; sv.add = []; sv.drop = []; drawChips(); $('svwords').hidden = false; $('svphase').textContent = '';
+    } catch (e) { $('svphase').textContent = '⚠ ' + e.message; }
+  }
+  function drawChips() {
+    const box = $('svchips'), s = sv.scope; box.innerHTML = ''; if (!s) return;
+    const words = [...new Set([s.phrases[0], ...s.terms, ...s.aliases, ...sv.add].filter(Boolean))].filter(w => !sv.drop.includes(w));
+    for (const w of words) { const c = el('span', 'svchip', w), x = el('button', '', '✕'); x.type = 'button';
+      x.setAttribute('aria-label', 'Drop ' + w);
+      x.onclick = () => { sv.drop.push(w); sv.add = sv.add.filter(a => a !== w); drawChips(); }; c.appendChild(x); box.appendChild(c); }
+  }
+  $('svlook').onclick = svLook;
+  $('svsubj').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); svLook(); } };
+  $('svaddbtn').onclick = () => { const w = $('svadd').value.trim().toLowerCase();
+    if (w && !sv.add.includes(w)) { sv.add.push(w); sv.drop = sv.drop.filter(d => d !== w); } $('svadd').value = ''; drawChips(); };
+  $('svadd').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('svaddbtn').click(); } };
+  $('svrun').onclick = async () => {
+    const s = $('svsubj').value.trim(); if (!s) return;
+    try { $('svrun').disabled = true; $('svout').hidden = true; $('svphase').textContent = '🗺 Starting…';
+      const d = await api('POST', 'survey', { subject: s, projects: svProjects(), add: sv.add, drop: sv.drop,
+                                              id: chat ? chat.id : '', tests: $('svtests').checked });
+      sv.job = d.job; pollSurvey();
+    } catch (e) { $('svrun').disabled = false; $('svphase').textContent = '⚠ ' + e.message; }
+  };
+  async function pollSurvey() {
+    clearTimeout(sv.t); if (!sv.job) return;
+    try { const d = await api('GET', 'survey/status?job=' + sv.job);
+      if (d.state === 'running') { $('svphase').textContent = d.phase; sv.t = setTimeout(pollSurvey, 1500); return; }
+      $('svrun').disabled = false; sv.job = '';
+      if (d.state === 'error') { $('svphase').textContent = '⚠ ' + d.error; return; }
+      $('svphase').textContent = '✅ Done — it is in this chat too, so the chat works from it.';
+      drawSurvey(d.out); refresh().catch(() => {});
+    } catch (e) { $('svrun').disabled = false; sv.job = ''; $('svphase').textContent = '⚠ ' + e.message; }
+  }
+  function drawSurvey(o) {
+    const b = $('svout'), lab = { built: '✅ Built', in_progress: '🔧 In progress', left: '📝 Left', fix: '🐛 Needs fixing' };
+    b.innerHTML = ''; b.hidden = false;
+    const cnt = el('div', 'svcount'); for (const k of ['fix', 'in_progress', 'left', 'built']) cnt.appendChild(el('div', '', `${lab[k]}: ${o.counts[k]}`));
+    b.appendChild(cnt);
+    const t = o.tests || {};
+    b.appendChild(el('div', 'note', t.ran && t.ran.length ? `🧪 ${t.passed} passed · ${t.failed.length} failed (${t.ran.length} files)` : '🧪 ' + (t.skipped || 'no tests run')));
+    if (o.summary) b.appendChild(el('div', 'card', o.summary));
+    if ((o.conflicts || []).length) { const c = el('div', 'card svwarn'); c.appendChild(el('strong', '', '⚠ The evidence disagrees'));
+      for (const x of o.conflicts) c.appendChild(el('div', 'note', x)); b.appendChild(c); }
+    b.appendChild(el('strong', '', '➡️ Plan — tap a step to put it in the box'));
+    const pl = el('div', 'svplan');
+    for (const s of o.plan || []) { const btn = el('button', 'btn', `${s.n}. ${s.text}`); btn.type = 'button';
+      btn.appendChild(el('div', 'note', `${s.why} · size ${s.size}${s.repo ? ' · ' + s.repo : ''}`));
+      btn.onclick = () => { $('survey').close(); $('box').value = `Let's do survey step ${s.n}: ${s.text}`; $('box').focus(); meterSoon(); };
+      pl.appendChild(btn); }
+    if (!(o.plan || []).length) pl.appendChild(el('div', 'note', 'Nothing open — everything it found is built.'));
+    b.appendChild(pl);
+    const det = el('details'); det.appendChild(el('summary', '', '📄 Full status'));
+    const pre = el('div', 'note'); pre.id = 'svmd'; pre.textContent = o.md || ''; det.appendChild(pre); b.appendChild(det);
+  }
 
   async function send(override) {
     const text = (typeof override === 'string' ? override : $('box').value).trim(), att = (chat && chat.pending) || [];
