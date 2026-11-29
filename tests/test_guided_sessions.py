@@ -19,10 +19,10 @@ def test_routes_pass_through():
 
 
 def test_page_wires_one_list():
-    assert "sessions: { onUnnamed: () => backfillPanel() }" in PAGE and "/chat-sidebar.js?v=6" in PAGE
+    assert "sessions: { onUnnamed: () => backfillPanel() }" in PAGE and "/chat-sidebar.js?v=7" in PAGE
     assert "s.status_why" in PAGE                                    # the session chip says why the status changed
     assert 'o.get("session/timeline?' in SIDE and '"sessions?days=30' in SIDE and "load(true)" in SIDE
-    assert "/chat-sidebar.js?v=6" in (WEB / "improve.html").read_text()   # Improve keeps its plain chat list
+    assert "/chat-sidebar.js?v=7" in (WEB / "improve.html").read_text()   # Improve keeps its plain chat list
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
@@ -37,3 +37,4 @@ def test_sidebar_runs_one_list_filters_timeline_status():
     assert any("Status" in x for x in o["menu"]) and o["statusMenu"] == 6
     assert json.loads(o["metaCall"].split(" ", 2)[2]) == {"status": "Parked", "id": "20261129-aaaa"}
     assert o["log"] == ["continue show-me", "check Show me", "open 20261129-bbbb", "open 20261129-aaaa", "unnamed"] and o["unnamed"] and o["hiddenWhileFiltered"]
+    assert o["testsLine"] and o["testsCall"].endswith("&tests=1")
