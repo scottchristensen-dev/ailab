@@ -108,3 +108,16 @@ def test_live_view_wired(iris, monkeypatch):  # noqa: F811
                 "Pick the page…", "projects/update', { id: PAGE.project.id, sub: CUR.sid, page:"):
         assert bit in page, bit
     assert '"/api/guided/projects/live/pic"' in (Path(GD.__file__).parent / "server.py").read_text()
+
+
+def test_decide_wired(iris):  # noqa: F811
+    """🧾 M5: decision cards pass through; the page decides in one tap and downloads .md (card + weekly roll-up)."""
+    assert GD.call("GET", "decide", {"project": "erasmus"})[1]["path"] == "/iris/chat/decide?project=erasmus"
+    for sub in ("decide/md", "decide/week"):
+        assert GD.call("GET", sub, {"id": "dc-1"})[0] == 200
+    for sub in ("decide/act", "decide/collect"):
+        assert GD.call("POST", sub, None, {"id": "dc-1", "act": "approve"})[0] == 200
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("function runDecide(", "api('POST', 'decide/act'", "api('GET', 'decide/week')", "'decide/md?id='", "✅ Approve", "⏰ Not now",
+                "✕ Decline", "🚀 Mark built", "⬇ .md", "new Blob([text], { type: 'text/markdown' })", "h.has('decide')", "id=\"dbar\""):
+        assert bit in page, bit

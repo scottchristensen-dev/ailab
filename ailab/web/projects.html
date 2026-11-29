@@ -104,6 +104,16 @@
   .ptile { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; min-height: 60px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; text-align: left; }
   .ptile img { width: 48px; height: 48px; border-radius: 12px; }
   #bigpic img { max-width: 100%; border-radius: 10px; }
+  /* 🧾 M5 decision cards */
+  #decv { padding: 14px; display: grid; gap: 12px; max-width: 1400px; margin: 0 auto; }
+  .dbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 2px solid var(--accent); }
+  .dbar .big { font-weight: 700; font-size: 1.1rem; flex: 1 1 200px; }
+  .dc { border-left: 6px solid var(--line); animation: rise .3s ease both; }
+  .dc.open, .dc.verified_bad { border-left-color: var(--warn); } .dc.approved, .dc.built { border-left-color: var(--accent); }
+  .dc.verified_ok { border-left-color: var(--ok); } .dc.declined, .dc.gone, .dc.later { opacity: .75; }
+  .dc .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; } .dc .tags span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: .88rem; }
+  .dc .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .dc ul { margin: 6px 0; padding-left: 20px; }
   /* 🖥 M4 live view + before/after */
   .lv img { width: 100%; max-height: 520px; object-fit: contain; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: zoom-in; }
   .seg { display: flex; gap: 6px; margin: 6px 0; } .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
@@ -132,6 +142,7 @@
 <div id="err" class="err" hidden></div>
 
 <section id="wall">
+  <div class="card dbar hide" id="dbar"><span class="big" id="dbarText"></span><a class="btn pri" href="#decide">🧾 Decide</a></div>
   <div class="grid" id="cards"></div>
   <details class="card" id="unsorted"><summary>📥 Unsorted — <span id="uncount">0</span> pieces of work no project claims yet</summary>
     <p class="note">Tap "Put in…" to file one. Your choice always wins over the automatic matching.</p>
@@ -140,6 +151,7 @@
 </section>
 
 <section id="findv" class="hide" aria-live="polite"></section>
+<section id="decv" class="hide"></section>
 
 <section id="page" class="hide">
   <aside id="left">
@@ -206,7 +218,8 @@
   function route() {
     const h = new URLSearchParams(location.hash.slice(1));
     CUR = { pid: h.get('p') || '', sid: h.get('s') || '' };
-    $('findv').classList.add('hide');
+    $('findv').classList.add('hide'); $('decv').classList.add('hide');
+    if (h.has('decide')) { $('wall').classList.add('hide'); $('page').classList.add('hide'); $('back').href = '#'; runDecide(h.get('dp') || '', h.get('ds') || 'waiting'); return; }
     if (h.get('find')) { $('wall').classList.add('hide'); $('page').classList.add('hide'); $('back').href = '#'; $('q').value = h.get('find'); runFind(h.get('find'), h.get('fp') || ''); return; }
     if (CUR.pid) { $('wall').classList.add('hide'); $('page').classList.remove('hide'); $('back').href = '#'; loadPage(); }
     else { $('page').classList.add('hide'); $('wall').classList.remove('hide'); $('back').href = '/guided'; loadHome(); }
@@ -216,6 +229,67 @@
   // ── the wall ──
   async function loadHome() {
     try { clear(); HOME = await api('GET', 'projects'); drawHome(); } catch (e) { oops(e); }
+    api('GET', 'decide').then(d => { const n = d.waiting || 0; $('dbar').classList.toggle('hide', !n);
+      $('dbarText').textContent = '🧾 ' + n + (n === 1 ? ' decision' : ' decisions') + ' waiting on you'; }).catch(() => {});
+  }
+
+  // ── 🧾 decision cards (M5) ──
+  let DEC = null;
+  function download(name, text) {
+    const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' })); a.download = name;
+    document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  async function runDecide(dp, ds) {
+    const V = $('decv'); V.classList.remove('hide'); V.textContent = ''; V.append(el('p', 'note', '🧾 Reading the audits…'));
+    try { clear(); DEC = await api('GET', 'decide' + (dp ? '?project=' + encodeURIComponent(dp) : '')); drawDecide(dp, ds); }
+    catch (e) { V.textContent = ''; oops(e); }
+  }
+  function drawDecide(dp, ds) {
+    const V = $('decv'), D = DEC; V.textContent = '';
+    const top = el('div', 'card dbar');
+    top.append(el('span', 'big', '🧾 ' + (D.waiting || 0) + ' waiting' + (dp ? ' · ' + dp : '')));
+    const chk = el('button', 'btn', '🔄 Check now'); chk.type = 'button'; chk.title = 'Run the audit readers again';
+    chk.onclick = async () => { chk.disabled = true; try { await api('POST', 'decide/collect', {}); runDecide(dp, ds); } catch (e) { oops(e); chk.disabled = false; } };
+    const wk = el('button', 'btn', '⬇ Weekly roll-up'); wk.type = 'button';
+    wk.onclick = async () => { try { const m = await api('GET', 'decide/week'); download(m.name, m.md); } catch (e) { oops(e); } };
+    top.append(chk, wk); V.append(top);
+    const hash = (p, s) => 'decide' + (p ? '&dp=' + encodeURIComponent(p) : '') + (s && s !== 'waiting' ? '&ds=' + s : '');
+    const pr = el('div', 'fchips'), projs = [...new Set(D.cards.map(c => c.project))];
+    [['', 'All projects'], ...projs.map(p => [p, p])].forEach(([k, t]) => { const b = el('button', 'fchip' + (dp === k ? ' on' : ''), t); b.type = 'button'; b.onclick = () => { location.hash = hash(k, ds); }; pr.append(b); });
+    V.append(pr);
+    const st = el('div', 'fchips');
+    [['waiting', '⏳ Waiting'], ['approved', '✅ Approved'], ['built', '🚀 Built'], ['helped', '📈 Results'], ['all', 'All']].forEach(([k, t]) => {
+      const b = el('button', 'fchip' + (ds === k ? ' on' : ''), t); b.type = 'button'; b.onclick = () => { location.hash = hash(dp, k); }; st.append(b); });
+    V.append(st);
+    const want = { waiting: ['open', 'verified_bad'], approved: ['approved'], built: ['built'], helped: ['verified_ok', 'verified_bad'] }[ds];
+    const rows = D.cards.filter(c => !want || want.includes(c.status));
+    if (!rows.length) V.append(el('p', 'note', ds === 'waiting' ? '✅ Nothing waiting — every finding has a decision.' : 'Nothing here.'));
+    rows.forEach((c, i) => V.append(cardEl(c, i, dp, ds)));
+    const runs = Object.entries(D.runs || {}).map(([k, r]) => (r.ok ? '✓ ' : '⚠ ') + k.replace('_', ' ') + (r.ok ? ' (' + r.n + ')' : ': ' + r.error)).join(' · ');
+    if (runs) V.append(el('p', 'note', 'Readers: ' + runs));
+  }
+  function cardEl(c, i, dp, ds) {
+    const d = el('div', 'card dc ' + c.status); d.style.animationDelay = Math.min(i, 15) * 30 + 'ms';
+    d.append(el('h2', null, c.title));
+    const tg = el('div', 'tags');
+    [c.project + (c.sub ? ' ▸ ' + c.sub : ''), c.level === 'sleeve' ? '🧩 sleeve audit' : '⚙️ system audit',
+     { health: '🩺 health', money: '💵 money', quality: '🔍 quality' }[c.kind] || c.kind,
+     { open: '⏳ waiting', approved: '✅ approved', declined: '✕ declined', later: '⏰ later', built: '🚀 built — checking', verified_ok: '📈 helped', verified_bad: '❌ didn\'t help', gone: '🫥 gone by itself' }[c.status] || c.status,
+     'seen ' + (c.seen || 1) + '×'].forEach(t => tg.append(el('span', null, t)));
+    d.append(tg);
+    const ul = el('ul'); (c.facts || []).filter(Boolean).forEach(f => ul.append(el('li', null, f))); d.append(ul);
+    if (c.proposal) { const p = el('p'); p.append(el('b', null, 'Proposal: '), document.createTextNode(c.proposal)); d.append(p); }
+    if (c.verdict) d.append(el('p', null, c.verdict));
+    const acts = el('div', 'acts');
+    const btn = (t, act, pri) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), t); b.type = 'button';
+      b.onclick = async () => { b.disabled = true; try { await api('POST', 'decide/act', { id: c.id, act }); runDecide(dp, ds); } catch (e) { oops(e); b.disabled = false; } }; return b; };
+    if (['open', 'verified_bad', 'later'].includes(c.status)) acts.append(btn('✅ Approve', 'approve', true), btn('⏰ Not now', 'later'), btn('✕ Decline', 'decline'));
+    if (c.status === 'approved') acts.append(btn('🚀 Mark built', 'built', true));
+    if (['approved', 'declined', 'gone', 'verified_ok', 'built'].includes(c.status)) acts.append(btn('↩ Reopen', 'reopen'));
+    const md = el('button', 'btn', '⬇ .md'); md.type = 'button'; md.title = 'Download this card to talk it over';
+    md.onclick = async () => { try { const m = await api('GET', 'decide/md?id=' + encodeURIComponent(c.id)); download(m.name, m.md); } catch (e) { oops(e); } };
+    acts.append(md); d.append(acts);
+    return d;
   }
   function placeSelect(key, kind, current) {
     const s = el('select'); s.setAttribute('aria-label', 'Put in a project');
@@ -431,6 +505,10 @@
     fc.append(f); R.append(fc);
     const lv = el('div', 'card lv'); lv.id = 'lvcard'; lv.append(el('h2', null, '🖥 How it looks')); lv.append(el('p', 'note', 'Loading…'));
     R.append(lv); loadLive(false);
+    api('GET', 'decide?project=' + encodeURIComponent(PAGE.project.id)).then(d => {
+      if (!d.waiting) return; const dc = el('div', 'card dbar'); dc.append(el('span', 'big', '🧾 ' + d.waiting + ' waiting'));
+      const a = el('a', 'btn pri', 'Decide'); a.href = '#decide&dp=' + encodeURIComponent(PAGE.project.id); dc.append(a);
+      R.insertBefore(dc, R.children[1] || null); }).catch(() => {});
   }
 
   // ── 🖥 live view + before/after (M4) ──

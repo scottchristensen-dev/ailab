@@ -4,7 +4,7 @@
 Opens /projects in the phone's Chrome and taps for real (adb input tap): the wall draws cards with pictures, nothing
 wider than the screen, every target ≥ 44 px, text ≥ 17 px → tap the first card → the project page opens with ↩ Resume
 here first, sub-projects and the 🏁 Finish line (layout checked again) → 🖥 live view card (picture loads and fits) → tap "Whole project" → ← goes back to the wall
-→ 🔎 search 'harvest' (results, chips, layout) → Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
+→ 🔎 search 'harvest' (results, chips, layout) → 🧾 decisions (layout; no card is decided) → Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
 Run on gandalf:   python3 ~/ailab/tools/projects_touch.py      Pictures: ~/hermes-data/_tmp/touch-projects/"""
 from __future__ import annotations
 
@@ -88,6 +88,15 @@ def main() -> int:
                                                       "!document.querySelectorAll('#findv .fchip')[0].classList.contains('on')", 45))
     tap("#back", 0, "← back from search")
     check("← leaves search", wait_for("document.getElementById('findv').classList.contains('hide')", 10))
+
+    ev("location.hash='decide'; 1")                             # 🧾 M5 decision cards
+    check("decisions open", wait_for("!document.getElementById('decv').classList.contains('hide') && "
+                                     "document.querySelectorAll('#decv .card').length>0", 60),
+          ev("document.querySelector('#decv .big') && document.querySelector('#decv .big').textContent"))
+    shot("02b-decide")
+    layout("decisions")
+    tap("#back", 0, "← back from decisions")
+    check("← leaves decisions", wait_for("document.getElementById('decv').classList.contains('hide')", 10))
 
     GT.cdp.goto(GT.URL, url_hint="8850")
     check("Guided has the 🗂 door", wait_for("!!document.querySelector('header a[href=\"/projects\"]')", 30))
