@@ -33,3 +33,8 @@ def test_threads_tab_wired():
     assert "#cs-q{min-width:0;width:0}" in SIDE and "min-width:44px" in SIDE   # every chip ≥ 44 px wide ("All") and "#cs-side .cs-top{padding-left:62px}" in SIDE and "line-clamp:2" in SIDE        # ☰ clear of ＋ New · 2-line waiting
     assert "m.role === 'context' && m.thread" in PAGE and "m.role === 'context')) return;" in PAGE
     assert "onReopen: t =>" in PAGE and "o.threads.onReopen(t)" in SIDE     # reopened thread chat → box filled too
+
+
+def test_thread_link_from_hermes_home():
+    assert "async function threadContinue(t)" in PAGE and "onContinue: threadContinue," in PAGE
+    assert "const wantThread = qp.get('thread');" in PAGE and "await threadContinue({ key: wantThread" in PAGE
