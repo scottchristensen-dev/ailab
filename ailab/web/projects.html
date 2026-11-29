@@ -251,7 +251,7 @@
     box.append(el('h2', null, '🎨 Make'));
     const row = el('div', 'row');
     const kind = el('select'); kind.setAttribute('aria-label', 'What to make');
-    [['picture', '🖼 Picture'], ['video', '🎞 Video (next)'], ['sound', '🎵 Sound (next)']].forEach(([v, t]) => { const o = new Option(t, v); if (v !== 'picture') o.disabled = true; kind.append(o); });
+    [['picture', '🖼 Picture'], ['video', '🎞 Video'], ['sound', '🎵 Sound (no maker in Hermes yet)']].forEach(([v, t]) => { const o = new Option(t, v); if (v === 'sound') o.disabled = true; kind.append(o); });
     const art = el('label', 'chk'); const ab = el('input'); ab.type = 'checkbox'; art.append(ab, document.createTextNode('🎨 Art'));
     row.append(kind, art);
     const ta = el('textarea'); ta.placeholder = 'Say what to make…'; ta.setAttribute('aria-label', 'What to make');
@@ -260,14 +260,15 @@
     const out = el('div');
     box.append(row, ta, lad, why, go, out);
     let t = null;
-    const plan = async () => { try { const d = await api('GET', 'make/start?project=' + encodeURIComponent(pid || '') + '&sub=' + encodeURIComponent(sid || '') + '&art=' + (ab.checked ? '1' : '') + '&prompt=' + encodeURIComponent(ta.value));
-      lad.textContent = ''; d.ladder.forEach(x => { const c = el('span', x.tier === d.tier ? 'on' : '', x.icon + ' ' + x.label); c.title = x.say; lad.append(c); }); why.textContent = d.why; } catch (e) {} };
-    ta.oninput = () => { clearTimeout(t); t = setTimeout(plan, 400); }; ab.onchange = plan; plan();
+    const plan = async () => { try { const d = await api('GET', 'make/start?project=' + encodeURIComponent(pid || '') + '&sub=' + encodeURIComponent(sid || '') + '&art=' + (ab.checked ? '1' : '') + '&kind=' + kind.value + '&prompt=' + encodeURIComponent(ta.value));
+      lad.textContent = ''; d.ladder.forEach(x => { const none = d.models && !d.models[x.tier]; const c = el('span', (x.tier === d.tier && !none ? 'on' : '') + (none ? ' no' : ''), x.icon + ' ' + x.label);
+        c.title = none ? 'no ' + d.kind + ' model on this tier — skipped' : x.say; lad.append(c); }); why.textContent = d.why + (d.models && !d.models[d.tier] ? ' (skipped for ' + d.kind + ')' : ''); } catch (e) {} };
+    ta.oninput = () => { clearTimeout(t); t = setTimeout(plan, 400); }; ab.onchange = plan; kind.onchange = plan; plan();
     go.onclick = async () => {
       if (!ta.value.trim()) return oops(new Error('Say what to make.'));
-      go.disabled = true; out.textContent = ''; out.append(el('p', 'note', '🎨 Making…'));
+      go.disabled = true; out.textContent = ''; out.append(el('p', 'note', kind.value === 'video' ? '🎞 Making the clip — a few minutes…' : '🎨 Making…'));
       try {
-        const j = await api('POST', 'make', { prompt: ta.value.trim(), project: pid || '', sub: sid || '', art: ab.checked });
+        const j = await api('POST', 'make', { prompt: ta.value.trim(), project: pid || '', sub: sid || '', art: ab.checked, kind: kind.value });
         const my = ++mkPoll;
         const tick = async () => { if (my !== mkPoll) return; let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(j.job)); } catch (e) { out.textContent = '⚠ ' + e.message; go.disabled = false; return; }
           drawMake(out, d, lad); if (d.state === 'done' || d.state === 'failed') { go.disabled = false; return; } setTimeout(tick, 2000); };
@@ -280,15 +281,19 @@
     const steps = (d.out && d.out.steps) || d.steps || [];
     const names = { licensed: '🏛 Licensed', indie: '🎸 Indie', underground: '🕳 Underground' };
     const ul = el('ul', 'plain'); steps.forEach(s => { const txt = s.what === 'start' ? '▶ ' + s.why : s.what === 'try' ? '… trying ' + names[s.tier] + ' (' + s.model + ')' :
-      s.what === 'refused' ? '↪ ' + names[s.tier] + ' refused — next tier' : s.what === 'done' ? '✅ made on ' + names[s.tier] : '⚠ ' + (s.error || s.what);
+      s.what === 'refused' ? '↪ ' + names[s.tier] + ' refused — next tier' : s.what === 'skip' ? '⤼ ' + names[s.tier] + ' skipped — ' + s.why : s.what === 'done' ? '✅ made on ' + names[s.tier] : '⚠ ' + (s.error || s.what);
       ul.append(el('li', 'note', txt)); }); out.append(ul);
     lad.querySelectorAll('span').forEach(c => { const tr = steps.filter(s => s.what === 'refused').map(s => names[s.tier]); c.classList.toggle('no', tr.includes(c.textContent)); });
     if (d.state === 'failed' && d.out) out.append(el('p', null, '⚠ ' + (d.out.error || 'It failed.')));
-    if (d.out && d.out.ok) out.append(madeItem({ path: d.out.path, title: '', tier_label: names[d.out.tier], model: d.out.model, sent: [] }, true));
+    if (d.out && d.out.ok) out.append(madeItem({ path: d.out.path, kind: d.out.kind, title: '', tier_label: names[d.out.tier], model: d.out.model, sent: [] }, true));
   }
   function madeItem(it, big) {
-    const w = el('div', big ? 'mkres' : 'item'); const im = el('img'); im.alt = it.title || 'made picture'; im.src = '/api/guided/find/thumb?path=' + encodeURIComponent(it.path);
-    im.onclick = () => { $('bigimg').src = im.src; $('bigwhere').textContent = it.path; $('bigpic').showModal(); };
+    const w = el('div', big ? 'mkres' : 'item'), vid = it.kind === 'video' || /\.(mp4|webm|mov)$/i.test(it.path || '');
+    const im = vid ? el('div', 'ph', '🎞') : el('img');
+    if (vid) { im.style.cssText = 'display:grid;place-items:center;font-size:2.6rem;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel2)'; im.title = it.path;
+      im.onclick = () => { $('bigimg').removeAttribute('src'); $('bigwhere').textContent = '🎞 ' + it.path + ' — open it in Media Studio'; $('bigpic').showModal(); }; }
+    else { im.alt = it.title || 'made picture'; im.src = '/api/guided/find/thumb?path=' + encodeURIComponent(it.path);
+      im.onclick = () => { $('bigimg').src = im.src; $('bigwhere').textContent = it.path; $('bigpic').showModal(); }; }
     const side = el('div'); if (it.title) side.append(el('div', 't', it.title));
     side.append(el('div', 'note', (it.tier_label || '') + ' · ' + (it.model || '') + (it.sent && it.sent.length ? ' · sent: ' + it.sent.map(s => s.label).join(', ') : '')));
     const acts = el('div', 'acts');

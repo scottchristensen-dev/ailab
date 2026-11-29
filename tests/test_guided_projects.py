@@ -154,7 +154,8 @@ def test_make_box_wired(iris):  # noqa: F811
         assert GD.call("GET", sub, {"id": "mk1"})[0] == 200
     page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
     for bit in ("function makeBox(", "api('POST', 'make', {", "'make/job?id='", "'make/start?project='", "🔁 Remake", "📤 Send to…",
-                "refused — next tier", "id=\"mkbox\"", "🎨 Made for this"):
+                "refused — next tier", "id=\"mkbox\"", "🎨 Made for this", "['video', '🎞 Video']", "kind: kind.value",
+                "' skipped — '", "🎞 Making the clip"):
         assert bit in page, bit
 
 
