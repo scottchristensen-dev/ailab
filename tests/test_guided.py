@@ -275,3 +275,10 @@ def test_sheet_touch_script_is_free_and_cleans_up():
     assert 'tier="underground"' in src and 'c["test"] = True' in src and "IX.set_meta(cid, archived=True)" in src
     assert "#gobuild" not in src and "'#send'" not in src                    # sends nothing, builds nothing
     assert '"input", "text"' in src and "no Enter pressed" in src            # real typing, Save without Enter
+
+
+def test_session_sheet_tag_chips_are_touch_size():
+    """Touch test 2026-11-29: the "#tag ✕" remove chips were 36 px tall."""
+    from pathlib import Path
+    page = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
+    assert ".stag { min-height: 44px; min-width: 44px;" in page
