@@ -265,6 +265,8 @@
   .vis .arr { color: var(--accent); font-size: 1.2rem; }
   .vis .vnote { margin-top: 6px; font-size: .85rem; color: var(--dim); }
   .vis iframe { display: block; width: 100%; max-width: 380px; height: 360px; margin: 0 auto; border: 6px solid #000; border-radius: 22px; background: #0d1520; pointer-events: none; }
+  details.more { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
+  details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
   .vis.still, .vis.still .node { animation: none; }   /* drawn before → no replay on the 2.5 s redraw */
   .vis.still .node.hot { animation: glow 2s infinite; }
   .vis.big { cursor: default; }
@@ -563,7 +565,7 @@
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') {
         if (m.visual) d.appendChild(visEl(m.visual, false, m.ts));                    /* 🖼 picture FIRST (Scott reads pictures before words) */
-        d.appendChild(md(m.content || ''));
+        foldWords(d, m.content || '', !!m.visual);                                     /* 📖 short words, the rest folded */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
       if (m.role === 'assistant' && m === lastA && TM) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
@@ -616,6 +618,20 @@
     if (!big) { box.title = 'Tap to see it big'; box.setAttribute('role', 'button'); box.tabIndex = 0;
       box.onclick = () => visBig(v); box.onkeydown = e => { if (e.key === 'Enter') visBig(v); }; }
     return box;
+  }
+  function foldWords(d, text, hasPic) {   /* the coach writes ≤5 lines, then ---more---, then detail; old/odd replies: fold after the first paragraph */
+    const cut = text.match(/^[ \t]*-{3}[ \t]*more[ \t]*-{3}[ \t]*$/im);
+    let top = text, rest = '';
+    if (cut) { top = text.slice(0, cut.index); rest = text.slice(cut.index + cut[0].length); }
+    else if (hasPic && text.split('\n').filter(l => l.trim()).length > 8) {
+      const paras = text.trim().split(/\n\s*\n/); top = paras[0]; rest = paras.slice(1).join('\n\n');
+    }
+    top = top.replace(/\n{3,}/g, '\n\n').trim(); rest = rest.replace(/\n{3,}/g, '\n\n').trim();
+    if (top) d.appendChild(md(top));
+    if (!rest) return;
+    const det = el('details', 'more'), n = rest.split('\n').filter(l => l.trim()).length;
+    det.appendChild(el('summary', '', `📖 More — the details (${n} line${n === 1 ? '' : 's'})`));
+    det.appendChild(md(rest)); d.appendChild(det);
   }
   function visBig(v) {
     const ov = el('div', 'visov'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', v.title || 'Picture');
