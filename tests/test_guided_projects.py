@@ -121,3 +121,16 @@ def test_decide_wired(iris):  # noqa: F811
     for bit in ("function runDecide(", "api('POST', 'decide/act'", "api('GET', 'decide/week')", "'decide/md?id='", "✅ Approve", "⏰ Not now",
                 "✕ Decline", "🚀 Mark built", "⬇ .md", "new Blob([text], { type: 'text/markdown' })", "h.has('decide')", "id=\"dbar\""):
         assert bit in page, bit
+
+
+def test_panel_and_talk_wired(iris):  # noqa: F811
+    """🧑‍⚖️ M6: panel estimate / start pass through; 💬 Talk about it hands the card to a new Guided chat."""
+    assert GD.call("GET", "decide/panel", {"id": "dc-1"})[1]["path"] == "/iris/chat/decide/panel?id=dc-1"
+    assert GD.call("GET", "decide/talk", {"id": "dc-1"})[0] == 200
+    assert GD.call("POST", "decide/panel", None, {"id": "dc-1", "kind": "debate"})[0] == 200
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("function panelDraw(", "api('POST', 'decide/panel', { id: c.id, kind })", "⚔️ Debate · about", "▶ Play verdicts",
+                "new SpeechSynthesisUtterance(", "sessionStorage.setItem('guided.prefill'", "/guided?new=1&prefill=1", "💬 Talk about it"):
+        assert bit in page, bit
+    g = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
+    assert "sessionStorage.getItem('guided.prefill')" in g and "qp.get('prefill') === '1'" in g

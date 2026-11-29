@@ -114,6 +114,10 @@
   .dc .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; } .dc .tags span { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; font-size: .88rem; }
   .dc .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   .dc ul { margin: 6px 0; padding-left: 20px; }
+  .pn { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 8px; display: grid; gap: 8px; }
+  .pv { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--panel2); white-space: pre-wrap; }
+  .pv.playing { outline: 2px solid var(--accent); }
+  .pv b.agree { color: var(--ok); } .pv b.change { color: var(--warn); } .pv b.reject, .pv b.failed { color: var(--bad); }
   /* 🖥 M4 live view + before/after */
   .lv img { width: 100%; max-height: 520px; object-fit: contain; object-position: top; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: zoom-in; }
   .seg { display: flex; gap: 6px; margin: 6px 0; } .seg button { flex: 1; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
@@ -288,8 +292,58 @@
     if (['approved', 'declined', 'gone', 'verified_ok', 'built'].includes(c.status)) acts.append(btn('↩ Reopen', 'reopen'));
     const md = el('button', 'btn', '⬇ .md'); md.type = 'button'; md.title = 'Download this card to talk it over';
     md.onclick = async () => { try { const m = await api('GET', 'decide/md?id=' + encodeURIComponent(c.id)); download(m.name, m.md); } catch (e) { oops(e); } };
-    acts.append(md); d.append(acts);
+    const talk = el('button', 'btn', '💬 Talk about it'); talk.type = 'button'; talk.title = 'Open a Guided chat with this card loaded';
+    talk.onclick = async () => { try { const t = await api('GET', 'decide/talk?id=' + encodeURIComponent(c.id));
+      sessionStorage.setItem('guided.prefill', t.text); location.href = '/guided?new=1&prefill=1'; } catch (e) { oops(e); } };
+    const pnb = el('button', 'btn', '🧑‍⚖️ Panel'); pnb.type = 'button'; pnb.title = 'Ask 2–3 AIs for their verdict';
+    acts.append(md, talk, pnb); d.append(acts);
+    const pn = el('div', 'pn'); d.append(pn);
+    pnb.onclick = () => panelOpen(c, pn, dp, ds);
+    if ((c.panel && c.panel.length) || c.debate) panelDraw(c, pn, null, dp, ds);
     return d;
+  }
+  // ── 🧑‍⚖️ panel + ⚔️ debate (M6) — paid calls only on a tap, estimate shown first ──
+  const money = v => v == null ? '?' : v < 0.01 ? '< $0.01' : '$' + v.toFixed(2);
+  async function panelOpen(c, box, dp, ds) {
+    box.textContent = ''; box.append(el('p', 'note', 'Working out the cost…'));
+    try { const e = await api('GET', 'decide/panel?id=' + encodeURIComponent(c.id)); panelDraw({ ...c, panel: e.panel, debate: e.result }, box, e, dp, ds); }
+    catch (er) { box.textContent = ''; oops(er); }
+  }
+  function panelDraw(c, box, e, dp, ds) {
+    box.textContent = '';
+    const row = el('div', 'acts');
+    const go = async kind => {
+      try { await api('POST', 'decide/panel', { id: c.id, kind }); box.prepend(el('p', 'note', kind === 'ask' ? '🧑‍⚖️ Asking — answers land here in about a minute.' : '⚔️ Debating — about a minute.'));
+        let n = 0; const t = setInterval(async () => { n++; try { const x = await api('GET', 'decide/panel?id=' + encodeURIComponent(c.id));
+          if (!x.busy[kind] || n > 40) { clearInterval(t); panelDraw({ ...c, panel: x.panel, debate: x.result }, box, x, dp, ds); } } catch (er) { clearInterval(t); } }, 4000);
+      } catch (er) { oops(er); }
+    };
+    if (e) {
+      const seats = (e.ask.seats || []).map(s => s.seat).join(' · ');
+      const a = el('button', 'btn pri', `🧑‍⚖️ Ask ${seats || 'the panel'} · about ${money(e.ask.usd)}${e.ask.price_unknown ? ' (some prices unknown)' : ''}`);
+      a.type = 'button'; a.onclick = () => { a.disabled = true; go('ask'); }; row.append(a);
+      if (e.debate) { const b = el('button', 'btn', `⚔️ Debate · about ${money(e.debate.usd)}`); b.type = 'button'; b.onclick = () => { b.disabled = true; go('debate'); }; row.append(b); }
+    }
+    const P = (c.panel || []).filter(p => p.text || p.error);
+    if (P.length) {
+      const play = el('button', 'btn', '▶ Play verdicts'); play.type = 'button'; play.title = 'Hear each AI, one at a time';
+      play.onclick = () => playVerdicts(box); row.append(play);
+      if (!e) { const more = el('button', 'btn', '⚔️ Debate…'); more.type = 'button'; more.onclick = () => panelOpen(c, box, dp, ds); row.append(more); }
+    }
+    box.append(row);
+    P.forEach(p => { const v = el('div', 'pv'); v.dataset.say = p.seat + ' says ' + (p.verdict || '') + '. ' + (p.text || '').replace(/^VERDICT:.*$/m, '');
+      const h = el('b', p.verdict || '', p.seat + ' — ' + (p.verdict || '?')); v.append(h, document.createTextNode('\n' + ((p.text || '').replace(/^VERDICT:.*\n?/m, '') || ('⚠ ' + p.error))));
+      box.append(v); });
+    if (c.debate) { const dv = el('div', 'pv'); dv.dataset.say = 'Debate summary. ' + (c.debate.summary || '');
+      dv.append(el('b', null, '⚔️ Debate summary'), document.createTextNode('\n' + (c.debate.summary || c.debate.summary_error || ''))); box.append(dv); }
+  }
+  function playVerdicts(box) {
+    const items = [...box.querySelectorAll('.pv')]; if (!('speechSynthesis' in window) || !items.length) return oops(new Error('This browser can\'t read aloud.'));
+    speechSynthesis.cancel(); let i = 0;
+    const next = () => { items.forEach(x => x.classList.remove('playing')); if (i >= items.length) return;
+      const it = items[i++]; it.classList.add('playing'); it.scrollIntoView({ block: 'nearest' });
+      const u = new SpeechSynthesisUtterance(it.dataset.say.slice(0, 1200)); u.rate = 1.02; u.onend = next; speechSynthesis.speak(u); };
+    next();
   }
   function placeSelect(key, kind, current) {
     const s = el('select'); s.setAttribute('aria-label', 'Put in a project');
