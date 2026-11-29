@@ -1604,6 +1604,17 @@
     document.documentElement.style.scrollPaddingBottom = (h + 12) + 'px';
     document.documentElement.style.scrollPaddingTop = '64px'; }).observe(document.querySelector('footer')); } catch (e) {}
 
+  async function threadContinue(t) {          /* 🧵 ▶ Continue — sidebar card or a ?thread= link (Hermes home) */
+  try { clear(); $('status').textContent = '🧵 Opening ' + t.name + ' — the chat reads its newest handoff first…';
+    const r = await api('POST', 'threads/continue', { key: t.key, face: 'lab' });
+    store(KEY, r.id); setChat(r.chat); guide = null; drawGuide();
+    $('box').value = r.phrase + ' — where are we, and what is the next step?'; meterSoon();
+    $('thread').scrollIntoView({ block: 'start' });
+    $('status').textContent = '🧵 ' + t.name + ' is loaded. Tap Send to pick up.';
+    if (window.SIDEBAR) window.SIDEBAR.reload();
+  } catch (e) { oops(e); }
+  }
+
   async function boot() {
     try {
       const [t, c, r, f] = await Promise.all([api('GET', 'tiers'), api('GET', 'cards'), api('GET', 'recipes'),
@@ -1614,7 +1625,8 @@
       const want = qp.get('chat'); if (qp.get('new') === '1') { await newChat(); }
       else if (want) { try { chat = { id: want }; store(KEY, want); await refresh(); loadPickup(); } catch (e) { await newChat(); } }
       else { const id = read(KEY); if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat(); }
-      if (want || qp.get('new')) history.replaceState(null, '', location.pathname);
+      const wantThread = qp.get('thread');
+      if (want || qp.get('new') || wantThread) history.replaceState(null, '', location.pathname);
       try {
         window.SIDEBAR = ChatSidebar.mount({
           app: 'lab',
@@ -1627,16 +1639,7 @@
           }),
           sessions: { onUnnamed: () => backfillPanel() },    /* 🗂 S3–S5: one list, timeline, live status */
           threads: {                                         /* 🧵 2026-11-29: find the session, continue it */
-            onContinue: async t => {
-              try { clear(); $('status').textContent = '🧵 Opening ' + t.name + ' — the chat reads its newest handoff first…';
-                const r = await api('POST', 'threads/continue', { key: t.key, face: 'lab' });
-                store(KEY, r.id); setChat(r.chat); guide = null; drawGuide();
-                $('box').value = r.phrase + ' — where are we, and what is the next step?'; meterSoon();
-                $('thread').scrollIntoView({ block: 'start' });
-                $('status').textContent = '🧵 ' + t.name + ' is loaded. Tap Send to pick up.';
-                if (window.SIDEBAR) window.SIDEBAR.reload();
-              } catch (e) { oops(e); }
-            },
+            onContinue: threadContinue,
             onReopen: t => {                                 /* 🧵 the chat that already picked this thread up was reopened */
               if (!$('box').value.trim()) { $('box').value = t.phrase + ' — where are we, and what is the next step?'; meterSoon(); }
               $('status').textContent = '🧵 Back in ' + t.name + '. Tap Send to pick up.';
@@ -1645,6 +1648,7 @@
           },
         });
       } catch (e) {}
+      if (wantThread) await threadContinue({ key: wantThread, name: qp.get('name') || wantThread });
       tick();
     } catch (e) { oops(e); drawThread(); }
   }
