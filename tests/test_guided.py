@@ -219,7 +219,7 @@ def test_build_card_draws_step_pictures(tmp_path, monkeypatch):
     from pathlib import Path
     page = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
     for bit in ("function drawSteps(p)", "function baEl(", "function shotBig(", "'/api/guided/build/shot?bid='", "drawSteps(p);\n    drawAfter(p);",
-                "visEl(s.visual, false, 'bs:'", "' failed'", "' passed'", "if (sig === stepsSig) return", "im.alt = label"):
+                "visEl(s.visual, false, 'bs:'", "if (h) h.remove()", "What each change did", "' failed'", "' passed'", "if (sig === stepsSig) return", "im.alt = label"):
         assert bit in page, bit
     assert GD.build_shot("../etc", "abcdef1_after.png")[0] == 404          # names are checked before anything is fetched
     assert GD.build_shot("show-me-16b5", "../../x.png")[0] == 404

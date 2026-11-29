@@ -6,7 +6,7 @@ Seeds on gandalf: one test chat (marked test → not in the 🗂 Sessions list) 
 finished build `touch-m5-pictures` with 5 steps (flow + ✅ tests · Before|After pictures · a new page · flow + ❌ tests ·
 a picture that failed). The fake build has no branch, so ✅ Merge on it answers "nothing to merge" — it can't change code.
 Then taps for real: reply picture → full screen → ✕ · build card shows the newest 3 steps, pictures loaded, nothing
-wider than the screen, tap targets ≥ 44 px · "Show 2 earlier steps" → 5 · Before/After picture → full screen (2
+wider than the screen, tap targets ≥ 44 px · "Show 2 earlier changes" → 5 · Before/After picture → full screen (2
 pictures) → ✕.
 Run on gandalf:   python3 ~/ailab/tools/guided_buildcard_touch.py      Pictures: ~/hermes-data/_tmp/touch-m5/"""
 from __future__ import annotations
@@ -140,8 +140,9 @@ def main() -> int:
         check("❌ failed + ✅ passed tiles", ok and lay["bad"] >= 1, lay)
         check("failed-picture note in plain words", ok and lay["err"] == 1, lay)
         check("flow drawn for back-end steps", ok and lay["flows"] >= 2, lay)
+        check("a flow has no second title", ev("document.querySelectorAll('#brsteps .vis h3').length") == 0)
 
-        tap("#brsteps > button.btn", 0, "Show 2 earlier steps")
+        tap("#brsteps > button.btn", 0, "Show 2 earlier changes")
         check("all 5 steps shown", wait_for("document.querySelectorAll('#brsteps .bstep').length===5", 8),
               ev("document.querySelectorAll('#brsteps .bstep').length"))
         wait_for("(()=>{const im=[...document.querySelectorAll('#brsteps .ba img')]; return im.length===3 && im.every(i=>i.complete&&i.naturalWidth>0)})()", 15)

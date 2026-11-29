@@ -1425,7 +1425,8 @@
     const d = el('div', 'bstep');
     const sub = el('div', 'sub'); sub.appendChild(el('span', 'n', String(i + 1))); sub.appendChild(document.createTextNode(s.subject || 'Change')); d.appendChild(sub);
     if (s.shots && (s.shots.before || s.shots.after)) d.appendChild(baEl(bid, s.shots, false));
-    if (s.visual) d.appendChild(visEl(s.visual, false, 'bs:' + bid + ':' + s.sha));
+    if (s.visual) { const ve = visEl(s.visual, false, 'bs:' + bid + ':' + s.sha);      /* the step's own line already says it — */
+      const h = ve.querySelector('h3'); if (h) h.remove(); d.appendChild(ve); }              /* no second title (phone 2026-11-29) */
     const tl = el('div', 'tiles'), t = s.tests;
     if (t) { if (t.failed) tl.appendChild(el('span', 'tile bad', '❌ ' + t.failed + ' failed'));
       tl.appendChild(el('span', 'tile ' + (t.failed ? '' : 'ok'), '✅ ' + t.passed + ' passed')); }
@@ -1441,9 +1442,9 @@
     box.hidden = !steps.length;
     if (sig === stepsSig) return; stepsSig = sig;
     box.innerHTML = ''; if (!steps.length) return;
-    box.appendChild(el('div', 'h', `🖼 What each step did · ${steps.length}`)).style.fontWeight = '600';
+    box.appendChild(el('div', 'h', `🖼 What each change did · ${steps.length}`)).style.fontWeight = '600';
     const from = stepsAll ? 0 : Math.max(0, steps.length - 3);            /* newest 3 — less scrolling; the rest one tap away */
-    if (from > 0) { const m = el('button', 'btn', `Show ${from} earlier step${from > 1 ? 's' : ''}`); m.type = 'button';
+    if (from > 0) { const m = el('button', 'btn', `Show ${from} earlier change${from > 1 ? 's' : ''}`); m.type = 'button';
       m.onclick = () => { stepsAll = true; drawSteps(p); }; box.appendChild(m); }
     steps.slice(from).forEach((s, i) => box.appendChild(stepEl(p.id, s, from + i)));
   }
