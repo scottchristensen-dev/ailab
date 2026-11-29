@@ -15,20 +15,20 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"find": 60, "projects/live": 45, "projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"decide": 60, "decide/collect": 60, "find": 60, "projects/live": 45, "projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline",
-        "projects", "projects/one", "projects/resume", "find", "projects/live"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "threads/continue",
-         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
