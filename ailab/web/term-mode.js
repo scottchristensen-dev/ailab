@@ -36,7 +36,7 @@
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 14, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 15, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -75,6 +75,11 @@
     '.ht-badge{flex:0 0 auto;min-width:32px;min-height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:10px;background:transparent;border:none;color:#e8dfc8}' +
     '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}' +
     '.ht-fold>summary{list-style:none;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}.ht-fold>summary::-webkit-details-marker{display:none}.ht-fold>summary::after{content:"▾";margin-left:auto;opacity:.7}.ht-fold[open]>summary::after{content:"▴"}' +
+    /* v15 compact (2026-11-28, Scott: "the screen gets too full"): one header, chip actions, folded 🔧, capped height */
+    '.ht-fold .ht-b{border:none;background:none;padding:0}.ht-fold .ht-b pre{max-height:22vh}.ht-runbox{max-height:34vh;overflow:auto;border-radius:12px}' +
+    '.ht-fixd>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;font-size:15px;cursor:pointer}.ht-fixd>summary::-webkit-details-marker{display:none}.ht-fixd{margin-top:6px}' +
+    '.ht-hint{margin-top:6px;font-size:15px;color:#f1c98a}.ht-term-on [data-ht-tuck]{display:none!important}' +
+    '@media(max-width:999px){.ht-fixd>summary{min-height:44px}}' +
     /* 📱 phone keeps 44 px touch targets; the compact 36 px sizes above are for desktop (2026-11-28) */
     '@media(max-width:999px){.ht-keys button,.ht-act,.ht-go,.ht-chip,.ht-all,.ht-badge,.ht-mini,.ht-fold>summary,.ht-log summary{min-height:44px}.ht-tog{min-width:48px;min-height:48px}}';
 
@@ -138,11 +143,13 @@
   /* F5 🔧 read-only next looks Hermes worked out from the error (where is the file, what holds the port…). */
   function fixBox(m, inst) {
     if (!inst || !m.fixes || !m.fixes.length) return null;
-    var f = el('div', 'ht-fix'); f.appendChild(el('div', 'ht-fixh', '🔧 Look first (read-only):'));
+    var d = el('details', 'ht-fixd'), f = el('div', 'ht-fix');          /* v15: folded — one chip until tapped */
+    d.appendChild(el('summary', '', '🔧 Look first (' + m.fixes.length + ')'));
+    f.appendChild(el('div', 'ht-fixh', 'Read-only looks:'));
     m.fixes.forEach(function (x) { var w = chipRow(x.cmd, inst); w.firstChild.appendChild(el('span', 'ht-why', '  — ' + x.why)); f.appendChild(w); });
-    return f;
+    d.appendChild(f); return d;
   }
-  function bubble(m, ask, inst) {
+  function bubble(m, ask, inst, bare) {
     css();
     if (m.status === 'done' && m.rc === 0 && !String(m.out || '').trim()) {   /* F3: ok + nothing printed = one line */
       var one = el('div', 'ht-b ht-mini');
@@ -151,23 +158,25 @@
     }
     var d = el('div', 'ht-b');
     var top = el('div', 'ht-row'); top.style.marginTop = '0'; top.style.alignItems = 'center';
-    top.appendChild(el('span', 'ht-cmd', '$ ' + (m.cmd || m.content || ''))); top.appendChild(badge(m)); d.appendChild(top);
+    top.appendChild(el('span', 'ht-cmd', '$ ' + (m.cmd || m.content || ''))); top.appendChild(badge(m)); if (!bare) d.appendChild(top);   /* v15: the fold's line is the header */
     var pre = el('pre', 'ht-copyable'); pre.textContent = m.out || '(no output)'; pre.title = 'Tap to copy';
     pre.onclick = function () { if (!String(window.getSelection())) copyText(m.out || ''); }; d.appendChild(pre);
     var row = el('div', 'ht-row');
-    var cp = el('button', 'ht-act', '📋 Copy'); cp.type = 'button'; cp.onclick = function () { copy('$ ' + m.cmd + '\n' + (m.out || ''), cp); }; row.appendChild(cp);
+    var cp = el('button', 'ht-act', '📋'); cp.type = 'button'; cp.setAttribute('aria-label', 'Copy'); cp.title = 'Copy'; cp.onclick = function () { copy('$ ' + m.cmd + '\n' + (m.out || ''), cp); }; row.appendChild(cp);
     if (ask && m.rc && m.status === 'done') {
-      var a = el('button', 'ht-act', '🩺 Ask about this'); a.type = 'button';
+      var a = el('button', 'ht-act', '🩺 Ask'); a.type = 'button'; a.setAttribute('aria-label', 'Ask about this');
       a.onclick = function () { ask('That command failed (exit ' + m.rc + ')' + (m.cwd ? ' in ' + m.cwd : '') + '. What went wrong, and what is the fix? Use paths that exist.'); }; row.appendChild(a);
     } else if (ask && m.status === 'done' && m.rid) {
-      var nx = el('button', 'ht-act', '💬 Next step?'); nx.type = 'button';
+      var nx = el('button', 'ht-act', '💬 Next?'); nx.type = 'button'; nx.setAttribute('aria-label', 'Next step?');
       nx.onclick = function () { ask('That ran (output above). What is the next step?'); }; row.appendChild(nx);
     }
     if (m.rc === 127 && m.status === 'done' && inst && inst.askInstead) {      /* v8: "command not found" = it was probably a request */
-      var ai = el('button', 'ht-act', '💬 Send to ' + (inst.aiName || 'the AI') + ' instead'); ai.type = 'button';
+      var ai = el('button', 'ht-act', '💬 ' + (inst.aiName || 'AI')); ai.type = 'button'; ai.setAttribute('aria-label', 'Send to ' + (inst.aiName || 'the AI') + ' instead');
       ai.onclick = function () { inst.askInstead(m.cmd || ''); }; row.insertBefore(ai, row.firstChild);
     }
     d.appendChild(row);
+    if (m.rc === 127 && m.status === 'done' && /^[\d\s+\-*\/().%^]+$/.test(String(m.cmd || '').trim()))   /* v15: `1+1` in bash */
+      d.appendChild(el('div', 'ht-hint', '💡 That\u2019s math, not a command — run python3 -i first, then type it.'));
     var fx = m.rc ? fixBox(m, inst) : null; if (fx) d.appendChild(fx);
     return d;
   }
@@ -234,7 +243,7 @@
     var logBtn = el('button', '', '📜'); logBtn.type = 'button'; logBtn.title = 'Log of what ran'; logBtn.setAttribute('aria-label', 'Log of what ran'); logBtn.onclick = function () { toggleLog(); }; more.appendChild(logBtn);
     var eyeBtn = el('button', '', '👀'); eyeBtn.type = 'button'; eyeBtn.title = 'What the chat tab shows right now'; eyeBtn.setAttribute('aria-label', 'Screen now'); eyeBtn.onclick = function () { showScreen(); }; more.appendChild(eyeBtn);
     var msg = el('div', 'ht-warn'); msg.hidden = true;
-    var runBox = el('div'); var logBox = el('div', 'ht-log'); logBox.hidden = true;
+    var runBox = el('div', 'ht-runbox'); var logBox = el('div', 'ht-log'); logBox.hidden = true;
     /* v14: plain-words guide with examples — ⋯ → ❓, and once by itself the first time the box types into a program */
     var help = el('div', 'ht-help'); help.hidden = true;
     help.innerHTML = HELP_HTML;
@@ -254,6 +263,7 @@
     }
     function paint() {
       tog.setAttribute('aria-pressed', on ? 'true' : 'false'); strip.hidden = !on;
+      document.documentElement.classList.toggle('ht-term-on', on);   /* v15: pages tuck [data-ht-tuck] rows (Iris 🎯 + 💵) */
       o.box.classList.toggle('ht-mono', on); o.box.classList.toggle('ht-boxon', on);
       hideList().forEach(function (c) {          /* ⌨️ mode = ⌨️ + box + ▶ only; everything else steps aside, then comes back */
         if (on) { if (c.dataset.htHid == null) { c.dataset.htHid = c.style.display || ''; c.style.display = 'none'; } }
@@ -277,6 +287,7 @@
       }
       var b = bubble(m, o.ask, api);
       if (m.status !== 'done' || b.classList.contains('ht-mini')) { runBox.appendChild(b); return; }
+      b = bubble(m, o.ask, api, true);                                          /* v15: folded → the summary is the only header */
       var f = el('details', 'ht-fold'), sm = el('summary', 'ht-run');           /* v8: one line; tap opens; a failure starts open */
       sm.appendChild(el('span', 'ht-cmd', '$ ' + String(m.cmd || '').split('\n')[0].slice(0, 80))); sm.appendChild(badge(m));
       f.append(sm, b); f.open = !!m.rc; runBox.appendChild(f);
