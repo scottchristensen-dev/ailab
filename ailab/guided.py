@@ -20,12 +20,12 @@ SLOW = {"survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/area
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
         "term/peek", "term/screen", "term/log", "index",
-        "survey/scope", "survey/status", "survey/last"}                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "survey/scope", "survey/status", "survey/last", "threads", "threads/one"}                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta",
-         "term/run", "term/keys", "term/paths", "survey"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "term/run", "term/keys", "term/paths", "survey", "threads/continue"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [

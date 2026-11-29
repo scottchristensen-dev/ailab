@@ -1,23 +1,33 @@
-"""🗺 Survey door in the Lab's Guided screen (2026-11-28): passthrough routes + the dialog on the page."""
+"""🗺 Survey + 🧵 Threads in the Lab's Guided screen: passthrough routes, the dialog, the sidebar tab."""
 from pathlib import Path
 
 from ailab import guided as GD
 
-PAGE = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+WEB = Path(__file__).resolve().parents[1] / "ailab" / "web"
+PAGE = (WEB / "guided.html").read_text()
+SIDE = (WEB / "chat-sidebar.js").read_text()
 
 
 def test_routes_pass_through():
-    assert {"survey/scope", "survey/status", "survey/last"} <= GD.GETS
-    assert "survey" in GD.POSTS
+    assert {"survey/scope", "survey/status", "survey/last", "threads", "threads/one"} <= GD.GETS
+    assert {"survey", "threads/continue"} <= GD.POSTS
     assert GD.SLOW["survey/scope"] >= 30
 
 
-def test_unknown_survey_route_refused():
+def test_unknown_routes_refused():
     assert GD.call("POST", "survey/delete", None, {})[0] == 404
+    assert GD.call("POST", "threads/delete", None, {})[0] == 404
 
 
-def test_page_has_button_and_native_modal():
-    assert 'id="surveybtn"' in PAGE and '<dialog id="survey" aria-labelledby="svtitle"' in PAGE
-    assert "showModal()" in PAGE and 'role="dialog"' not in PAGE           # native modal — no hand-made role
-    assert "overscroll-behavior: contain" in PAGE                          # page behind doesn't scroll
-    assert "survey/status?job=" in PAGE and "Let's do survey step" in PAGE
+def test_survey_dialog_is_native_modal_and_fits_a_phone():
+    assert '<dialog id="survey" aria-labelledby="svtitle"' in PAGE and "showModal()" in PAGE and 'role="dialog"' not in PAGE
+    assert "overscroll-behavior: contain" in PAGE and "overflow-x: hidden" in PAGE and "#survey .row > * { min-width: 0; }" in PAGE
+    assert "$('svsubj').oninput = svReset" in PAGE                         # new subject → old words gone
+    assert "if ($('svadd').value.trim()) $('svaddbtn').click();" in PAGE  # typed word counts without ＋
+    assert 'id="surveybtn"' not in PAGE                                    # 🗺 lives on each thread card now
+
+
+def test_threads_tab_wired():
+    assert "threads: {" in PAGE and "threads/continue" in PAGE and "onCheck: t => svOpen(t.name, true)" in PAGE
+    assert '"🧵 Threads"' in SIDE and "▶ Continue" in SIDE and "📋 Copy" in SIDE and "🗺 Check" in SIDE
+    assert 'o.get("threads?days=30' in SIDE

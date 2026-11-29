@@ -6,6 +6,7 @@
  *   app       → this page's store id ("lab" Guided, "labchat" Improve) — its own chats open in place
  *   onOpen(chat) → host opens a same-app chat; cross-app rows navigate by href
  *   projectHead(project) → optional {next, continue_phrase, onContinue, onConsolidate} for the project panel
+ * threads → optional {onContinue(t), onCheck(t)}: adds the 🧵 Threads tab (work sessions from handoffs, 2026-11-29)
  * Desktop ≥900px: fixed 288px left column (body gets margin-left). Phone: ☰ opens a full-height drawer. */
 (function () {
   "use strict";
@@ -68,6 +69,17 @@
       ".cs-row{border-left:3px solid transparent}" +
       ".cs-more{min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.95rem}" +
       ".cs-head .cs-pn{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:1.05rem;border-radius:8px;padding:6px 10px;text-align:center}" +
+      /* 🧵 Threads tab (2026-11-29) */
+      ".cs-tabs{display:flex;gap:6px;padding:8px 10px 0}" +
+      ".cs-tab{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:1rem}" +
+      ".cs-tab.on{border-color:var(--accent);background:var(--calm);font-weight:700}" +
+      ".cs-card{border:1px solid var(--line);border-left-width:4px;border-radius:12px;background:var(--panel2);padding:10px;display:grid;gap:6px}" +
+      ".cs-card .cs-nm{font-weight:700;font-size:1.05rem;cursor:pointer;display:flex;gap:6px;align-items:baseline}" +
+      ".cs-card .cs-nm span:first-child{flex:1;min-width:0}" +
+      ".cs-card .cs-meta{color:var(--dim);font-size:.95rem}" +
+      ".cs-card .cs-wait{font-size:.98rem;line-height:1.35;white-space:normal}" +
+      ".cs-card .cs-acts{display:flex;gap:6px}.cs-card .cs-acts .cs-btn{flex:1 1 0;padding:6px 8px}" +
+      ".cs-card .cs-sess{display:grid;gap:2px;font-size:.92rem;color:var(--dim);border-top:1px solid var(--line);padding-top:6px}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
       "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +
       "#cs-side .cs-top{padding:8px}#cs-side .cs-scroll{gap:2px;padding:6px}" +
@@ -90,7 +102,19 @@
     var q = el("input"); q.id = "cs-q"; q.placeholder = "🔍 Search"; q.setAttribute("aria-label", "Search chats");
     top.appendChild(neu); top.appendChild(q);
     var scroll = el("div", "cs-scroll");
-    side.appendChild(top); side.appendChild(scroll);
+    var TK = "ailab.cs.tab." + (o.app || ""), tabs = null;
+    state.tab = o.threads ? ((function () { try { return localStorage.getItem(TK); } catch (e) { return null; } })() || "threads") : "chats";
+    side.appendChild(top);
+    if (o.threads) {
+      tabs = el("div", "cs-tabs");
+      [["threads", "🧵 Threads"], ["chats", "💬 Chats"]].forEach(function (p) {
+        var b = el("button", "cs-tab", p[1]); b.type = "button"; b.dataset.tab = p[0];
+        b.onclick = function () { state.tab = p[0]; try { localStorage.setItem(TK, p[0]); } catch (e) {} load(); };
+        tabs.appendChild(b);
+      });
+      side.appendChild(tabs);
+    }
+    side.appendChild(scroll);
     document.body.appendChild(tog); document.body.appendChild(back); document.body.appendChild(side);
     if (window.matchMedia("(min-width:900px)").matches) document.body.classList.add("cs-push");
 
@@ -151,6 +175,53 @@
       return h;
     }
 
+
+    /* 🧵 one card per work thread: where it stands + ▶ Continue · 📋 Copy · 🗺 Check */
+    function copyText(txt, btn) {
+      function done() { var o0 = btn.textContent; btn.textContent = "✅ Copied"; setTimeout(function () { btn.textContent = o0; }, 1500); }
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(txt).then(done, function () { prompt("Copy this:", txt); }); }
+      else prompt("Copy this:", txt);
+    }
+    function threadCard(t) {
+      var c = el("div", "cs-card");
+      if (t.project) c.style.borderLeftColor = projStyle(t.project).bg;
+      var nm = el("div", "cs-nm"); nm.appendChild(el("span", null, "🧵 " + t.name));
+      var when = el("span", "cs-meta", t.last.slice(5).replace("-", "/")); nm.appendChild(when); c.appendChild(nm);
+      var meta = (t.step ? "Step " + t.step + " · " : "") + t.count + (t.count === 1 ? " session" : " sessions")
+        + (t.project ? " · " + projStyle(t.project).sym + " " + t.project : "") + (t.only_project ? " · ☁ " + t.only_project + " only in Project" : "");
+      c.appendChild(el("div", "cs-meta", meta));
+      var w = (t.waiting || [])[0];
+      var line = t.state === "waiting" ? "⏳ Waiting on: " + w : t.state === "next" ? "➡️ Next: " + w : "✅ Nothing waiting";
+      if (t.newest_only_in_project) line = "☁ Newest session is only in the claude.ai Project. " + (w ? "Before it: " + w : "");
+      c.appendChild(el("div", "cs-wait", line));
+      var acts = el("div", "cs-acts");
+      var go = el("button", "cs-btn pri", "▶ Continue"); go.type = "button";
+      go.onclick = function () { openDrawer(false); o.threads.onContinue(t); };
+      var cp = el("button", "cs-btn", "📋 Copy"); cp.type = "button"; cp.title = t.phrase;
+      cp.onclick = function () { copyText(t.phrase, cp); };
+      var ck = el("button", "cs-btn", "🗺 Check"); ck.type = "button";
+      ck.onclick = function () { openDrawer(false); o.threads.onCheck(t); };
+      acts.appendChild(go); acts.appendChild(cp); acts.appendChild(ck); c.appendChild(acts);
+      var sess = null;
+      nm.onclick = function () {
+        if (sess) { sess.remove(); sess = null; return; }
+        sess = el("div", "cs-sess");
+        (t.sessions || []).slice(0, 15).forEach(function (s) {
+          sess.appendChild(el("div", null, (s.where === "project" ? "☁ " : "📄 ") + s.date.slice(5) + " · " + s.file.replace(/^HANDOFF_\d{4}-\d{2}-\d{2}_/, "").replace(/\.md$/, "")));
+        });
+        sess.appendChild(el("div", null, "📋 " + t.phrase)); c.appendChild(sess);
+      };
+      return c;
+    }
+    function renderThreads() {
+      var arr = state.threads || [];
+      scroll.appendChild(el("div", "cs-h", "🧵 Work threads · newest first"));
+      var lim = (state.open.threads || state.q) ? arr.length : 12;
+      arr.slice(0, lim).forEach(function (t) { scroll.appendChild(threadCard(t)); });
+      if (arr.length > lim) { var mb = el("button", "cs-more", "Show " + (arr.length - lim) + " more");
+        mb.onclick = function () { state.open.threads = true; render(); }; scroll.appendChild(mb); }
+      if (!arr.length) scroll.appendChild(el("div", "cs-sub", state.q ? "No thread matches that." : "No threads in the last 30 days."));
+    }
     function render() {
       scroll.replaceChildren();
       var d = state.data;
@@ -164,6 +235,8 @@
         c.onclick = function () { setProj(state.project === p ? "" : p); }; chips.appendChild(c);
       });
       scroll.appendChild(chips);
+      if (tabs) [].forEach.call(tabs.children, function (b) { b.classList.toggle("on", b.dataset.tab === state.tab); });
+      if (state.tab === "threads") { renderThreads(); return; }
       var ph = projectHead(); if (ph) scroll.appendChild(ph);
       var pinned = d.chats.filter(function (c) { return c.pinned; });
       if (pinned.length) { scroll.appendChild(Object.assign(el("div", "cs-h", "📌 Pinned"), {})); pinned.forEach(function (c) { scroll.appendChild(rowEl(c)); }); }
@@ -181,8 +254,13 @@
     }
 
     function load() {
+      if (state.tab === "threads") {
+        o.get("threads?days=30&project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q))
+          .then(function (r) { if (r && r.ok) { state.threads = r.threads; render(); } }).catch(function () {});
+        if (state.data.projects && state.data.projects.length) return;            // chips need the chat index once
+      }
       var qs = "index?project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q);
-      o.get(qs).then(function (r) { if (r && r.ok) { state.data = r; render(); } }).catch(function () {});
+      o.get(qs).then(function (r) { if (r && r.ok) { state.data = r; if (state.tab !== "threads") render(); else if (state.threads) render(); } }).catch(function () {});
     }
     function meta(id, body) { body.id = id; o.post("meta", body).then(load).catch(function () {}); }
 
