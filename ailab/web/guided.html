@@ -830,13 +830,13 @@
   async function backfillPanel() {              /* old sessions without a name → suggested names, approve in one tap */
     const ov = el('div', 'ssheet'); const card = el('div', 'card'); ov.appendChild(card); document.body.appendChild(ov);
     card.appendChild(el('h2', '', '🏷 Name your old sessions'));
-    const note = el('div', 'note', '⏳ Suggesting names on gandalf… (a few seconds per session)'); card.appendChild(note);
+    const note = el('div', 'note', '⏳ Suggesting names on gandalf — about a minute for 12. Empty chats are offered for the archive.'); card.appendChild(note);
     const list = el('div'); card.appendChild(list);
     const row = el('div', 'row'); const go = el('button', 'btn pri', '💾 Save the ticked ones'); const no = el('button', 'btn', 'Close');
     go.type = no.type = 'button'; row.append(go, no); card.appendChild(row);
     no.onclick = () => ov.remove();
     let items = [];
-    try { items = (await api('GET', 'session/backfill?limit=25')).items || []; } catch (e) { note.textContent = '⚠ ' + (e.message || e); return; }
+    try { items = (await api('GET', 'session/backfill?limit=12')).items || []; } catch (e) { note.textContent = '⚠ ' + (e.message || e); return; }
     note.textContent = items.length ? `${items.length} sessions have no name of yours. Untick any you want to leave as they are.` : '✅ Every session already has a name.';
     const boxes = items.map(it => {
       const r = el('label', 'bfrow'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
@@ -845,8 +845,8 @@
       r.append(cb, txt); list.appendChild(r); return cb; });
     go.onclick = async () => { go.disabled = true;
       try { const r = await api('POST', 'session/backfill', { items: items.filter((_, i) => boxes[i].checked) });
-        note.textContent = `✅ Named ${r.named}, archived ${r.archived}` + (r.failed && r.failed.length ? `, ${r.failed.length} failed` : '') + '.';
-        list.innerHTML = ''; go.remove(); if (window.SIDEBAR && SIDEBAR.refresh) SIDEBAR.refresh(); } catch (e) { note.textContent = '⚠ ' + (e.message || e); go.disabled = false; } };
+        note.textContent = `✅ Named ${r.named}, archived ${r.archived}` + (r.failed && r.failed.length ? `, ${r.failed.length} failed` : '') + '. Tap ▶ Next 12 for more.';
+        list.innerHTML = ''; go.textContent = '▶ Next 12'; go.disabled = false; go.onclick = () => { ov.remove(); backfillPanel(); }; if (window.SIDEBAR && SIDEBAR.refresh) SIDEBAR.refresh(); } catch (e) { note.textContent = '⚠ ' + (e.message || e); go.disabled = false; } };
   }
   /* ---------- guide ---------- */
   function pics(vars) {

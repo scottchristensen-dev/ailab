@@ -15,7 +15,7 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
