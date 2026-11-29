@@ -815,7 +815,12 @@
       const takeTag = () => { add.value.split(',').forEach(x => { const t = x.trim().toLowerCase().replace(/^#/, '');
         if (t && !tagv.includes(t) && tagv.length < 8) { tagv.push(t); touchedTags = true; } }); add.value = ''; drawTags(); };
       add.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); takeTag(); } };
-      add.onblur = takeTag;
+      /* Touch test 2026-11-29: tapping 💾 Save blurred the box first → the new chip wrapped to a second row → the
+         button jumped down under the finger and the tap did nothing. A press on the button row holds the redraw:
+         the click itself takes the tag (go.onclick). */
+      let holdBlur = false;
+      row.addEventListener('pointerdown', () => { holdBlur = true; setTimeout(() => { holdBlur = false; }, 800); });
+      add.onblur = () => { if (!holdBlur) takeTag(); };
       [name, proj].forEach(x => x.addEventListener('input', () => { err.textContent = ''; }));
       const close = ok => { ov.remove(); document.removeEventListener('keydown', esc); resolve(ok); };
       const esc = e => { if (e.key === 'Escape') close(false); };
