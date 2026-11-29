@@ -101,7 +101,7 @@
       ".cs-ev .cs-et{font-size:.98rem;line-height:1.3;overflow-wrap:anywhere}.cs-ev .cs-ed{font-size:.95rem;color:var(--dim);line-height:1.3;overflow-wrap:anywhere}" +
       ".cs-ev.tap{cursor:pointer}.cs-ev.tap .cs-et{text-decoration:underline}" +
       ".cs-card .cs-nm .cs-caret{flex:0 0 auto;color:var(--dim)}" +
-      ".cs-filt .cs-chip,#cs-side details>summary,#cs-side .cs-more{min-height:44px}.cs-card[data-sid] .cs-nm{min-height:44px;align-items:center}" +
+      ".cs-filt .cs-chip,#cs-side details>summary,#cs-side .cs-more{min-height:44px}.cs-filt .cs-chip{padding:6px 9px;white-space:nowrap}.cs-card[data-sid] .cs-nm{min-height:44px;align-items:center}" +
       "@media(min-width:900px){.cs-card{padding:8px;gap:4px}.cs-card .cs-nm{font-size:.98rem}.cs-card .cs-acts .cs-btn{flex-basis:40px}" +
       ".cs-filt .cs-chip,#cs-side .cs-more{min-height:30px}.cs-card[data-sid] .cs-nm{min-height:0}}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
@@ -255,6 +255,7 @@
     }
     /* ── 🗂 Sessions S3–S5 ─────────────────────────────────────────────────────────────────────────────────────── */
     var ST_ICON = { "Planning": "🧭", "Building": "🔨", "Waiting on you": "⏳", "Done": "✅", "Parked": "🅿" };
+    var ST_SHORT = { "Waiting on you": "Waiting" };
     var ST_CLS = { "Building": "b", "Waiting on you": "w", "Done": "d" };
     function statusMenu(c, anchor) {
       var old = document.getElementById("cs-menu"); if (old) old.remove();
@@ -356,6 +357,7 @@
       var row = el("div", "cs-filt");
       items.forEach(function (it) {
         var b = el("button", "cs-chip" + (cur === it[0] ? " on" : ""), it[1]); b.type = "button"; b.setAttribute("aria-pressed", cur === it[0] ? "true" : "false");
+        if (it[2]) b.setAttribute("aria-label", it[2]);
         b.onclick = function () { set(cur === it[0] ? "" : it[0]); }; row.appendChild(b);
       });
       return row;
@@ -363,10 +365,14 @@
     function renderSessions() {
       var d = state.sess || { sessions: [], counts: {}, statuses: [], tags: [] };
       scroll.appendChild(el("div", "cs-h", "🚦 Status"));
-      var sts = [["", "All"]].concat((d.statuses || []).map(function (s0) { return [s0, (ST_ICON[s0] || "") + " " + s0 + " " + (d.counts[s0] || 0)]; }));
-      scroll.appendChild(chipRow(sts, state.status, function (v) { state.status = v; load(); }));
-      var more = [["chat", "💬 Chats"], ["thread", "🧵 Threads"]];
-      scroll.appendChild(chipRow(more, state.kind, function (v) { state.kind = v; load(); }));
+      /* phone: 4 rows of chips pushed the first card off the screen (Scott 2026-11-29) → statuses with nothing in them
+         are left out, short labels, and 💬/🧵 share the same rows */
+      var sts = [["", "All"]].concat((d.statuses || []).filter(function (s0) { return (d.counts[s0] || 0) > 0 || state.status === s0; })
+        .map(function (s0) { return [s0, (ST_ICON[s0] || "") + " " + (ST_SHORT[s0] || s0) + " " + (d.counts[s0] || 0), s0 + ": " + (d.counts[s0] || 0)]; }));
+      var frow = chipRow(sts, state.status, function (v) { state.status = v; load(); });
+      var krow = chipRow([["chat", "💬 Chats", "Chats only"], ["thread", "🧵 Threads", "Threads only"]], state.kind, function (v) { state.kind = v; load(); });
+      [].slice.call(krow.children).forEach(function (b, i) { if (!i) b.style.marginLeft = "auto"; frow.appendChild(b); });
+      scroll.appendChild(frow);
       if ((d.tags || []).length || state.tag) {
         var det = el("details"); det.open = !!state.tag || !!state.open.tags;
         det.ontoggle = function () { state.open.tags = det.open; };
