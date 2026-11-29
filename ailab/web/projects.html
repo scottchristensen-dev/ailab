@@ -75,7 +75,8 @@
   .item .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .item select { max-width: 170px; }
   .fin { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px; }
-  .fin input[type=checkbox] { width: 26px; height: 26px; justify-self: center; accent-color: var(--ok); }
+  .fin .ck { width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+  .fin input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--ok); }
   .fin.done span { text-decoration: line-through; color: var(--dim); }
   .resume { border: 2px solid var(--accent); }
   .resume .big { font-size: 1.12rem; font-weight: 700; }
@@ -335,8 +336,9 @@
     (S.finish || []).forEach(it => {
       const li = el('li', 'fin' + (it.done ? ' done' : '')), cb = el('input'); cb.type = 'checkbox'; cb.checked = it.done; cb.setAttribute('aria-label', it.text);
       cb.onchange = () => fin({ fid: it.id, done: cb.checked });
+      const ck = el('label', 'ck'); ck.append(cb);
       const x = el('button', 'ib', '✕'); x.type = 'button'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + it.text); x.onclick = () => fin({ fid: it.id, remove: true });
-      li.append(cb, el('span', null, it.text), x); fl.append(li);
+      li.append(ck, el('span', null, it.text), x); fl.append(li);
     });
     fc.append(fl);
     const f = el('form'); f.style.cssText = 'display:flex;gap:6px;margin-top:8px';
