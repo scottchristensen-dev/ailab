@@ -91,7 +91,9 @@ def main() -> int:
     tap("#readylbl", 0, "plan line")
     check("plan panel shrinks", wait_for("document.getElementById('ready').classList.contains('mini')", 6))
     tap("#readylbl", 0, "plan line again")
-    check("plan panel opens", wait_for("!document.getElementById('ready').classList.contains('mini')", 6))
+    if not check("plan panel opens", wait_for("!document.getElementById('ready').classList.contains('mini')", 6),
+                 ev("[document.getElementById('ready').className, localStorage.getItem('ailab.guided.mini')]")):
+        shot("fail-plan-open")                                           # 2026-11-29: failed once on the phone — keep the picture
 
     tap("#gobuild", 0, "🚀 first tap")
     check("🚀 asks for a second tap (60% plan)", wait_for("/Tap again/.test(document.getElementById('gobuild').textContent)", 4),
@@ -112,4 +114,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ConnectionError) as e:                              # URLError is an OSError
+        print(f"📵 Lost the phone link ({e}). Wake/unlock the phone, then:\n"
+              "   adb forward tcp:9333 localabstract:chrome_devtools_remote\n   and run this again.")
+        sys.exit(2)
