@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# post-checkout — ~/ailab's main folder stays on master (2026-11-28). Branch switches only; never fails the checkout.
+[ "${3:-0}" = "1" ] || exit 0
+MAIN="$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+[ -n "$MAIN" ] && [ -x "$MAIN/.githooks/main_on_master.sh" ] && "$MAIN/.githooks/main_on_master.sh" switch
+exit 0

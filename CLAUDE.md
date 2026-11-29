@@ -55,3 +55,13 @@ Learned something about making pictures / clips / stories / builds come out righ
 Format: `~/hermes/prompts/HERMES_SESSION_INIT.md` § Craft tail · code `ailab/craft.py`. A fix made in code still gets
 its note when a writer model or a later build needs to know it. New maker (anything that writes a prompt)? Route its
 writer through `makers.write(..., craft="<kind>")` and send its 👁 result to `picture._craft_seen`.
+
+## Shared folder stays on master — work in your own worktree (Scott 2026-11-28)
+
+`~/ailab` is shared by every session (Lab chats, terminal, Cowork). **Never switch branches or start a branch in it** —
+the guard switches it straight back and refuses commits off `master`. Work in a private worktree instead:
+
+    python3 ~/hermes/scripts/wt.py open  ailab <short-name>                  # prints your folder — edit + commit there
+    python3 ~/hermes/scripts/wt.py merge ailab <short-name> --test "<tests>"  # one merge lane into master
+
+Same for `~/hermes` (`wt.py open hermes …`). Before any commit in a main folder: `cat .git/HEAD` = `refs/heads/master`.

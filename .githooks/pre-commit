@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# pre-commit — ~/ailab's main folder only commits on master (2026-11-28). Linked worktrees: any branch.
+H="$(git rev-parse --show-toplevel 2>/dev/null)/.githooks/main_on_master.sh"
+[ -x "$H" ] && { "$H" commit || exit 1; }
+exit 0
