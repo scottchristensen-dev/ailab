@@ -156,3 +156,13 @@ def test_make_box_wired(iris):  # noqa: F811
     for bit in ("function makeBox(", "api('POST', 'make', {", "'make/job?id='", "'make/start?project='", "🔁 Remake", "📤 Send to…",
                 "refused — next tier", "id=\"mkbox\"", "🎨 Made for this"):
         assert bit in page, bit
+
+
+def test_finish_push_wired(iris):  # noqa: F811
+    """🏁 M10: close-to-done list, weekly .md, nudges on/off and check-now pass through and are on the wall."""
+    assert GD.call("GET", "projects/finishline/week")[1]["path"] == "/iris/chat/projects/finishline/week"
+    for sub in ("projects/finishline/tick", "projects/finishline/off"):
+        assert GD.call("POST", sub, None, {"off": True})[0] == 200
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("function finishStrip(", "🏁 Close to done (", "⬇ Weekly .md", "🔔 Phone nudges on", "projects/finishline/tick", "id=\"fin2\""):
+        assert bit in page, bit
