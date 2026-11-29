@@ -194,3 +194,10 @@ def test_guided_show_me_pictures():
     assert "function foldWords(" in h and "📖 More" in h
     assert "f.setAttribute('sandbox', '')" in h and "default-src \\'none\\'" in h and "img-src data:" in h
     assert "allow-scripts" not in h.split("function visEl")[1].split("function drawStage")[0]
+
+
+def test_build_card_stage_times():
+    """⏱ 2026-11-29: each stage dot shows how long it took (p.took), the live one counts up, the slowest is underlined."""
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert "function dur(sec)" in h and "p.took || {}" in h and "p.stage_times || {}" in h and ".stg .took.slow" in h
