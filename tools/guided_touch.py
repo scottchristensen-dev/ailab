@@ -38,9 +38,34 @@ def check(name, ok, info=""):
     return ok
 
 
+_LINK = ("socket", "closed", "connect", "refused", "reset", "handshake", "remote end")
+
+
+def _dropped(e) -> bool:
+    return any(k in str(e).lower() for k in _LINK)
+
+
 def ev(expr, t=20):
-    r = cdp.evaluate(expr, url_hint="8850", timeout=t)
-    return r.get("value") if r.get("ok") else {"_err": r.get("error")}
+    """One JS eval on the phone. The DevTools link drops now and then (2026-11-29: twice ~2 min into a run) —
+    re-forward the socket and try again, up to 2 times, before giving up."""
+    for n in range(3):
+        try:
+            r = cdp.evaluate(expr, url_hint="8850", timeout=t)
+        except OSError as e:                         # URLError / RemoteDisconnected / ConnectionError
+            if n == 2 or not _dropped(e):
+                raise
+            r = {"ok": False, "error": str(e)}
+        if r.get("ok"):
+            return r.get("value")
+        if n == 2 or not _dropped(r.get("error")):
+            return {"_err": r.get("error")}
+        print(f"   🔌 phone link dropped ({str(r.get('error'))[:60]}) — reconnecting")
+        time.sleep(2)
+        try:
+            forward()
+        except Exception:                            # noqa: BLE001 — next eval says whether it worked
+            pass
+        time.sleep(1)
 
 
 def shot(n):
