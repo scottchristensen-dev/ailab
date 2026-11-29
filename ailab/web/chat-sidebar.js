@@ -77,8 +77,12 @@
       ".cs-card .cs-nm{font-weight:700;font-size:1.05rem;cursor:pointer;display:flex;gap:6px;align-items:baseline}" +
       ".cs-card .cs-nm span:first-child{flex:1;min-width:0}" +
       ".cs-card .cs-meta{color:var(--dim);font-size:.95rem}" +
-      ".cs-card .cs-wait{font-size:.98rem;line-height:1.35;white-space:normal}" +
-      ".cs-card .cs-acts{display:flex;gap:6px}.cs-card .cs-acts .cs-btn{flex:1 1 0;padding:6px 8px}" +
+      ".cs-card .cs-wait{font-size:.98rem;line-height:1.35;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}" +
+      ".cs-card.full .cs-wait{display:block}" +
+      ".cs-card .cs-acts{display:flex;gap:6px}.cs-card .cs-acts .cs-btn{flex:0 0 52px;padding:6px;font-size:1.15rem}" +
+      ".cs-card .cs-acts .cs-btn.pri{flex:1 1 auto;white-space:nowrap;font-size:1rem}" +
+      /* phone: the fixed ☰ sits over the drawer's top-left corner — keep ＋ New clear of it */
+      "#cs-side .cs-top{padding-left:62px}" +
       ".cs-card .cs-sess{display:grid;gap:2px;font-size:.92rem;color:var(--dim);border-top:1px solid var(--line);padding-top:6px}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
       "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +
@@ -178,7 +182,7 @@
 
     /* 🧵 one card per work thread: where it stands + ▶ Continue · 📋 Copy · 🗺 Check */
     function copyText(txt, btn) {
-      function done() { var o0 = btn.textContent; btn.textContent = "✅ Copied"; setTimeout(function () { btn.textContent = o0; }, 1500); }
+      function done() { var o0 = btn.textContent; btn.textContent = "✅"; setTimeout(function () { btn.textContent = o0; }, 1500); }
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(txt).then(done, function () { prompt("Copy this:", txt); }); }
       else prompt("Copy this:", txt);
     }
@@ -191,19 +195,22 @@
         + (t.project ? " · " + projStyle(t.project).sym + " " + t.project : "") + (t.only_project ? " · ☁ " + t.only_project + " only in Project" : "");
       c.appendChild(el("div", "cs-meta", meta));
       var w = (t.waiting || [])[0];
-      var line = t.state === "waiting" ? "⏳ Waiting on: " + w : t.state === "next" ? "➡️ Next: " + w : "✅ Nothing waiting";
+      var line = t.state === "waiting" ? "⏳ " + w : t.state === "next" ? "➡️ Next: " + w : "✅ Nothing waiting";
       if (t.newest_only_in_project) line = "☁ Newest session is only in the claude.ai Project. " + (w ? "Before it: " + w : "");
       c.appendChild(el("div", "cs-wait", line));
       var acts = el("div", "cs-acts");
       var go = el("button", "cs-btn pri", "▶ Continue"); go.type = "button";
       go.onclick = function () { openDrawer(false); o.threads.onContinue(t); };
-      var cp = el("button", "cs-btn", "📋 Copy"); cp.type = "button"; cp.title = t.phrase;
+      var cp = el("button", "cs-btn", "📋"); cp.type = "button"; cp.title = "Copy the continue phrase: " + t.phrase;
+      cp.setAttribute("aria-label", "Copy the continue phrase");
       cp.onclick = function () { copyText(t.phrase, cp); };
-      var ck = el("button", "cs-btn", "🗺 Check"); ck.type = "button";
+      var ck = el("button", "cs-btn", "🗺"); ck.type = "button"; ck.title = "Check where this stands";
+      ck.setAttribute("aria-label", "Check where this stands");
       ck.onclick = function () { openDrawer(false); o.threads.onCheck(t); };
       acts.appendChild(go); acts.appendChild(cp); acts.appendChild(ck); c.appendChild(acts);
       var sess = null;
       nm.onclick = function () {
+        c.classList.toggle("full");
         if (sess) { sess.remove(); sess = null; return; }
         sess = el("div", "cs-sess");
         (t.sessions || []).slice(0, 15).forEach(function (s) {

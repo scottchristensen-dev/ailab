@@ -29,5 +29,7 @@ def test_survey_dialog_is_native_modal_and_fits_a_phone():
 
 def test_threads_tab_wired():
     assert "threads: {" in PAGE and "threads/continue" in PAGE and "onCheck: t => svOpen(t.name, true)" in PAGE
-    assert '"🧵 Threads"' in SIDE and "▶ Continue" in SIDE and "📋 Copy" in SIDE and "🗺 Check" in SIDE
+    assert '"🧵 Threads"' in SIDE and "▶ Continue" in SIDE and "Copy the continue phrase" in SIDE and "Check where this stands" in SIDE
+    assert "#cs-side .cs-top{padding-left:62px}" in SIDE and "line-clamp:2" in SIDE        # ☰ clear of ＋ New · 2-line waiting
+    assert "m.role === 'context' && m.thread" in PAGE and "m.role === 'context')) return;" in PAGE
     assert 'o.get("threads?days=30' in SIDE
