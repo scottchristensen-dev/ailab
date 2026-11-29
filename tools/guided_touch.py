@@ -45,9 +45,34 @@ def _dropped(e) -> bool:
     return any(k in str(e).lower() for k in _LINK)
 
 
+_OWNER = f"touch:{Path(sys.argv[0]).stem}:{__import__('os').getpid()}"
+_HELD = [False]
+
+
+def _hold() -> None:
+    """📱 One tester on the phone at a time (forge/broker/phone.py, 2026-11-29): take the lease on the first eval
+    (wait up to 10 min for another session's test), refresh it on every eval, give it back at exit."""
+    try:
+        from forge.broker import phone as PH                    # noqa: PLC0415
+    except Exception:                                           # noqa: BLE001 — older hermes: no lease, test as before
+        return
+    if _HELD[0]:
+        PH.beat(_OWNER)
+        return
+    r = PH.take(_OWNER, wait_s=600, say=print)
+    if not r["ok"]:
+        print(f"📵 The phone is still busy — {r['owner']} has been testing since "
+              f"{time.strftime('%H:%M', time.localtime(r['since']))}. Run this again when it's done.")
+        raise SystemExit(3)
+    _HELD[0] = True
+    import atexit                                               # noqa: PLC0415
+    atexit.register(PH.end, _OWNER)
+
+
 def ev(expr, t=20):
     """One JS eval on the phone. The DevTools link drops now and then (2026-11-29: twice ~2 min into a run) —
     re-forward the socket and try again, up to 2 times, before giving up."""
+    _hold()
     for n in range(3):
         try:
             r = cdp.evaluate(expr, url_hint="8850", timeout=t)
