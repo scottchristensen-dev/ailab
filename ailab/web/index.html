@@ -567,6 +567,19 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   /* labels pass 2026-11-28: visible words beside top-bar icons (hover titles don't work on touch) */
   @media (min-width: 1100px) { header .ib[data-lb] { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; }
     header .ib[data-lb]::after { content: attr(data-lb); font-size: 15px; font-weight: 600; } }
+  /* ⋯ More menu 2026-11-28: under 1100px the worded icons fold into one menu with words (hover titles don't work on touch) */
+  #more { display: none; }
+  #moremenu { position: fixed; z-index: 30; right: 8px; top: var(--hdrh, 52px); min-width: 220px; max-width: calc(100vw - 16px);
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+  #moremenu[hidden] { display: none; }
+  #moremenu button { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; text-align: left;
+    background: none; border: 0; border-radius: 10px; padding: 0 12px; font-size: 17px; color: inherit; }
+  #moremenu button:hover, #moremenu button:focus-visible { background: var(--panel2); }
+  @media (max-width: 1099px) {
+    header .ib[data-lb]:not(#projnew) { display: none !important; }
+    #more { display: inline-flex; align-items: center; justify-content: center; }
+  }
 </style>
 </head>
 <body>
@@ -584,6 +597,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   <a class="ib" id="looptop" data-lb="Loop" href="/loop" title="🔁 Loop — make it with Hermes + the Lab, rate it, it learns" aria-label="Creative Loop" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🔁</a>
   <a class="ib" id="improvetop" data-lb="Improve" href="/improve" title="🛠 Improve the Lab — start a build session on the Lab itself" aria-label="Improve the Lab" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🛠</a>
   <button class="ib" id="projwhere" data-lb="Files" title="📍 Where are this project's files?" aria-label="Where are this project's files">📍</button>
+  <button class="ib" id="more" title="More — Library, Memory, Craft, Guided, Loop, Improve, Files" aria-label="More" aria-haspopup="true" aria-expanded="false" aria-controls="moremenu">⋯</button>
   <button class="chip" id="waiting" title="Changes waiting for your OK" hidden></button>
   <span class="chips">
     <span class="chip" id="mode" title="Mode" hidden></span>
@@ -5255,6 +5269,24 @@ function render() {
   view = "welcome"; render();
   if (/^#(memory|reflector)$/.test(location.hash || "")) go("memory");   /* 🧠 direct link: /#memory */
   if (/yours=/.test(location.hash || "")) openYours();   /* 👉 a #yours= link: skip 🚪 and land on the glowing button */
+})();
+</script>
+<div id="moremenu" role="menu" aria-label="More" hidden></div>
+<script>
+/* ⋯ More menu (2026-11-28): one entry per worded top-bar icon; tapping an entry taps the real icon */
+(function(){
+  const more=document.getElementById('more'), menu=document.getElementById('moremenu'); if(!more||!menu) return;
+  const src=[...document.querySelectorAll('header .ib[data-lb]')].filter(e=>e.id!=='projnew');
+  src.forEach(e=>{ const b=document.createElement('button'); b.type='button'; b.setAttribute('role','menuitem');
+    b.innerHTML='<span aria-hidden="true"></span><span></span>'; b.firstChild.textContent=e.textContent.trim(); b.lastChild.textContent=e.dataset.lb;
+    b.title=e.title||''; b.addEventListener('click',()=>{ close(); e.click(); }); menu.appendChild(b); });
+  function place(){ const h=document.querySelector('header'); if(h) menu.style.top=Math.round(h.getBoundingClientRect().bottom)+'px'; }
+  function open(){ place(); menu.hidden=false; more.setAttribute('aria-expanded','true'); const f=menu.querySelector('button'); f&&f.focus({preventScroll:true}); }
+  function close(){ menu.hidden=true; more.setAttribute('aria-expanded','false'); }
+  more.addEventListener('click',ev=>{ ev.stopPropagation(); menu.hidden?open():close(); });
+  document.addEventListener('click',ev=>{ if(!menu.hidden && !menu.contains(ev.target)) close(); });
+  document.addEventListener('keydown',ev=>{ if(ev.key==='Escape' && !menu.hidden){ close(); more.focus(); } });
+  addEventListener('resize',()=>{ if(!menu.hidden) place(); });
 })();
 </script>
 </body>
