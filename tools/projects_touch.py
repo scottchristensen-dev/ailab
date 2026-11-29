@@ -52,6 +52,8 @@ def main() -> int:
     shot("00-wall")
     layout("wall")
 
+    check("🎨 Make box on the wall", wait_for("!!document.querySelector('#mkbox textarea') && "
+                                            "document.querySelectorAll('#mkbox .lad span').length===3", 20))   # nothing is made: $0
     name = ev("document.querySelector('#cards .pc .nm').textContent")
     tap("#cards .pc", 0, "first project card")
     check("project page opens", wait_for("!document.getElementById('page').classList.contains('hide') && !!document.querySelector('#right .resume')", 30), name)

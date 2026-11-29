@@ -104,6 +104,17 @@
   .ptile { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; min-height: 60px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; text-align: left; }
   .ptile img { width: 48px; height: 48px; border-radius: 12px; }
   #bigpic img { max-width: 100%; border-radius: 10px; }
+  /* 🎨 M9 Make box */
+  .mk { display: grid; gap: 8px; border: 2px solid var(--accent); }
+  .mk textarea { width: 100%; min-height: 70px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
+  .mk .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .lad { display: flex; gap: 6px; flex-wrap: wrap; } .lad span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: .92rem; opacity: .6; }
+  .lad span.on { opacity: 1; outline: 2px solid var(--accent); font-weight: 700; } .lad span.no { text-decoration: line-through; }
+  .mkres { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 10px; align-items: start; }
+  .mkres img { width: 100%; border-radius: 10px; border: 1px solid var(--line); }
+  @media (max-width: 600px) { .mkres { grid-template-columns: 1fr; } }
+  .chk { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+  .chk input { width: 22px; height: 22px; }
   /* 🧾 M5 decision cards */
   #decv { padding: 14px; display: grid; gap: 12px; max-width: 1400px; margin: 0 auto; }
   .dbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border: 2px solid var(--accent); }
@@ -146,6 +157,7 @@
 <div id="err" class="err" hidden></div>
 
 <section id="wall">
+  <div class="card mk" id="mkbox"></div>
   <div class="card dbar hide" id="dbar"><span class="big" id="dbarText"></span><a class="btn pri" href="#decide">🧾 Decide</a></div>
   <div class="grid" id="cards"></div>
   <details class="card" id="unsorted"><summary>📥 Unsorted — <span id="uncount">0</span> pieces of work no project claims yet</summary>
@@ -231,7 +243,64 @@
   window.addEventListener('hashchange', route);
 
   // ── the wall ──
+  // ── 🎨 Make box (M9): one box, the ladder climbs by itself, every output keeps its recipe ──
+  let mkPoll = 0;
+  function makeBox(box, pid, sid) {
+    box.textContent = '';
+    box.append(el('h2', null, '🎨 Make'));
+    const row = el('div', 'row');
+    const kind = el('select'); kind.setAttribute('aria-label', 'What to make');
+    [['picture', '🖼 Picture'], ['video', '🎞 Video (next)'], ['sound', '🎵 Sound (next)']].forEach(([v, t]) => { const o = new Option(t, v); if (v !== 'picture') o.disabled = true; kind.append(o); });
+    const art = el('label', 'chk'); const ab = el('input'); ab.type = 'checkbox'; art.append(ab, document.createTextNode('🎨 Art'));
+    row.append(kind, art);
+    const ta = el('textarea'); ta.placeholder = 'Say what to make…'; ta.setAttribute('aria-label', 'What to make');
+    const lad = el('div', 'lad'), why = el('div', 'note');
+    const go = el('button', 'btn pri', '▶ Make'); go.type = 'button';
+    const out = el('div');
+    box.append(row, ta, lad, why, go, out);
+    let t = null;
+    const plan = async () => { try { const d = await api('GET', 'make/start?project=' + encodeURIComponent(pid || '') + '&sub=' + encodeURIComponent(sid || '') + '&art=' + (ab.checked ? '1' : '') + '&prompt=' + encodeURIComponent(ta.value));
+      lad.textContent = ''; d.ladder.forEach(x => { const c = el('span', x.tier === d.tier ? 'on' : '', x.icon + ' ' + x.label); c.title = x.say; lad.append(c); }); why.textContent = d.why; } catch (e) {} };
+    ta.oninput = () => { clearTimeout(t); t = setTimeout(plan, 400); }; ab.onchange = plan; plan();
+    go.onclick = async () => {
+      if (!ta.value.trim()) return oops(new Error('Say what to make.'));
+      go.disabled = true; out.textContent = ''; out.append(el('p', 'note', '🎨 Making…'));
+      try {
+        const j = await api('POST', 'make', { prompt: ta.value.trim(), project: pid || '', sub: sid || '', art: ab.checked });
+        const my = ++mkPoll;
+        const tick = async () => { if (my !== mkPoll) return; let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(j.job)); } catch (e) { out.textContent = '⚠ ' + e.message; go.disabled = false; return; }
+          drawMake(out, d, lad); if (d.state === 'done' || d.state === 'failed') { go.disabled = false; return; } setTimeout(tick, 2000); };
+        tick();
+      } catch (e) { oops(e); go.disabled = false; }
+    };
+  }
+  function drawMake(out, d, lad) {
+    out.textContent = '';
+    const steps = (d.out && d.out.steps) || d.steps || [];
+    const names = { licensed: '🏛 Licensed', indie: '🎸 Indie', underground: '🕳 Underground' };
+    const ul = el('ul', 'plain'); steps.forEach(s => { const txt = s.what === 'start' ? '▶ ' + s.why : s.what === 'try' ? '… trying ' + names[s.tier] + ' (' + s.model + ')' :
+      s.what === 'refused' ? '↪ ' + names[s.tier] + ' refused — next tier' : s.what === 'done' ? '✅ made on ' + names[s.tier] : '⚠ ' + (s.error || s.what);
+      ul.append(el('li', 'note', txt)); }); out.append(ul);
+    lad.querySelectorAll('span').forEach(c => { const tr = steps.filter(s => s.what === 'refused').map(s => names[s.tier]); c.classList.toggle('no', tr.includes(c.textContent)); });
+    if (d.state === 'failed' && d.out) out.append(el('p', null, '⚠ ' + (d.out.error || 'It failed.')));
+    if (d.out && d.out.ok) out.append(madeItem({ path: d.out.path, title: '', tier_label: names[d.out.tier], model: d.out.model, sent: [] }, true));
+  }
+  function madeItem(it, big) {
+    const w = el('div', big ? 'mkres' : 'item'); const im = el('img'); im.alt = it.title || 'made picture'; im.src = '/api/guided/find/thumb?path=' + encodeURIComponent(it.path);
+    im.onclick = () => { $('bigimg').src = im.src; $('bigwhere').textContent = it.path; $('bigpic').showModal(); };
+    const side = el('div'); if (it.title) side.append(el('div', 't', it.title));
+    side.append(el('div', 'note', (it.tier_label || '') + ' · ' + (it.model || '') + (it.sent && it.sent.length ? ' · sent: ' + it.sent.map(s => s.label).join(', ') : '')));
+    const acts = el('div', 'acts');
+    const rm = el('button', 'btn', '🔁 Remake'); rm.type = 'button'; rm.onclick = async () => { try { await api('POST', 'make/remake', { path: it.path }); rm.textContent = '🔁 Remaking…'; } catch (e) { oops(e); } };
+    const sd = el('select'); sd.setAttribute('aria-label', 'Send to'); [['', '📤 Send to…'], ['website', '🌐 Website'], ['app', '📱 App'], ['me', '🙂 Just me']].forEach(([v, t]) => sd.append(new Option(t, v)));
+    sd.onchange = async () => { if (!sd.value) return; try { await api('POST', 'make/send', { path: it.path, dest: sd.value }); sd.options[0].text = '✅ Sent to ' + sd.options[sd.selectedIndex].text; sd.value = ''; } catch (e) { oops(e); } };
+    acts.append(rm, sd); side.append(acts);
+    if (big) w.append(im, side); else { const a = el('div'); a.style.cssText = 'display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center'; im.style.cssText = 'width:72px;height:72px;object-fit:cover;border-radius:8px'; a.append(im, side); w.append(a); }
+    return w;
+  }
+
   async function loadHome() {
+    makeBox($('mkbox'), '', '');
     try { clear(); HOME = await api('GET', 'projects'); drawHome(); } catch (e) { oops(e); }
     api('GET', 'decide').then(d => { const n = d.waiting || 0; $('dbar').classList.toggle('hide', !n);
       $('dbarText').textContent = '🧾 ' + n + (n === 1 ? ' decision' : ' decisions') + ' waiting on you'; }).catch(() => {});
@@ -520,7 +589,9 @@
     const edit = el('button', 'btn', '✏️'); edit.type = 'button'; edit.title = 'Rename / describe / park'; edit.onclick = () => editDlg(S);
     const np = el('button', 'btn', '🔄'); np.type = 'button'; np.title = 'New picture — the brand\'s logo, or a fresh icon made on gandalf';
     np.setAttribute('aria-label', 'New picture'); np.onclick = () => newPic(S);
-    acts.append(start, edit, np);
+    const mkb = el('button', 'btn', '🎨 Make'); mkb.type = 'button'; mkb.title = 'Make a picture for this';
+    mkb.onclick = () => { let b = $('mkproj'); if (!b) { b = el('div', 'card mk'); b.id = 'mkproj'; head.after(b); } makeBox(b, PAGE.project.id, CUR.sid); b.scrollIntoView({ block: 'nearest' }); };
+    acts.append(start, edit, np, mkb);
     if (S.src) tx.append(el('div', 'note', { logo: '🖼 Logo from ' + (S.sub ? S.sub.picture_note : PAGE.project.picture_note || 'its site'), made: '🎨 Icon made on gandalf', upload: '📷 Your picture' }[S.src] || '')); hd.append(im, tx, acts); head.append(hd); C.append(head);
 
     const th = el('div', 'card'); th.append(el('h2', null, S.whole ? '🧵 Loose work (not in a sub-project yet)' : '🧵 Work threads'));
@@ -528,6 +599,10 @@
     S.threads.filter(t => !q || (t.key + ' ' + t.title).toLowerCase().includes(q)).forEach(t => ul.append(threadItem(t)));
     if (!ul.children.length) th.append(el('p', 'note', S.whole ? 'Everything here is filed in a sub-project.' : 'No handoffs matched yet — put a thread here from Loose work.'));
     th.append(ul); C.append(th);
+    api('GET', 'make/library?project=' + encodeURIComponent(PAGE.project.id)).then(d => {
+      const items = (d.items || []).filter(x => !CUR.sid || x.sub === CUR.sid).slice(0, 12); if (!items.length) return;
+      const lc = el('details', 'card'); lc.open = true; lc.append(el('summary', null, '🎨 Made for this (' + items.length + ')'));
+      const ul = el('ul', 'plain'); items.forEach(it => ul.append(madeItem(it, false))); lc.append(ul); C.append(lc); }).catch(() => {});
     if (S.chats.length) {
       const ch = el('details', 'card'); ch.append(el('summary', null, '💬 Chats (' + S.chats.length + ')'));
       const cl = el('ul', 'plain'); S.chats.forEach(c => cl.append(chatItem(c))); ch.append(cl); C.append(ch);
