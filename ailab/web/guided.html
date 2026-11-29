@@ -330,6 +330,24 @@
   .svplan .btn { text-align: left; width: 100%; white-space: normal; }
   .svwarn { border-color: var(--warn); }
   #svmd { white-space: pre-wrap; font-size: .9rem; max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
+  /* 🗂 Sessions S2 (2026-11-29): every session is named, put in a project, tagged and given a status before it starts */
+  .ssheet { position: fixed; inset: 0; z-index: 900; background: color-mix(in srgb, var(--bg) 82%, transparent); display: flex;
+    align-items: flex-end; justify-content: center; padding: 12px; }
+  .ssheet .card { width: 100%; max-width: 520px; max-height: 92vh; overflow: auto; display: grid; gap: 10px; }
+  .ssheet label { font-size: .85rem; color: var(--dim); display: grid; gap: 4px; }
+  .ssheet input[type=text], .ssheet select { width: 100%; min-height: 44px; font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stag { min-height: 36px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--calm); color: var(--text); cursor: pointer; }
+  .serr { color: var(--bad); font-size: .9rem; }
+  .schip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--panel); margin-bottom: 8px; }
+  .schip b { font-size: 1rem; }
+  .schip .t { font-size: .8rem; padding: 2px 8px; border-radius: 999px; background: var(--panel2); color: var(--dim); }
+  .schip .st { font-size: .8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent); }
+  .bfrow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .bfrow input[type=checkbox] { width: 24px; height: 24px; }
+  .bfrow .old { font-size: .8rem; color: var(--dim); }
 </style>
 </head>
 <body>
@@ -606,6 +624,7 @@
   }
   function drawThread() {
     const th = $('thread'); th.innerHTML = '';
+    const sc = sessionChip(); if (sc) th.appendChild(sc);                  /* 🗂 the session's name, project, tags, status */
     const msgs = chat ? chat.messages : [], talk = msgs.filter(x => x.role === 'user' || x.role === 'assistant'),
       lastA = talk.length && talk[talk.length - 1].role === 'assistant' ? talk[talk.length - 1] : null;   /* notices don't hide the card */
     const name = chat && chat.card ? chat.card.name : 'Lab';
@@ -659,6 +678,8 @@
     if (chat && chat.busy) th.appendChild(el('div', 'msg notice', `⏳ ${name} is answering…`));
     if (!chat || !chat.messages.length) th.appendChild(el('div', 'note',
       chat && chat.focus ? 'Focus is set — tap a starter above the box, or say it in your words.' : 'Pick 🎯 what you are working on above, or say what you want made — a reel, a set of pictures — or tap 🧭 for a recipe. Spending and sending always wait for your ✋.'));
+    if (chat && !chat.messages.some(m => m.role === 'user')) {          /* 🏷 one tap to name the old ones */
+      const b = el('button', 'btn', '🏷 Name your old sessions'); b.type = 'button'; b.onclick = backfillPanel; th.appendChild(b); }
   }
 
 
@@ -739,6 +760,94 @@
       b.type = 'button'; b.title = v.title || ''; b.onclick = () => { stagePick = j; drawStage(); }; strip.appendChild(b); });
   }
 
+
+  /* ---------- 🗂 Sessions S2: name · project · tags · status before the first message ---------- */
+  const STATUSES = ['Planning', 'Building', 'Waiting on you', 'Done', 'Parked'];
+  function sessionSheet(text, cur) {          /* → Promise<boolean>: true = saved (send may go on), false = cancelled */
+    return new Promise(async resolve => {
+      const ov = el('div', 'ssheet'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Name this session');
+      const card = el('div', 'card'); ov.appendChild(card);
+      card.appendChild(el('h2', '', cur ? '🗂 Edit this session' : '🗂 Name this session'));
+      const note = el('div', 'note', cur ? '' : '⏳ Suggesting a name from your message…'); card.appendChild(note);
+      const nl = el('label', '', 'Name — what this session is for'); const name = el('input'); name.type = 'text'; name.maxLength = 64; nl.appendChild(name);
+      const pl = el('label', '', 'Project'); const proj = el('select'); pl.appendChild(proj);
+      proj.appendChild(Object.assign(el('option', '', '— pick a project —'), { value: '' }));
+      for (const p of projects) { const o = el('option', '', `${p.icon || ''} ${p.label || p.id}`); o.value = p.id; proj.appendChild(o); }
+      const stl = el('label', '', 'Status'); const st = el('select'); stl.appendChild(st);
+      STATUSES.forEach(x => { const o = el('option', '', x); o.value = x; st.appendChild(o); });
+      const tl = el('label', '', 'Tags — tap one to remove it'); const tags = el('div', 'stags'); tl.appendChild(tags);
+      const add = el('input'); add.type = 'text'; add.placeholder = '＋ add a tag, then Enter'; tl.appendChild(add);
+      const err = el('div', 'serr'); err.setAttribute('role', 'alert');
+      const row = el('div', 'row'); const go = el('button', 'btn pri', cur ? '💾 Save' : '▶ Start session'); go.type = 'button';
+      const no = el('button', 'btn', 'Cancel'); no.type = 'button'; row.append(go, no);
+      card.append(nl, pl, stl, tl, err, row);
+      let tagv = [];
+      const drawTags = () => { tags.innerHTML = ''; tagv.forEach((t, i) => { const b = el('button', 'stag', '#' + t + ' ✕'); b.type = 'button';
+        b.setAttribute('aria-label', 'Remove tag ' + t); b.onclick = () => { tagv.splice(i, 1); drawTags(); }; tags.appendChild(b); }); };
+      const fill = v => { if (v.title || v.name) name.value = v.title || v.name; if (v.project) proj.value = v.project;
+        if (v.status) st.value = v.status; tagv = (v.tags || []).slice(0, 8); drawTags(); };
+      fill({ project: (chat && chat.focus && chat.focus.project) || '', status: 'Planning', ...(cur || {}) });
+      add.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault();
+        const t = add.value.trim().toLowerCase().replace(/^#/, ''); if (t && !tagv.includes(t) && tagv.length < 8) { tagv.push(t); drawTags(); } add.value = ''; } };
+      [name, proj].forEach(x => x.addEventListener('input', () => { err.textContent = ''; }));
+      const close = ok => { ov.remove(); document.removeEventListener('keydown', esc); resolve(ok); };
+      const esc = e => { if (e.key === 'Escape') close(false); };
+      document.addEventListener('keydown', esc);
+      no.onclick = () => close(false);
+      go.onclick = async () => {
+        const t = name.value.trim();
+        if (!t) { err.textContent = 'Give the session a name first.'; name.focus(); return; }
+        if (!proj.value) { err.textContent = 'Pick the project it belongs to.'; proj.focus(); return; }
+        go.disabled = true;
+        try {
+          await api('POST', 'meta', { id: chat.id, title: t, project: proj.value, tags: tagv, status: st.value });
+          if (!chat.focus || chat.focus.project !== proj.value)
+            setChat(await api('POST', 'focus', { id: chat.id, project: proj.value, area: 'all', mode: '', auto_tier: true }));
+          chat.session = { ...(chat.session || {}), title: t, project: proj.value, tags: tagv, status: st.value };
+          close(true);
+        } catch (e) { err.textContent = '⚠ ' + (e.message || e); go.disabled = false; }
+      };
+      document.body.appendChild(ov); name.focus();
+      if (!cur && text) {
+        try { const s = await api('GET', 'session/suggest?text=' + encodeURIComponent(text) + '&project=' + encodeURIComponent(proj.value));
+          if (!name.value) fill({ ...s, status: st.value, project: proj.value || s.project });
+          note.textContent = s.by === 'gandalf' ? '✍ Suggested on gandalf — change anything.' : 'Suggested from your words — change anything.';
+        } catch (e) { note.textContent = ''; name.value = name.value || text.slice(0, 64); }
+      }
+    });
+  }
+  function needsName() { return chat && !(chat.session && chat.session.title) && !chat.messages.some(m => m.role === 'user'); }
+  function sessionChip() {                      /* the named session above the thread; ✏ edits it */
+    const s = chat && chat.session; if (!s || !s.title) return null;
+    const d = el('div', 'schip'); d.appendChild(el('b', '', '🗂 ' + s.title));
+    if (s.project) d.appendChild(el('span', 't', s.project));
+    (s.tags || []).forEach(t => d.appendChild(el('span', 't', '#' + t)));
+    if (s.status) d.appendChild(el('span', 'st', s.status));
+    const ed = el('button', 'ib', '✏'); ed.type = 'button'; ed.title = 'Edit name, project, tags, status'; ed.setAttribute('aria-label', 'Edit this session');
+    ed.onclick = async () => { if (await sessionSheet('', s)) drawThread(); }; d.appendChild(ed);
+    return d;
+  }
+  async function backfillPanel() {              /* old sessions without a name → suggested names, approve in one tap */
+    const ov = el('div', 'ssheet'); const card = el('div', 'card'); ov.appendChild(card); document.body.appendChild(ov);
+    card.appendChild(el('h2', '', '🏷 Name your old sessions'));
+    const note = el('div', 'note', '⏳ Suggesting names on gandalf… (a few seconds per session)'); card.appendChild(note);
+    const list = el('div'); card.appendChild(list);
+    const row = el('div', 'row'); const go = el('button', 'btn pri', '💾 Save the ticked ones'); const no = el('button', 'btn', 'Close');
+    go.type = no.type = 'button'; row.append(go, no); card.appendChild(row);
+    no.onclick = () => ov.remove();
+    let items = [];
+    try { items = (await api('GET', 'session/backfill?limit=25')).items || []; } catch (e) { note.textContent = '⚠ ' + (e.message || e); return; }
+    note.textContent = items.length ? `${items.length} sessions have no name of yours. Untick any you want to leave as they are.` : '✅ Every session already has a name.';
+    const boxes = items.map(it => {
+      const r = el('label', 'bfrow'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
+      const txt = el('div'); txt.appendChild(el('div', '', it.archive ? '🗄 Empty chat — archive it' : `🗂 ${it.name}`));
+      txt.appendChild(el('div', 'old', (it.archive ? '' : [it.project, ...(it.tags || []).map(t => '#' + t)].filter(Boolean).join(' · ') + ' · ') + 'was: ' + (it.old || '')));
+      r.append(cb, txt); list.appendChild(r); return cb; });
+    go.onclick = async () => { go.disabled = true;
+      try { const r = await api('POST', 'session/backfill', { items: items.filter((_, i) => boxes[i].checked) });
+        note.textContent = `✅ Named ${r.named}, archived ${r.archived}` + (r.failed && r.failed.length ? `, ${r.failed.length} failed` : '') + '.';
+        list.innerHTML = ''; go.remove(); if (window.SIDEBAR && SIDEBAR.refresh) SIDEBAR.refresh(); } catch (e) { note.textContent = '⚠ ' + (e.message || e); go.disabled = false; } };
+  }
   /* ---------- guide ---------- */
   function pics(vars) {
     const out = [];
@@ -948,6 +1057,7 @@
     const text = (typeof override === 'string' ? override : $('box').value).trim(), att = (chat && chat.pending) || [];
     if ((!text && !att.length) || !chat) return;
     if (att.some(a => a.state === 'reading')) { oops(new Error('📎 Still reading your file — Send when it shows ✅.')); return; }
+    if (needsName() && !(await sessionSheet(text || att.map(a => a.name).join(', ')))) return;   /* 🗂 name it first */
     $('send').disabled = true;
     try {
       clear(); sentText = text || ('📎 ' + att.map(a => a.name).join(', '));

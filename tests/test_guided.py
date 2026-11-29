@@ -201,3 +201,14 @@ def test_build_card_stage_times():
     from pathlib import Path
     h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
     assert "function dur(sec)" in h and "p.took || {}" in h and "p.stage_times || {}" in h and ".stg .took.slow" in h
+
+
+def test_sessions_s2_start_sheet():
+    """🗂 2026-11-29: the first message waits for a name + project (+ tags, status); chip shows them; old ones get named."""
+    from pathlib import Path
+    from ailab import guided as GD
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert "function sessionSheet(" in h and "if (needsName() && !(await sessionSheet(" in h
+    assert "Pick the project it belongs to." in h and "Give the session a name first." in h
+    assert "function sessionChip()" in h and "function backfillPanel()" in h
+    assert {"session/suggest", "session/backfill"} <= GD.GETS and {"meta", "session/backfill"} <= GD.POSTS
