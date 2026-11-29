@@ -190,6 +190,6 @@ def test_guided_show_me_pictures():
     from pathlib import Path
     h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
     assert 'id="stage"' in h and "function drawStage()" in h and "drawStage();" in h
-    assert "if (m.visual) d.appendChild(visEl(m.visual" in h
+    assert "if (m.visual) d.appendChild(visEl(m.visual" in h and h.index("if (m.visual) d.appendChild(visEl") < h.index("d.appendChild(md(m.content || ''));\n")
     assert "f.setAttribute('sandbox', '')" in h and "default-src \\'none\\'" in h and "img-src data:" in h
     assert "allow-scripts" not in h.split("function visEl")[1].split("function drawStage")[0]
