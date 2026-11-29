@@ -83,6 +83,8 @@
       ".cs-card .cs-acts .cs-btn.pri{flex:1 1 auto;white-space:nowrap;font-size:1rem}" +
       /* phone: the fixed ☰ sits over the drawer's top-left corner — keep ＋ New clear of it */
       "#cs-side .cs-top{padding-left:62px}" +
+      /* an input's built-in width (~20 chars) pushed the drawer 110 px wider than the phone (touch test 2026-11-29) */
+      "#cs-q{min-width:0;width:0}#cs-side .cs-top,#cs-side .cs-scroll,.cs-card,.cs-proj{min-width:0;max-width:100%;box-sizing:border-box}" +
       ".cs-card .cs-sess{display:grid;gap:2px;font-size:.92rem;color:var(--dim);border-top:1px solid var(--line);padding-top:6px}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
       "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +

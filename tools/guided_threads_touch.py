@@ -77,7 +77,7 @@ def main() -> int:
     tap("#cs-side .cs-card .cs-acts .cs-btn", 2, "🗺 Check (first card)")
     check("Survey box opens", wait_for("document.getElementById('survey').open", 8))
     box = ev("(()=>{const d=document.getElementById('survey'), b=d.getBoundingClientRect(); return {w:b.width, iw:innerWidth, sw:d.scrollWidth, cw:d.clientWidth}})()")
-    check("Survey box fits the screen", isinstance(box, dict) and box["w"] <= box["iw"] and box["sw"] <= box["cw"] + 1, box)
+    check("Survey box fits the screen", isinstance(box, dict) and 0 < box["w"] <= box["iw"] and box["sw"] <= box["cw"] + 1, box)
     check("Survey runs by itself", wait_for("document.getElementById('svphase').textContent.trim().length>0", 8),
           ev("document.getElementById('svphase').textContent.slice(0,60)"))
     shot("03-check")
