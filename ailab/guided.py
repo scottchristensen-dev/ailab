@@ -121,6 +121,33 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
 
 
 VIDEO = {".mp4": "video/mp4", ".webm": "video/webm"}
+BID_RX = re.compile(r"^[a-z0-9-]{4,40}$")
+SHOT_RX = re.compile(r"^[0-9a-f]{7,40}_(before|after)\.png$")
+
+
+def build_shot(bid: str, name: str) -> tuple[int, bytes, dict]:
+    """🖼 Show me M4: one Before/After picture of a build commit (png) from Hermes. Names are checked here too."""
+    if not BID_RX.match(bid or "") or not SHOT_RX.match(name or ""):
+        return 404, b"No such picture.", {}
+    try:
+        tok = _token()
+    except GuidedError as e:
+        return 503, str(e).encode(), {}
+    url = f"{IRIS}/iris/chat/build/shot?" + urllib.parse.urlencode({"bid": bid, "name": name})
+    req = urllib.request.Request(url, headers={"X-Iris-Token": tok})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=TIMEOUT_S) as r:                                      # noqa: S310 — loopback Iris
+            data = r.read(8_000_000)
+    except urllib.error.HTTPError as e:
+        return (404 if e.code == 404 else 502), b"No such picture.", {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 502, b"Can't reach Iris.", {}
+    if not data.startswith(b"\x89PNG"):
+        return 502, b"Not a picture.", {}
+    return 200, data, {"Content-Type": "image/png", "Cache-Control": "private, max-age=86400"}   # a commit's picture never changes
+
+
 PICS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}   # 🎯 focus shots only
 
 
