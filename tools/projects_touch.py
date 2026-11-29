@@ -8,6 +8,7 @@ here first, sub-projects and the 🏁 Finish line (layout checked again) → �
 Run on gandalf:   python3 ~/ailab/tools/projects_touch.py      Pictures: ~/hermes-data/_tmp/touch-projects/"""
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -100,11 +101,11 @@ def main() -> int:
     tap("#back", 0, "← back from decisions")
     check("← leaves decisions", wait_for("document.getElementById('decv').classList.contains('hide')", 10))
 
-    GT.cdp.goto(GT.URL, url_hint="8850")
+    ev("location.href=" + json.dumps(GT.URL) + "; 1")          # cdp.goto skips when an 8850 tab is already open
     check("Guided has the 🗂 door", wait_for("!!document.querySelector('header a[href=\"/projects\"]')", 30))
     hd = ev("(()=>{const h=document.querySelector('header'), a=h.querySelector('a[href=\"/projects\"]').getBoundingClientRect(), t=document.getElementById('theme').getBoundingClientRect();"
             "return {sw:h.scrollWidth, cw:h.clientWidth, door:a.width, theme_right:t.right, iw:innerWidth}})()")
-    check("Guided header fits (☀️ still on screen)", isinstance(hd, dict) and hd["sw"] <= hd["cw"] + 1 and hd["theme_right"] <= hd["iw"] and hd["door"] >= 44, hd)
+    check("Guided header fits (☀️ still on screen)", isinstance(hd, dict) and "sw" in hd and hd["sw"] <= hd["cw"] + 1 and hd["theme_right"] <= hd["iw"] and hd["door"] >= 44, hd)
     shot("03-guided-header")
     return GT.report()
 
