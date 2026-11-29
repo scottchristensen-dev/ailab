@@ -18,6 +18,24 @@ ev, check, wait_for, shot = GT.ev, GT.check, GT.wait_for, GT.shot
 import json                                          # noqa: E402
 
 
+POPUP_NO = ("No thanks", "No Thanks", "Not now", "Dismiss", "Block", "Don\u2019t allow", "Don't allow")
+
+
+def dismiss_popup(xml: str) -> bool:
+    """Tap the safe 'no' button of a Chrome / Android prompt (notifications, sign-in, translate) that hides the page."""
+    import re
+    for label in POPUP_NO:
+        for pat in (rf'<node[^>]*text="{re.escape(label)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                    rf'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*text="{re.escape(label)}"'):
+            m = re.search(pat, xml)
+            if m:
+                x1, y1, x2, y2 = map(int, m.groups())
+                GT.TG._adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2), timeout=10)
+                print(f"   (closed a phone prompt: tapped “{label}”)")
+                return True
+    return False
+
+
 def webview_bottom() -> int:
     """Bottom of Chrome's page area in device px. Android keeps reporting the WebView's old TOP when Chrome hides its
     toolbar (Argus 2026-11-27: taps landed ~105 css px low), but the bottom stays put — so measure from the bottom."""
@@ -30,6 +48,7 @@ def webview_bottom() -> int:
                     r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
             for m in re.finditer(pat, xml):
                 return int(m.group(4))
+        dismiss_popup(xml)                   # Chrome's own prompts cover the page (2026-11-29: "notifications … No thanks")
         time.sleep(2)
     try:
         GT.OUT.mkdir(parents=True, exist_ok=True); (GT.OUT / "ui-dump-no-webview.xml").write_text(xml)
