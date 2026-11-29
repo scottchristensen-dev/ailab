@@ -142,3 +142,17 @@ def test_build_this_wired(iris):  # noqa: F811
     page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
     for bit in ("api('POST', 'decide/build', { id: c.id })", "'/guided?chat=' + encodeURIComponent(id)", "🚀 Build this", "🚀 Open its build chat"):
         assert bit in page, bit
+
+
+def test_make_box_wired(iris):  # noqa: F811
+    """🎨 M9: Make box routes pass through; the page shows the ladder, steps, remake and send."""
+    assert GD.call("GET", "make/start", {"project": "hermes", "prompt": "a lake"})[1]["path"].startswith("/iris/chat/make/start?")
+    assert GD.call("POST", "make", None, {"prompt": "a lake"})[1]["path"] == "/iris/chat/make"
+    for sub in ("make/remake", "make/send"):
+        assert GD.call("POST", sub, None, {"path": "/x.png", "dest": "me"})[0] == 200
+    for sub in ("make/job", "make/library"):
+        assert GD.call("GET", sub, {"id": "mk1"})[0] == 200
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("function makeBox(", "api('POST', 'make', {", "'make/job?id='", "'make/start?project='", "🔁 Remake", "📤 Send to…",
+                "refused — next tier", "id=\"mkbox\"", "🎨 Made for this"):
+        assert bit in page, bit
