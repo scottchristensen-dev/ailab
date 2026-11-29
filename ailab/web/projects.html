@@ -281,11 +281,19 @@
     const steps = (d.out && d.out.steps) || d.steps || [];
     const names = { licensed: '🏛 Licensed', indie: '🎸 Indie', underground: '🕳 Underground' };
     const ul = el('ul', 'plain'); steps.forEach(s => { const txt = s.what === 'start' ? '▶ ' + s.why : s.what === 'try' ? '… trying ' + names[s.tier] + ' (' + s.model + ')' :
-      s.what === 'refused' ? '↪ ' + names[s.tier] + ' refused — next tier' : s.what === 'skip' ? '⤼ ' + names[s.tier] + ' skipped — ' + s.why : s.what === 'done' ? '✅ made on ' + names[s.tier] : '⚠ ' + (s.error || s.what);
+      s.what === 'refused' ? '↪ ' + names[s.tier] + ' refused — next tier' : s.what === 'skip' ? '⤼ ' + names[s.tier] + ' skipped — ' + s.why : s.what === 'done' ? '✅ made on ' + names[s.tier] :
+      s.what === 'brief' ? (s.writer ? '🎬 art brief by ' + String(s.writer).split('/').pop() + (s.concept ? ' · idea → pictures' : '') + (s.aspect ? ' · ' + s.aspect : '') : '🎬 writing the art brief…') :
+      s.what === 'brief skipped' ? '🎬 no brief (' + (s.why || '') + ') — your words go as typed' :
+      s.what === 'check' ? (s.score != null ? '👁 checked: ' + s.score + '/100' : '👁 check skipped' + (s.error ? ' — ' + s.error : '')) :
+      s.what === 'fix' ? '🔁 fixed the misses and made it again: ' + s.score + '/100' : s.what === 'variant' ? '🧠 second take: ' + s.score + '/100' :
+      s.what === 'kept best' ? '🏆 kept the best (' + s.score + '/100) of ' + s.of : '⚠ ' + (s.error || s.what);   // 🎬 One Box B1/B2
       ul.append(el('li', 'note', txt)); }); out.append(ul);
     lad.querySelectorAll('span').forEach(c => { const tr = steps.filter(s => s.what === 'refused').map(s => names[s.tier]); c.classList.toggle('no', tr.includes(c.textContent)); });
     if (d.state === 'failed' && d.out) out.append(el('p', null, '⚠ ' + (d.out.error || 'It failed.')));
     if (d.out && d.out.ok) out.append(madeItem({ path: d.out.path, kind: d.out.kind, title: '', tier_label: names[d.out.tier], model: d.out.model, sent: [] }, true));
+    if (d.out && d.out.ok && d.out.brief) { const det = el('details', 'note'); det.append(el('summary', null, '🎬 The art brief' + (d.out.gate && d.out.gate.score != null ? ' · 👁 ' + d.out.gate.score + '/100' : '')));
+      det.append(el('p', null, d.out.brief.scene)); if (d.out.gate && (d.out.gate.misses || []).length) det.append(el('p', null, '👁 Still missing: ' + d.out.gate.misses.join(' · ')));
+      out.append(det); }
   }
   function madeItem(it, big) {
     const w = el('div', big ? 'mkres' : 'item'), vid = it.kind === 'video' || /\.(mp4|webm|mov)$/i.test(it.path || '');
