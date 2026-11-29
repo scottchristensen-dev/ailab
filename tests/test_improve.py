@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -142,7 +143,9 @@ class Api(Srv):
         self.assertEqual(code, 200)
         for must in ("🛠 Improve the Lab", 'id="theme"', "localStorage", "try {", "/api/improve/start"):
             self.assertIn(must, html)
-        self.assertNotRegex(html, r"<script[^>]+src=")
+        # self-contained except the two shared Lab files (term-mode, chat-sidebar — 2026-11-28)
+        srcs = re.findall(r'<script[^>]+src="([^"?]+)', html)
+        self.assertEqual([x for x in srcs if x not in ("/term-mode.js", "/chat-sidebar.js")], [])
         code, j, _ = self.req("/api/improve")
         self.assertTrue(j["ok"])
         self.assertEqual(set(j["who"]), {"lab", "screen", "night", "copy"})
