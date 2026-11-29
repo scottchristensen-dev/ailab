@@ -55,8 +55,12 @@ def main() -> int:
     check("test chat seeded", bool(cid), cid)
     GT.TG._adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", GT.URL, "com.android.chrome", timeout=20)
     time.sleep(6)
-    GT.forward()
-    GT.cdp.goto(GT.URL, url_hint="8850")
+    for i in range(6):                     # cold boot: Chrome's DevTools socket answers a few seconds after Chrome starts
+        try:
+            GT.forward(); GT.cdp.goto(GT.URL, url_hint="8850"); break
+        except OSError:
+            if i == 5: raise
+            time.sleep(5)
     time.sleep(3)
     term_was = ev("localStorage.getItem('ailab.guided.term')")          # ⌨️ terminal mode hides the plan panel — off for the test, put back after
     ev(f"localStorage.setItem('ailab.guided.chat', {json.dumps(cid)}); localStorage.setItem('ailab.guided.term','0'); localStorage.setItem('ailab.guided.chatonly','0'); "
