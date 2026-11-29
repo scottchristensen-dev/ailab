@@ -251,7 +251,7 @@
     box.append(el('h2', null, '🎨 Make'));
     const row = el('div', 'row');
     const kind = el('select'); kind.setAttribute('aria-label', 'What to make');
-    [['picture', '🖼 Picture'], ['video', '🎞 Video'], ['sound', '🎵 Sound (no maker in Hermes yet)']].forEach(([v, t]) => { const o = new Option(t, v); if (v === 'sound') o.disabled = true; kind.append(o); });
+    [['picture', '🖼 Picture'], ['video', '🎞 Video'], ['sound', '🎵 Sound / music']].forEach(([v, t]) => kind.append(new Option(t, v)));
     const art = el('label', 'chk'); const ab = el('input'); ab.type = 'checkbox'; art.append(ab, document.createTextNode('🎨 Art'));
     row.append(kind, art);
     const ta = el('textarea'); ta.placeholder = 'Say what to make…'; ta.setAttribute('aria-label', 'What to make');
@@ -266,7 +266,7 @@
     ta.oninput = () => { clearTimeout(t); t = setTimeout(plan, 400); }; ab.onchange = plan; kind.onchange = plan; plan();
     go.onclick = async () => {
       if (!ta.value.trim()) return oops(new Error('Say what to make.'));
-      go.disabled = true; out.textContent = ''; out.append(el('p', 'note', kind.value === 'video' ? '🎞 Making the clip — a few minutes…' : '🎨 Making…'));
+      go.disabled = true; out.textContent = ''; out.append(el('p', 'note', kind.value === 'video' ? '🎞 Making the clip — a few minutes…' : kind.value === 'sound' ? '🎵 Making the sound — up to a minute…' : '🎨 Making…'));
       try {
         const j = await api('POST', 'make', { prompt: ta.value.trim(), project: pid || '', sub: sid || '', art: ab.checked, kind: kind.value });
         const my = ++mkPoll;
@@ -289,12 +289,16 @@
   }
   function madeItem(it, big) {
     const w = el('div', big ? 'mkres' : 'item'), vid = it.kind === 'video' || /\.(mp4|webm|mov)$/i.test(it.path || '');
-    const im = vid ? el('div', 'ph', '🎞') : el('img');
-    if (vid) { im.style.cssText = 'display:grid;place-items:center;font-size:2.6rem;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel2)'; im.title = it.path;
+    const snd = it.kind === 'sound' || /\.(mp3|wav|ogg)$/i.test(it.path || '');
+    const im = snd ? el('div', 'ph', '🎵') : vid ? el('div', 'ph', '🎞') : el('img');
+    if (snd) { im.style.cssText = 'display:grid;place-items:center;font-size:2.6rem;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel2)'; im.title = it.path; }
+    else if (vid) { im.style.cssText = 'display:grid;place-items:center;font-size:2.6rem;aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--panel2)'; im.title = it.path;
       im.onclick = () => { $('bigimg').removeAttribute('src'); $('bigwhere').textContent = '🎞 ' + it.path + ' — open it in Media Studio'; $('bigpic').showModal(); }; }
     else { im.alt = it.title || 'made picture'; im.src = '/api/guided/find/thumb?path=' + encodeURIComponent(it.path);
       im.onclick = () => { $('bigimg').src = im.src; $('bigwhere').textContent = it.path; $('bigpic').showModal(); }; }
     const side = el('div'); if (it.title) side.append(el('div', 't', it.title));
+    if (snd || vid) { const pl = el(snd ? 'audio' : 'video'); pl.controls = true; pl.preload = 'none'; pl.src = '/api/guided/make/file?path=' + encodeURIComponent(it.path);
+      pl.style.cssText = 'width:100%;max-width:420px;margin:4px 0'; pl.setAttribute('aria-label', snd ? 'Play the sound' : 'Play the clip'); side.append(pl); }
     side.append(el('div', 'note', (it.tier_label || '') + ' · ' + (it.model || '') + (it.sent && it.sent.length ? ' · sent: ' + it.sent.map(s => s.label).join(', ') : '')));
     const acts = el('div', 'acts');
     const rm = el('button', 'btn', '🔁 Remake'); rm.type = 'button'; rm.onclick = async () => { try { await api('POST', 'make/remake', { path: it.path }); rm.textContent = '🔁 Remaking…'; } catch (e) { oops(e); } };

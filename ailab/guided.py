@@ -182,6 +182,41 @@ def project_pic(pid: str, sub: str = "", which: str = "pic") -> tuple[int, bytes
     return 200, data, hd
 
 
+MAKE_FILE = ((b"ID3", "audio/mpeg"), (b"\xff\xfb", "audio/mpeg"), (b"\xff\xf3", "audio/mpeg"), (b"OggS", "audio/ogg"),
+             (b"\x1aE\xdf\xa3", "video/webm"))
+
+
+def _make_ct(data: bytes) -> str:
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if data[4:8] == b"ftyp":
+        return "video/mp4"
+    return next((v for m, v in MAKE_FILE if data.startswith(m)), "")
+
+
+def make_file(path: str) -> tuple[int, bytes, dict]:
+    """🎵🎞 build #3 M9: play a Make-box sound or clip on the page. Hermes only serves files the Make box made."""
+    if not path or len(path) > 1000 or "\x00" in path or not path.startswith("/"):
+        return 404, b"No such file.", {}
+    try:
+        tok = _token()
+    except GuidedError as e:
+        return 503, str(e).encode(), {}
+    req = urllib.request.Request(f"{IRIS}/iris/chat/make/file?" + urllib.parse.urlencode({"path": path}), headers={"X-Iris-Token": tok})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=TIMEOUT_S) as r:                                      # noqa: S310 — loopback Iris
+            data = r.read(80_000_001)
+    except urllib.error.HTTPError as e:
+        return (404 if e.code in (400, 404) else 502), b"No such file.", {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 502, b"Can't reach Iris.", {}
+    ct = _make_ct(data)
+    if not ct or len(data) > 80_000_000:
+        return 502, b"Not a sound or clip.", {}
+    return 200, data, {"Content-Type": ct, "Cache-Control": "private, max-age=3600"}
+
+
 def find_thumb(path: str) -> tuple[int, bytes, dict]:
     """🔎 build #3 M3: a small picture of a media hit. Hermes checks the file sits under its media folders."""
     if not path or len(path) > 1000 or "\x00" in path or not path.startswith("/"):

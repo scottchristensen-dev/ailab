@@ -167,3 +167,26 @@ def test_finish_push_wired(iris):  # noqa: F811
     page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
     for bit in ("function finishStrip(", "🏁 Close to done (", "⬇ Weekly .md", "🔔 Phone nudges on", "projects/finishline/tick", "id=\"fin2\""):
         assert bit in page, bit
+
+
+def test_make_file_sound(iris, monkeypatch):  # noqa: F811
+    """🎵 M9 sound: the play door passes audio/video only, and the Make box offers 🎵 Sound."""
+    monkeypatch.setattr(GD, "_token", lambda: "tok")
+    class R:
+        def __init__(self, d): self.d = d
+        def read(self, n=-1): return self.d
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    class Op:
+        def __init__(self, d): self.d = d
+        def open(self, req, timeout=0): return R(self.d)
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"ID3\x04rest"))
+    assert GD.make_file("/home/gandalf/hermes-data/media/ai-lab/a.mp3")[2]["Content-Type"] == "audio/mpeg"
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"RIFF\x00\x00\x00\x00WAVEfmt "))
+    assert GD.make_file("/x/a.wav")[2]["Content-Type"] == "audio/wav"
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<html>"))
+    assert GD.make_file("/x/a.mp3")[0] == 502
+    assert GD.make_file("relative.mp3")[0] == 404
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    assert "🎵 Sound / music" in page and "if (v === 'sound') o.disabled" not in page and "/api/guided/make/file?path=" in page
+    assert '"/api/guided/make/file"' in (Path(GD.__file__).parent / "server.py").read_text()
