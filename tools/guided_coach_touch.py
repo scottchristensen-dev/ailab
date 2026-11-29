@@ -27,6 +27,7 @@ def seed() -> str:
     from PIL import Image                             # noqa: PLC0415
     c = E.new("lab", tier="underground")
     c["focus"] = {"project": "ailab", "area": "all", "mode": ""}
+    c["test"] = True                                   # 🧪 stays out of the 🗂 Sessions list
     d = Path.home() / "hermes-data" / "chat" / "attach" / c["id"]
     d.mkdir(parents=True, exist_ok=True)
     pic, th = d / "touch-shot.png", d / "touch-shot.png.thumb.jpg"

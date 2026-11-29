@@ -129,7 +129,7 @@
     var scroll = el("div", "cs-scroll");
     var TK = "ailab.cs.tab." + (o.app || ""), tabs = null;
     var SESS = !!o.sessions;
-    state.status = ""; state.kind = ""; state.tag = ""; state.tl = {}; state.tlOpen = ""; state.sig = "";
+    state.tests = false; state.status = ""; state.kind = ""; state.tag = ""; state.tl = {}; state.tlOpen = ""; state.sig = "";
     state.tab = SESS ? "sessions" : o.threads ? ((function () { try { return localStorage.getItem(TK); } catch (e) { return null; } })() || "threads") : "chats";
     side.appendChild(top);
     if (o.threads && !SESS) {
@@ -388,6 +388,10 @@
           mb.onclick = function () { state.open[g] = true; render(); }; scroll.appendChild(mb); }
       });
       if (!arr.length) scroll.appendChild(el("div", "cs-sub", filt ? "No session matches that." : "No sessions yet."));
+      if (d.tests && !filt) {
+        var tb = el("button", "cs-more", state.tests ? "🧪 Hide the " + d.tests + " test chats" : "🧪 " + d.tests + " test chats hidden — show"); tb.type = "button";
+        tb.onclick = function () { state.tests = !state.tests; load(); }; scroll.appendChild(tb);
+      }
       if (d.unnamed && !filt) {
         var un = el("button", "cs-more", "🏷 " + d.unnamed + " chats have no name — name them"); un.type = "button";
         if (o.sessions.onUnnamed) un.onclick = function () { openDrawer(false); o.sessions.onUnnamed(); }; else un.disabled = true;
@@ -431,7 +435,7 @@
     function load(quiet) {
       if (SESS) {
         var u = "sessions?days=30&project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q) +
-          "&status=" + encodeURIComponent(state.status) + "&kind=" + encodeURIComponent(state.kind) + "&tag=" + encodeURIComponent(state.tag);
+          "&status=" + encodeURIComponent(state.status) + "&kind=" + encodeURIComponent(state.kind) + "&tag=" + encodeURIComponent(state.tag) + (state.tests ? "&tests=1" : "");
         state.want = u;                                                          // a slower, older answer is dropped
         o.get(u).then(function (r) {
           if (!(r && r.ok) || u !== state.want) return;

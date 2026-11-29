@@ -25,7 +25,7 @@ global.TextEncoder = require("util").TextEncoder;
 eval(fs.readFileSync(path.join(__dirname, "..", "ailab", "web", "chat-sidebar.js"), "utf8"));
 const calls = [], log = [];
 const LIST = { ok: true, statuses: ["Planning", "Building", "Waiting on you", "Done", "Parked"], counts: { "Waiting on you": 1, "Building": 1 }, tags: ["harvest"],
-  projects: ["hermes"], styles: {}, unnamed: 3, count: 2, sessions: [
+  projects: ["hermes"], styles: {}, unnamed: 3, tests: 12, count: 2, sessions: [
     { kind: "thread", id: "t:show-me", key: "show-me", name: "Show me", project: "hermes", tags: [], pinned: false, at: Date.now() / 1000, status: "Waiting on you", status_by: "auto",
       status_why: "restart iris", state: "waiting", phrase: "continue show me from the 2026-11-29 handoff", count: 3, step: "m3", last: "2026-11-29", chats: [] },
     { kind: "chat", id: "20261129-aaaa", name: "Iris: record phone calls", app: "🧭 Guided", store: "lab", project: "hermes", tags: ["iris"], pinned: false, at: Date.now() / 1000 - 60,
@@ -56,5 +56,7 @@ sm.children.find(b => b.textContent.includes("Parked")).onclick(); out.metaCall 
 out.hiddenWhileFiltered = !side.all("cs-more").some(b => b.textContent.includes("no name"));
 chip("Waiting on you").onclick(); chip("🧵 Threads").onclick();                                      // filters off again
 side.all("cs-more").find(b => b.textContent.includes("no name")).onclick();
+const tl = side.all("cs-more").find(b => b.textContent.includes("12 test chats hidden")); out.testsLine = !!tl;
+tl.onclick(); out.testsCall = calls[calls.length - 1];
 out.log = log; out.unnamed = side.text().includes("3 chats have no name");
 console.log(JSON.stringify(out));
