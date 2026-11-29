@@ -159,6 +159,7 @@
 <section id="wall">
   <div class="card mk" id="mkbox"></div>
   <div class="card dbar hide" id="dbar"><span class="big" id="dbarText"></span><a class="btn pri" href="#decide">🧾 Decide</a></div>
+  <div class="card hide" id="fin2"></div>
   <div class="grid" id="cards"></div>
   <details class="card" id="unsorted"><summary>📥 Unsorted — <span id="uncount">0</span> pieces of work no project claims yet</summary>
     <p class="note">Tap "Put in…" to file one. Your choice always wins over the automatic matching.</p>
@@ -299,8 +300,32 @@
     return w;
   }
 
+  // ── 🏁 Close to done + phone nudges (M10) ──
+  async function finishStrip() {
+    const b = $('fin2');
+    try {
+      const d = await api('GET', 'projects/finishline/week');
+      b.textContent = ''; b.classList.remove('hide');
+      const top = el('div'); top.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+      top.append(el('h2', null, '🏁 Close to done (' + d.near.length + ')')); top.firstChild.style.cssText = 'flex:1 1 200px;margin:0';
+      const md = el('button', 'btn', '⬇ Weekly .md'); md.type = 'button'; md.onclick = () => download(d.name, d.md);
+      const nb = el('button', 'btn', d.off ? '🔕 Phone nudges off' : '🔔 Phone nudges on'); nb.type = 'button';
+      nb.title = 'A project untouched for a week sends one phone nudge; a weekly close-to-done push';
+      nb.onclick = async () => { try { const r = await api('POST', 'projects/finishline/off', { off: !d.off }); d.off = r.off; nb.textContent = r.off ? '🔕 Phone nudges off' : '🔔 Phone nudges on'; } catch (e) { oops(e); } };
+      const ck = el('button', 'btn', '🔔 Check now'); ck.type = 'button'; ck.title = 'Send any nudges that are due now';
+      ck.onclick = async () => { ck.disabled = true; try { const r = await api('POST', 'projects/finishline/tick', {}); ck.textContent = '🔔 ' + r.nudged.length + ' nudged'; } catch (e) { oops(e); ck.disabled = false; } };
+      top.append(md, nb, ck); b.append(top);
+      if (!d.near.length) { b.append(el('p', 'note', 'Nothing nearly done yet — add 🏁 finish-line steps on a project page.')); return; }
+      const w = el('div', 'ptiles');
+      d.near.forEach(c => { const t = el('button', 'ptile'); t.type = 'button'; const im = el('img'); im.alt = ''; im.src = pic(c.id, '', c.pic_v);
+        const x = el('div'); x.append(el('div', null, c.label), el('div', 'note', c.ring.done + '/' + c.ring.total + ' done · ' + c.left + ' left'));
+        t.append(im, x); t.onclick = () => { location.hash = 'p=' + c.id; }; w.append(t); });
+      b.append(w);
+    } catch (e) { b.classList.add('hide'); }
+  }
+
   async function loadHome() {
-    makeBox($('mkbox'), '', '');
+    makeBox($('mkbox'), '', ''); finishStrip();
     try { clear(); HOME = await api('GET', 'projects'); drawHome(); } catch (e) { oops(e); }
     api('GET', 'decide').then(d => { const n = d.waiting || 0; $('dbar').classList.toggle('hide', !n);
       $('dbarText').textContent = '🧾 ' + n + (n === 1 ? ' decision' : ' decisions') + ' waiting on you'; }).catch(() => {});
