@@ -2275,7 +2275,7 @@ function libraryBox(p, hooks) {
   charFold.addEventListener("toggle", () => { if (charFold.open && !shelfBox) { shelfBox = charShelf(p.id); charFold.append(shelfBox); } });
   const globalCast = h("details", { class: "libtoss", id: "libglobalcast" }, h("summary", {}, "🎭 Global cast — reuse a cast or make a new one"));
   globalCast.addEventListener("toggle", () => { if (globalCast.open && !globalCast.querySelector(".castpick")) globalCast.append(castPicker(p, hooks, { id: "libcastpick", importBtn: true })); }, { once: false });
-  const el = h("details", { class: "libfold", id: "wblib", open: !!store.get("libopen", false), ontoggle: e => store.set("libopen", e.target.open) }, sum, chips, castStrip, big, strip, none, tossBox, styleBox, charFold, globalCast, bdFold);
+  const el = h("details", { class: "libfold", id: "wblib", open: !!store.get("libopen2", true), ontoggle: e => store.set("libopen2", e.target.open) }, sum, chips, castStrip, big, strip, none, tossBox, styleBox, charFold, globalCast, bdFold);
   const url = f => `/preview/${p.id}/${encodeURI(f.path)}`;
   const isKind = (f, k) => k === "kept" ? !!keptN[f.path] : LIB_KIND(f.path) === k;
   const pl = libPlayer({ list: () => files.filter(f => !kind || isKind(f, kind)), cur: () => files.find(f => f.path === cur), open: f => open(f), kind: f => LIB_KIND(f.path), box: big });
