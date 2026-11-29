@@ -131,6 +131,15 @@
   .ready.mini .bar { height: 6px; }
   .ready.mini { flex-wrap: nowrap; }
   .ready.mini .btn.go { min-height: 40px; padding: 6px 10px; }
+  /* ✏ in a coach card on a phone (2026-11-29 touch test: plan panel + bar covered ~45 % of the screen, write-in hidden) —
+     fold the plan panel to one line and drop the starters/meter while the card has your tap; nothing is stored */
+  @media (max-width: 760px) {
+    body.incard .ready #readymiss, body.incard .ready #gates, body.incard .ready #pfl,
+    body.incard footer .starts, body.incard footer .meter { display: none !important; }
+    body.incard .ready .bar { height: 6px; }
+    body.incard .ready { flex-wrap: nowrap; }
+    body.incard .ready .btn.go { min-height: 40px; padding: 6px 10px; }
+  }
   body.chatonly footer .meter { display: none; }
   #readylbl { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
   #readylbl::after { content: " ▾"; color: var(--dim); }
@@ -521,6 +530,13 @@
     catch (e) { oops(e); } };
 
   /* ---------- thread ---------- */
+  const PHONE = window.matchMedia('(max-width: 760px)');
+  function inCard(e) {            /* phone: shrink the bottom bar, then keep the card (or its ✏ box) above it */
+    if (!PHONE.matches || document.body.classList.contains('incard')) return;
+    document.body.classList.add('incard');
+    const t = (e && e.target && e.target.closest && e.target.closest('.wr')) || (e && e.currentTarget);
+    setTimeout(() => { try { t && t.scrollIntoView({ block: 'nearest' }); } catch (x) {} }, 120);   /* after the footer ResizeObserver */
+  }
   function askCard(a) {          /* ❓ tap an option (⭐ = the AI's pick) or write your own */
     const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
     c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
@@ -537,6 +553,8 @@
     const fire = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(t); };
     go.onclick = fire; inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fire(); } });
     wr.append(inp, go); c.appendChild(wr);
+    c.addEventListener('pointerdown', inCard); c.addEventListener('focusin', inCard);
+    c.addEventListener('focusout', e => { if (!c.contains(e.relatedTarget)) setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('.askc')) document.body.classList.remove('incard'); }, 250); });
     return c;
   }
   /* 📁 Save it for me (Scott 2026-11-28): the coach said "mkdir … then save the .md there" — the Lab does it instead.

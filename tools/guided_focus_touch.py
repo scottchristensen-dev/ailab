@@ -61,6 +61,9 @@ def tap(sel: str, i: int = 0, label: str = "") -> bool:
     """Like guided_touch.tap, but waits until the element and Chrome's toolbar stop moving before measuring."""
     q = f"document.querySelectorAll({json.dumps(sel)})[{i}]"
     ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'center',behavior:'instant'}}); return 1}})()")
+    # center can still sit under a tall fixed footer (2026-11-29: plan panel open = ~45 % of the phone) — lift it clear
+    ev(f"(()=>{{const e={q}, ft=document.querySelector('footer'); if(!e||!ft||getComputedStyle(ft).position!=='fixed'||e.closest('footer')||e.closest('dialog[open]')) return 0;"
+       f" const b=e.getBoundingClientRect(), top=ft.getBoundingClientRect().y; const d=b.y+b.height+12-top; if(d>0) window.scrollBy(0,d); return d}})()")
     rect = f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio,innerHeight]}})()"
     last, top = None, None
     for _ in range(6):
