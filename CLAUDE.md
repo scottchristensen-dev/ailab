@@ -37,6 +37,10 @@ Never break this project. Respect the risk tier. Credentials stay in Vault —
 never plaintext. Log every task outcome. **Never `git add -A`** — stage named
 paths, one category per commit.
 
+**Handoffs live on gandalf** (Scott 2026-11-28): save every handoff as `~/<repo>/docs/HANDOFF_<YYYY-MM-DD>_<topic>.md` and commit it
+with the work — Cowork writes it through the device shell. A claude.ai Project copy (`claude/`) is optional; a Project-only
+handoff is invisible to Sessions, Survey, the Craft Book and Night Shift.
+
 **Reporting:** `~/hermes/docs/TOKEN_EFFICIENCY_STANDARD.md` governs verbosity in
 every project — no preamble, no narration, no closing summary, diffs not whole
 files, one-line status. It governs verbosity, never completeness.
