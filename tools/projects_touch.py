@@ -4,7 +4,7 @@
 Opens /projects in the phone's Chrome and taps for real (adb input tap): the wall draws cards with pictures, nothing
 wider than the screen, every target ≥ 44 px, text ≥ 17 px → tap the first card → the project page opens with ↩ Resume
 here first, sub-projects and the 🏁 Finish line (layout checked again) → tap "Whole project" → ← goes back to the wall
-→ Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
+→ 🔎 search 'harvest' (results, chips, layout) → Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
 Run on gandalf:   python3 ~/ailab/tools/projects_touch.py      Pictures: ~/hermes-data/_tmp/touch-projects/"""
 from __future__ import annotations
 
@@ -68,12 +68,26 @@ def main() -> int:
     tap("#back", 0, "← back to the wall")
     check("← goes back to the wall", wait_for("!document.getElementById('wall').classList.contains('hide')", 10))
 
+    ev("location.hash='find=harvest'; 1")                       # 🔎 M3 search everything (Enter in the box does the same)
+    check("search finds work", wait_for("!document.getElementById('findv').classList.contains('hide') && "
+                                        "document.querySelectorAll('#findv .card').length>0", 60),
+          ev("document.querySelector('#findv h2') && document.querySelector('#findv h2').textContent"))
+    wait_for(PICS, 15)
+    shot("02-search")
+    layout("search")
+    if ev("document.querySelectorAll('#findv .fchip').length") > 1:
+        tap("#findv .fchip", 1, "first project chip")
+        check("chip narrows to one project", wait_for("document.querySelectorAll('#findv .fchip.on').length===1 && "
+                                                      "!document.querySelectorAll('#findv .fchip')[0].classList.contains('on')", 45))
+    tap("#back", 0, "← back from search")
+    check("← leaves search", wait_for("document.getElementById('findv').classList.contains('hide')", 10))
+
     GT.cdp.goto(GT.URL, url_hint="8850")
     check("Guided has the 🗂 door", wait_for("!!document.querySelector('header a[href=\"/projects\"]')", 30))
     hd = ev("(()=>{const h=document.querySelector('header'), a=h.querySelector('a[href=\"/projects\"]').getBoundingClientRect(), t=document.getElementById('theme').getBoundingClientRect();"
             "return {sw:h.scrollWidth, cw:h.clientWidth, door:a.width, theme_right:t.right, iw:innerWidth}})()")
     check("Guided header fits (☀️ still on screen)", isinstance(hd, dict) and hd["sw"] <= hd["cw"] + 1 and hd["theme_right"] <= hd["iw"] and hd["door"] >= 44, hd)
-    shot("02-guided-header")
+    shot("03-guided-header")
     return GT.report()
 
 

@@ -89,6 +89,21 @@
   dialog::backdrop { background: rgba(0,0,0,.45); }
   dialog form { display: grid; gap: 10px; }
   .hide { display: none !important; }
+  /* 🔎 M3 search everything */
+  #findv { padding: 14px; display: grid; gap: 14px; max-width: 1800px; margin: 0 auto; }
+  .fchips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fchip { min-height: 44px; border-radius: 999px; padding: 6px 14px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .fchip.on { outline: 2px solid var(--accent); font-weight: 700; }
+  .mwall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .mt { display: grid; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; cursor: pointer; text-align: left; animation: rise .3s ease both; }
+  .mt img, .mt .ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--panel2); }
+  .mt .ph { display: grid; place-items: center; font-size: 2.4rem; }
+  .mt .c { font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code { font-family: ui-monospace, monospace; font-size: .9rem; word-break: break-word; }
+  .ptiles { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ptile { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; min-height: 60px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; text-align: left; }
+  .ptile img { width: 48px; height: 48px; border-radius: 12px; }
+  #bigpic img { max-width: 100%; border-radius: 10px; }
 
   @media (max-width: 1250px) { #page { grid-template-columns: 260px minmax(0, 1fr); } #right { grid-column: 1 / -1; position: static; max-height: none; grid-row: 1; } }
   @media (max-width: 860px) {
@@ -106,7 +121,7 @@
   <a class="ib" id="back" href="/guided" title="Back" aria-label="Back">←</a>
   <a class="ib" href="/" title="Lab home" aria-label="Lab home">⌂</a>
   <span class="title">🗂 Projects</span>
-  <input id="q" type="search" placeholder="Find a project, sub-project or thread…" aria-label="Find">
+  <input id="q" type="search" placeholder="Search everything — press Enter" aria-label="Search everything" enterkeyhint="search">
   <button class="ib" id="assignBtn" type="button" title="Assign a new project" aria-label="Assign a new project">＋</button>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">🌙</button>
 </header>
@@ -119,6 +134,8 @@
     <ul class="plain" id="unlist"></ul>
   </details>
 </section>
+
+<section id="findv" class="hide" aria-live="polite"></section>
 
 <section id="page" class="hide">
   <aside id="left">
@@ -137,6 +154,7 @@
 </section>
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<dialog id="bigpic"><form method="dialog" style="display:grid;gap:8px"><img id="bigimg" alt=""><div class="note" id="bigwhere"></div><button class="btn" value="close">✕ Close</button></form></dialog>
 <input type="file" id="picFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
 
 <script>
@@ -184,6 +202,8 @@
   function route() {
     const h = new URLSearchParams(location.hash.slice(1));
     CUR = { pid: h.get('p') || '', sid: h.get('s') || '' };
+    $('findv').classList.add('hide');
+    if (h.get('find')) { $('wall').classList.add('hide'); $('page').classList.add('hide'); $('back').href = '#'; $('q').value = h.get('find'); runFind(h.get('find'), h.get('fp') || ''); return; }
     if (CUR.pid) { $('wall').classList.add('hide'); $('page').classList.remove('hide'); $('back').href = '#'; loadPage(); }
     else { $('page').classList.add('hide'); $('wall').classList.remove('hide'); $('back').href = '/guided'; loadHome(); }
   }
@@ -228,6 +248,62 @@
     un.chats.slice(0, 15).forEach(ch => ul.append(chatItem(ch)));
   }
   $('q').oninput = () => { if (CUR.pid) drawPage(); else if (HOME) drawHome(); };
+  $('q').onkeydown = e => { if (e.key === 'Enter' && $('q').value.trim()) { e.preventDefault(); location.hash = 'find=' + encodeURIComponent($('q').value.trim()); } };
+
+  // ── 🔎 search everything (M3) ──
+  let FIND = null;
+  const thumb = path => '/api/guided/find/thumb?path=' + encodeURIComponent(path);
+  async function runFind(q, fp) {
+    const V = $('findv'); V.classList.remove('hide'); V.textContent = ''; V.append(el('p', 'note', '🔎 Looking everywhere for "' + q + '"…'));
+    try {
+      clear();
+      if (!HOME) HOME = await api('GET', 'projects').catch(() => null);
+      FIND = await api('GET', 'find?q=' + encodeURIComponent(q) + (fp ? '&project=' + encodeURIComponent(fp) : ''));
+      drawFind(q, fp);
+    } catch (e) { V.textContent = ''; oops(e); }
+  }
+  function section(title, n) { const c = el('div', 'card'); c.append(el('h2', null, title + ' (' + n + ')')); return c; }
+  function drawFind(q, fp) {
+    const V = $('findv'), F = FIND, n = F.counts || {}; V.textContent = '';
+    const total = Object.values(n).reduce((a, b) => a + b, 0);
+    V.append(el('h2', null, total ? `🔎 ${total} found for "${q}"` : `🔎 Nothing found for "${q}" — try fewer or other words`));
+    const chips = el('div', 'fchips');
+    const all = el('button', 'fchip' + (fp ? '' : ' on'), 'All'); all.type = 'button'; all.onclick = () => { location.hash = 'find=' + encodeURIComponent(q); };
+    chips.append(all);
+    (F.chips || []).forEach(c => { const b = el('button', 'fchip' + (fp === c.id ? ' on' : ''), c.icon + ' ' + c.label + ' · ' + c.n); b.type = 'button';
+      b.style.borderColor = c.style.colour; b.onclick = () => { location.hash = 'find=' + encodeURIComponent(q) + '&fp=' + c.id; }; chips.append(b); });
+    V.append(chips);
+    if (F.media.length) {
+      const c = section('🖼 Pictures, clips & sound', F.media.length), w = el('div', 'mwall');
+      F.media.forEach((m, i) => {
+        const t = el('button', 'mt'); t.type = 'button'; t.title = m.where; t.style.animationDelay = Math.min(i, 20) * 25 + 'ms';
+        if (m.kind === 'picture') { const im = el('img'); im.loading = 'lazy'; im.alt = m.title; im.src = thumb(m.path); t.append(im);
+          t.onclick = () => { $('bigimg').src = thumb(m.path); $('bigwhere').textContent = m.where; $('bigpic').showModal(); }; }
+        else { t.append(el('div', 'ph', m.kind === 'video' ? '🎞' : '🎵')); t.onclick = () => { $('bigimg').removeAttribute('src'); $('bigwhere').textContent = m.where + ' / ' + m.title; $('bigpic').showModal(); }; }
+        t.append(el('div', 'c', m.title)); w.append(t);
+      });
+      c.append(w); V.append(c);
+    }
+    if (F.projects.length) {
+      const c = section('🗂 Projects', F.projects.length), w = el('div', 'ptiles');
+      F.projects.forEach(p => { const b = el('button', 'ptile'); b.type = 'button'; const im = el('img'); im.alt = ''; im.src = pic(p.id, p.sub, p.pic_v);
+        const t = el('div'); t.append(el('div', null, p.icon + ' ' + p.label)); if (p.parent) t.append(el('div', 'note', 'in ' + p.parent));
+        b.append(im, t); b.onclick = () => { location.hash = 'p=' + p.id + (p.sub ? '&s=' + p.sub : ''); }; w.append(b); });
+      c.append(w); V.append(c);
+    }
+    if (F.threads.length) { const c = section('🧵 Work threads', F.threads.length), ul = el('ul', 'plain');
+      F.threads.forEach(t => ul.append(threadItem({ ...t, count: 0, waiting: [] }))); c.append(ul); V.append(c); }
+    if (F.chats.length) { const c = section('💬 Chats', F.chats.length), ul = el('ul', 'plain');
+      F.chats.forEach(ch => ul.append(chatItem(ch))); c.append(ul); V.append(c); }
+    if (F.docs.length) { const c = el('details', 'card'); c.open = F.docs.length <= 6; c.append(el('summary', null, '📄 Handoffs & plans (' + F.docs.length + ')'));
+      const ul = el('ul', 'plain'); F.docs.forEach(d => { const li = el('li', 'item'), a = el('div'); a.append(el('div', 't', d.title)); a.append(el('div', 's', d.repo + ' · ' + d.file));
+        a.append(el('div', 'note', '…' + d.snippet + '…')); const acts = el('div', 'acts');
+        if (d.thread) { const go = el('a', 'btn', '▶ Continue'); go.href = guided({ thread: d.thread, name: d.title }); acts.append(go); }
+        li.append(a, acts); ul.append(li); }); c.append(ul); V.append(c); }
+    if (F.code.length) { const c = el('details', 'card'); c.append(el('summary', null, '🧩 Code (' + F.code.length + ')'));
+      const ul = el('ul', 'plain'); F.code.forEach(x => { const li = el('li', 'item'), a = el('div'); a.append(el('div', 't code', x.repo + ' · ' + x.file + ':' + x.line));
+        a.append(el('div', 's code', x.text)); li.append(a, el('div')); ul.append(li); }); c.append(ul); V.append(c); }
+  }
 
   function threadItem(t) {
     const li = el('li', 'item'), a = el('div');

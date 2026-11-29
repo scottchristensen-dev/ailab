@@ -15,14 +15,14 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"find": 60, "projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline",
-        "projects", "projects/one", "projects/resume"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "projects", "projects/one", "projects/resume", "find"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
@@ -179,6 +179,29 @@ def project_pic(pid: str, sub: str = "") -> tuple[int, bytes, dict]:
     if ct == "image/svg+xml":
         hd["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"     # a drawn badge, never scripts
     return 200, data, hd
+
+
+def find_thumb(path: str) -> tuple[int, bytes, dict]:
+    """🔎 build #3 M3: a small picture of a media hit. Hermes checks the file sits under its media folders."""
+    if not path or len(path) > 1000 or "\x00" in path or not path.startswith("/"):
+        return 404, b"No such picture.", {}
+    try:
+        tok = _token()
+    except GuidedError as e:
+        return 503, str(e).encode(), {}
+    req = urllib.request.Request(f"{IRIS}/iris/chat/find/thumb?" + urllib.parse.urlencode({"path": path}), headers={"X-Iris-Token": tok})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=TIMEOUT_S) as r:                                      # noqa: S310 — loopback Iris
+            data = r.read(7_000_000)
+    except urllib.error.HTTPError as e:
+        return (404 if e.code == 404 else 502), b"No such picture.", {}
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return 502, b"Can't reach Iris.", {}
+    ct = next((v for m, v in PROJ_PIC.items() if data.startswith(m) and m != b"<svg"), "")
+    if not ct:
+        return 502, b"Not a picture.", {}
+    return 200, data, {"Content-Type": ct, "Cache-Control": "private, max-age=3600"}
 
 
 PICS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}   # 🎯 focus shots only

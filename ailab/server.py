@@ -1934,9 +1934,11 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path in ("/api/capture/recipes", "/api/capture/job"):   # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.listing if u.path.endswith("recipes") else CR.job)(app, q))
-            if u.path in ("/api/guided/media", "/api/guided/build/shot", "/api/guided/projects/pic"):   # 🎞 G5c · 🖼 M4 · 🗂 b3 M1
+            if u.path in ("/api/guided/media", "/api/guided/build/shot", "/api/guided/projects/pic", "/api/guided/find/thumb"):   # 🎞 · 🖼 · 🗂 · 🔎
                 from . import guided as GD                 # noqa: PLC0415
-                if u.path.endswith("/pic"):
+                if u.path.endswith("/thumb"):
+                    code_, body_, hd_ = GD.find_thumb(str((q.get("path") or [""])[0]))
+                elif u.path.endswith("/pic"):
                     code_, body_, hd_ = GD.project_pic(str((q.get("id") or [""])[0]), str((q.get("sub") or [""])[0]))
                 elif u.path.endswith("/shot"):
                     code_, body_, hd_ = GD.build_shot(str((q.get("bid") or [""])[0]), str((q.get("name") or [""])[0]))

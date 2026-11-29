@@ -52,3 +52,30 @@ def test_page_and_door_wired():
     assert 'href="/projects"' in (web / "guided.html").read_text()
     src = (Path(GD.__file__).parent / "server.py").read_text()
     assert 'u.path == "/projects"' in src and "GD.project_pic(" in src
+
+
+def test_find_route_and_thumbs(iris, monkeypatch):  # noqa: F811
+    """🔎 M3: search passes through; thumbnails only for absolute paths and only real raster pictures come back."""
+    assert GD.call("GET", "find", {"q": "teal sunset"})[1]["path"] == "/iris/chat/find?q=teal+sunset"
+    for bad in ("", "relative/x.png", "/a\x00b", "/" + "x" * 1001):
+        assert GD.find_thumb(bad)[0] == 404
+    monkeypatch.setattr(GD, "_token", lambda: "tok")
+
+    class R:
+        def __init__(self, data): self.data = data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=-1): return self.data
+
+    class Op:
+        def __init__(self, data): self.data = data
+        def open(self, req, timeout=0): return R(self.data)
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"\xff\xd8\xff\xe0jpeg"))
+    assert GD.find_thumb("/home/gandalf/hermes-data/images/a.jpg")[2]["Content-Type"] == "image/jpeg"
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<svg onload=x>"))
+    assert GD.find_thumb("/home/gandalf/hermes-data/images/a.svg")[0] == 502          # no SVG through the media door
+    page = (Path(GD.__file__).parent / "web" / "projects.html").read_text()
+    for bit in ("'/api/guided/find/thumb?path='", "api('GET', 'find?q='", "location.hash = 'find='", "🖼 Pictures, clips & sound",
+                "📄 Handoffs & plans", "🧩 Code", "id=\"bigpic\""):
+        assert bit in page, bit
+    assert '"/api/guided/find/thumb"' in (Path(GD.__file__).parent / "server.py").read_text()
