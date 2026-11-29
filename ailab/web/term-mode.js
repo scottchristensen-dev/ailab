@@ -24,7 +24,12 @@
  * v5 (F1–F6): one-row key bar (⋯ swaps the rest), wrapped code, one-line ok/no-output results, reload resumes a running
  * command, 🔧 read-only fix chips on a failure, ⚠ chips whose paths don't exist on gandalf.
  * v8 (2026-11-28 screenshots): box takes the row (▶ never wraps) · a sentence typed in ⌨️ mode asks "run or ask?" ·
- * exit 127 offers 💬 Send to <AI> instead · a finished result folds to one line (tap to open; typing folds it). */
+ * exit 127 offers 💬 Send to <AI> instead · a finished result folds to one line (tap to open; typing folds it).
+ * v11 (2026-11-28 aider screenshot) — TYPE INTO WHAT'S RUNNING: while a command runs (aider, a y/n prompt, python…),
+ * ▶ / Enter send the box to it as typed input instead of refusing; an empty box sends a bare Enter (takes the [default]).
+ * The box and ▶ say so. A program started some other way (by hand in the tab) is caught too: the server answers `busy`
+ * instead of typing a shell command into it, and the box switches to input mode until that program exits.
+ * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
   var CSS = '' +
@@ -33,7 +38,7 @@
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
     '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}.ht-strip[hidden]{display:none!important}' +
     '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys>button{flex:1 1 0!important;min-width:40px!important;padding:0 4px!important}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
-    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:40px;min-height:36px;font-size:15px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-boxon{min-width:0!important;flex:1 1 0!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ht-chip{min-height:36px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
+    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:40px;min-height:36px;font-size:15px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-feed{outline:2px solid #c8a85a!important;outline-offset:-2px}.ht-boxon{min-width:0!important;flex:1 1 0!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ht-chip{min-height:36px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
     '.ht-cmd{font:600 15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#d9c27a;word-break:break-all}' +
@@ -65,7 +70,7 @@
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function badge(m) {
-    if (m.status === 'running' && m.waiting) return el('span', 'ht-bad', '⌨️ waiting for typed input? ' + (m.secs || 0) + 's · tap ^C');  // Gate 2
+    if (m.status === 'running' && m.waiting) return el('span', 'ht-bad', '⌨️ waiting for your answer — type it + Enter (empty = Enter) · or ^C · ' + (m.secs || 0) + 's');  // Gate 2
     if (m.status === 'running') return el('span', 'ht-wait', '⏳ running ' + (m.secs || 0) + 's');
     if (m.status === 'left') return el('span', 'ht-wait', '… still in the chat tab');
     return m.rc === 0 ? el('span', 'ht-ok', '✅ ok · ' + (m.secs || 0) + 's') : el('span', 'ht-bad', '❌ exit ' + m.rc + ' · ' + (m.secs || 0) + 's');
@@ -156,9 +161,15 @@
     return d;
   }
 
+  /* the program a command line starts: `cd ~/x && export A=1 && aider --y` → aider */
+  function progName(c) {
+    var seg = String(c || '').split('\n')[0].split(/&&|;|\|\|/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^(cd|export|source|\.)\s/.test(s); });
+    var toks = (seg[seg.length - 1] || String(c || '')).split(/\s+/).filter(function (w) { return w && !/^\w+=/.test(w) && !/^(sudo|env|nohup|time|exec)$/.test(w); });
+    var p = (toks[0] || 'it').split('/').pop(); return p.length > 24 ? p.slice(0, 24) : p;
+  }
   function mount(o) {
     css();
-    var key = o.key || ('hermes.term.' + (o.source || 'chat')), on = false, pending = [], live = null, armed = '';
+    var key = o.key || ('hermes.term.' + (o.source || 'chat')), on = false, pending = [], live = null, foreign = '', armed = '';
     try { on = localStorage.getItem(key) === '1'; } catch (e) {}
     var place = o.box.getAttribute('placeholder') || '', sendText = o.send.textContent;
     o.send.setAttribute('data-ht-al', o.send.getAttribute('aria-label') || 'Send');
@@ -167,7 +178,7 @@
     async function call(method, path, body) {
       var r = await fetch(o.base + path, method === 'GET' ? { headers: hdr() } : { method: 'POST', headers: hdr(), body: JSON.stringify(body || {}) });
       var d = {}; try { d = await r.json(); } catch (e) {}
-      if (r.status === 428 || d.needs_confirm) return d;
+      if (r.status === 428 || d.needs_confirm || d.busy) return d;
       if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
       return d;
     }
@@ -186,7 +197,7 @@
     addKey(keys, '^C', 'ctrl-c', 'Stop it (Ctrl+C)'); addKey(keys, '↑', 'up', 'Up'); addKey(keys, '↓', 'down', 'Down'); addKey(keys, 'Tab', 'tab'); addKey(keys, 'Esc', 'esc');
     var lineBtn = el('button', '', '⏎'); lineBtn.type = 'button'; lineBtn.title = 'Answer a prompt (y/n, a password…) with the box, without starting a new command';
     lineBtn.setAttribute('aria-label', 'Answer a prompt with the box');
-    lineBtn.onclick = function () { var t = o.box.value; if (!t) return; call('POST', 'keys', { text: t }).then(function () { o.box.value = ''; if (live) poll(); }).catch(say); };
+    lineBtn.onclick = function () { sendInput(); };
     keys.appendChild(lineBtn);
     var moreBtn = el('button', '', '⋯'); moreBtn.type = 'button'; moreBtn.title = 'More keys, 📜 log, 👀 screen'; moreBtn.setAttribute('aria-label', 'More keys');
     moreBtn.onclick = function () { keys.hidden = true; more.hidden = false; }; keys.appendChild(moreBtn);
@@ -217,8 +228,11 @@
         if (on) { if (c.dataset.htHid == null) { c.dataset.htHid = c.style.display || ''; c.style.display = 'none'; } }
         else if (c.dataset.htHid != null) { c.style.display = c.dataset.htHid; delete c.dataset.htHid; }
       });
-      o.box.setAttribute('placeholder', on ? '$ command for gandalf' : place);
-      o.send.textContent = on ? '▶' : sendText; o.send.setAttribute('aria-label', on ? 'Run command' : (o.send.getAttribute('data-ht-al') || 'Send'));
+      var feed = on && !!(live || foreign), who = progName((live && live.cmd) || foreign);
+      o.box.setAttribute('placeholder', feed ? '⌨️ type to ' + who + ' — Enter sends it (empty = Enter)' : on ? '$ command for gandalf' : place);
+      o.send.textContent = feed ? '⏎' : on ? '▶' : sendText;
+      o.send.setAttribute('aria-label', feed ? 'Send the box to ' + who : on ? 'Run command' : (o.send.getAttribute('data-ht-al') || 'Send'));
+      o.box.classList.toggle('ht-feed', feed);
       o.box.setAttribute('autocapitalize', on ? 'off' : 'sentences'); o.box.setAttribute('autocorrect', on ? 'off' : 'on'); o.box.spellcheck = !on;
     }
     tog.onclick = function () { on = !on; try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {} hush(); paint(); o.box.focus(); };
@@ -238,7 +252,7 @@
     o.box.addEventListener('input', function () { if (on && o.box.value) runBox.querySelectorAll('details.ht-fold[open]').forEach(function (d) { d.open = false; }); });
     function poll() {}                                           /* waitDone() polls now; the keys keep calling this */
     function done(m) {
-      live = null;
+      setLive(null);
       if (!(o.chatId && o.chatId())) pending.push(m);   /* engine chats keep it on Hermes; other pages hand it over on next send */
       if (o.onDone) try { o.onDone(m); } catch (e) {}
     }
@@ -254,11 +268,12 @@
     /* Runs one command and resolves with the finished record (null = stopped: an error, or a risky one waiting for ⚠️). */
     async function runCmd(cmd, confirm) {
       cmd = String(cmd || '').trim(); if (!cmd) return null;
-      if (live) { say(new Error('Still running: ' + live.cmd + ' — wait, or tap ✋ ^C.')); return null; }
+      if (live || foreign) { say(new Error('Still running: ' + progName((live && live.cmd) || foreign) + ' — type your answer in the box + Enter, or tap ^C to stop it.')); return null; }
       if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
       o.send.disabled = true;
       try {
         var d = await call('POST', 'run', { cmd: cmd, id: (o.chatId && o.chatId()) || '', source: o.source || 'chat', confirm: !!confirm });
+        if (d.busy) { setForeign(d.now || 'a program'); say(new Error(d.error)); return null; }
         if (d.needs_confirm) {
           armed = cmd;
           var go = el('button', 'ht-act', '⚠️ Run it anyway'); go.type = 'button'; go.onclick = function () { hush(); if (o.box.value.trim() === cmd) o.box.value = ''; runCmd(cmd, true).then(function (m) { if (m && pendingQueue) pendingQueue(m); }); };
@@ -267,12 +282,31 @@
         }
         hush(); showRun(d);
         var m = d;
-        if (d.status === 'running') { live = d; o.send.disabled = false; m = await waitDone(d.rid); }
-        if (m) done(m); else live = null;
+        if (d.status === 'running') { setLive(d); o.send.disabled = false; m = await waitDone(d.rid); }
+        if (m) done(m); else setLive(null);
         return m;
-      } catch (e) { say(e); live = null; return null; } finally { o.send.disabled = false; }
+      } catch (e) { say(e); setLive(null); return null; } finally { o.send.disabled = false; }
     }
     var pendingQueue = null;
+    /* v11: typed input for whatever is running. Text → typed + Enter; empty → a bare Enter (accepts a [default]). */
+    function sendInput() {
+      var t = o.box.value;
+      if (t.indexOf('\n') >= 0) { say(new Error('One line at a time when typing into a running program.')); return; }
+      var body = t ? { text: t } : { key: 'enter' };
+      call('POST', 'keys', body).then(function () {
+        o.box.value = ''; o.box.dispatchEvent(new Event('input')); hush(); toast(t ? '⌨️ Sent to ' + progName((live && live.cmd) || foreign) : '⏎ Enter sent');
+        if (!live && foreign) setTimeout(checkForeign, 800);
+      }).catch(say);
+    }
+    function setLive(x) { live = x; paint(); }
+    function setForeign(p) { var was = foreign; foreign = p || ''; paint(); if (foreign && !was) setTimeout(checkForeign, 2000); }
+    /* a program started some other way (typed by hand in the tab): input mode until it exits */
+    function checkForeign() {
+      if (live) return;
+      call('GET', 'screen?lines=1').then(function (d) {
+        if (d.running && !live) { setForeign(d.now); setTimeout(checkForeign, 2000); } else if (!d.running) setForeign('');
+      }).catch(function () {});
+    }
     async function runAll(cmds, btn, keepGoing) {
       var fails = [];                                          /* v7: keepGoing = status sweep, a non-zero exit is an answer, not a stop */
       var rows = btn && btn._rows ? btn._rows : btn && btn.parentNode ? Array.prototype.slice.call(btn.parentNode.querySelectorAll('.ht-chipw')) : [];
@@ -302,6 +336,7 @@
       if (o.ask) o.ask(text); else { o.box.value = text; o.box.focus(); }
     }
     async function run(confirm, sure) {
+      if (live || foreign) { sendInput(); return; }              /* v11: something is running → the box is its keyboard */
       var cmd = (o.box.value || '').trim(); if (!cmd) return;
       if (!sure && !confirm && looksLikeRequest(cmd)) {
         var r1 = el('button', 'ht-act', '💬 Ask ' + (o.aiName || 'the AI')); r1.type = 'button'; r1.onclick = function () { askInstead(cmd); };
@@ -353,10 +388,11 @@
     function resume() {
       call('GET', 'log?limit=3').then(function (d) {
         var r = (d.rows || []).filter(function (x) { return x.status === 'running' && x.rid; })[0];
-        if (!r || live) return;
+        if (!r) { checkForeign(); return; }
+        if (live) return;
         if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
-        live = r; showRun(r); toast('⏳ Still running: ' + String(r.cmd).split('\n')[0].slice(0, 40));
-        waitDone(r.rid).then(function (m) { if (m) done(m); else live = null; });
+        setLive(r); showRun(r); toast('⏳ Still running: ' + String(r.cmd).split('\n')[0].slice(0, 40));
+        waitDone(r.rid).then(function (m) { if (m) done(m); else setLive(null); });
       }).catch(function () {});
     }
     var api = {
@@ -466,5 +502,5 @@
       });
     }).catch(function () {});
   }
-  window.HermesTerm = { risky: risky, looksLikeRequest: looksLikeRequest, mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
+  window.HermesTerm = { progName: progName, risky: risky, looksLikeRequest: looksLikeRequest, mount: mount, bubble: bubble, aiText: aiText, commands: commands, chips: chips, autoCopy: autoCopy, copy: copyText, pathsIn: pathsIn, chipRow: chipRow, checkPaths: checkPaths };
 })();
