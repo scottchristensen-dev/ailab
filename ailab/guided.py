@@ -22,13 +22,13 @@ GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline",
-        "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "threads/continue",
-         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [

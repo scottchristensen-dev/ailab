@@ -1625,11 +1625,13 @@
       tiers = t.tiers || []; cards = c.cards || []; recipes = r.recipes || []; drawRecipes();
       projects = f.projects || []; modes = f.modes || []; drawProjects(); drawModes(); drawPresets();
       const qp = new URLSearchParams(location.search);
-      const want = qp.get('chat'); if (qp.get('new') === '1') { await newChat(); }
+      const want = qp.get('chat'); if (qp.get('new') === '1') { await newChat();
+        if (qp.get('prefill') === '1') { try { const t = sessionStorage.getItem('guided.prefill'); if (t) { $('box').value = t; sessionStorage.removeItem('guided.prefill'); meterSoon(); } } catch (e) {} }   /* 💬 b3 M6 Talk about it */
+      }
       else if (want) { try { chat = { id: want }; store(KEY, want); await refresh(); loadPickup(); } catch (e) { await newChat(); } }
       else { const id = read(KEY); if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat(); }
       const wantThread = qp.get('thread');
-      if (want || qp.get('new') || wantThread) history.replaceState(null, '', location.pathname);
+      if (want || qp.get('new') || qp.get('prefill') || wantThread) history.replaceState(null, '', location.pathname);
       try {
         window.SIDEBAR = ChatSidebar.mount({
           app: 'lab',
