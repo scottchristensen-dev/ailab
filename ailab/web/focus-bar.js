@@ -13,7 +13,7 @@
     ".fbar .fb-list{display:grid;gap:4px;max-height:36vh;overflow-y:auto}" +
     ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:17px;color:var(--text);min-height:34px;padding:4px 10px;border-radius:10px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer;text-align:left;overflow-wrap:anywhere}" +
-    ".fbar .fb-chip{border-radius:999px;text-align:center}" +
+    ".fbar .fb-chip{border-radius:999px;text-align:center}" + "@media(max-width:999px){.fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{min-height:44px}.fbar select,.fbar input{min-height:44px}}" +
     ".fbar [aria-pressed=true]{border-color:var(--accent);background:var(--calm,var(--card));font-weight:600}" +
     ".fbar .fb-btn.pri{background:var(--accent);color:var(--accent-ink,var(--bg));border-color:var(--accent);font-weight:600;text-align:center}" +
     ".fbar .fb-row{display:flex;gap:6px;flex-wrap:wrap}.fbar .fb-row>*{flex:1 1 120px}" +

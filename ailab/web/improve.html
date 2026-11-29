@@ -30,6 +30,14 @@
   .projpill { display: inline-block; margin-left: 8px; padding: 2px 12px; border-radius: 999px; font-size: .9rem; font-weight: 700;
     letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
   .projpill[hidden] { display: none; }
+  @media (max-width: 999px) { .chip2 { min-height: 44px; } .title:has(#projpill:not([hidden])) .tname { display: none; }
+    header { padding-left: 58px; }   /* ☰ (fixed, top-left) was covering ← Back */
+    header { gap: 2px; padding-right: 6px; } header .ib { min-width: 40px; flex: 0 0 auto; }
+    header .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    header:has(#projpill:not([hidden])) { flex-wrap: wrap; row-gap: 4px; }
+    header:has(#projpill:not([hidden])) .title { order: 99; flex: 1 1 100%; margin-left: -50px; }
+    .projpill { display: block; text-align: center; border-radius: 8px; margin: 0; padding: 5px 12px; font-size: 1rem; }
+  }
   main { max-width: 1200px; margin: 0 auto; padding: 12px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .card, .note { grid-template-columns: minmax(0, 1fr); min-width: 0; }   /* a long tag must wrap, not widen the page (Argus 2026-11-25: 1226 px on a 393 px phone) */
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; }
@@ -152,7 +160,7 @@
 <header>
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
-  <span class="title">🛠 Improve the Lab <span id="projpill" class="projpill" hidden></span></span>
+  <span class="title"><span class="tname">🛠 Improve the Lab</span> <span id="projpill" class="projpill" hidden></span></span>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
@@ -245,7 +253,7 @@
     ".fbar .fb-list{display:grid;gap:4px;max-height:36vh;overflow-y:auto}" +
     ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:17px;color:var(--text);min-height:34px;padding:4px 10px;border-radius:10px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer;text-align:left;overflow-wrap:anywhere}" +
-    ".fbar .fb-chip{border-radius:999px;text-align:center}" +
+    ".fbar .fb-chip{border-radius:999px;text-align:center}" + "@media(max-width:999px){.fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{min-height:44px}.fbar select,.fbar input{min-height:44px}}" +
     ".fbar [aria-pressed=true]{border-color:var(--accent);background:var(--calm,var(--card));font-weight:600}" +
     ".fbar .fb-btn.pri{background:var(--accent);color:var(--accent-ink,var(--bg));border-color:var(--accent);font-weight:600;text-align:center}" +
     ".fbar .fb-row{display:flex;gap:6px;flex-wrap:wrap}.fbar .fb-row>*{flex:1 1 120px}" +

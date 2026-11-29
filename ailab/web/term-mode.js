@@ -58,7 +58,9 @@
     '.ht-chipw.ht-fail .ht-go{background:#4a2a2a;border-color:#e6a0a0;pointer-events:none;opacity:.6}' +
     '.ht-badge{flex:0 0 auto;min-width:32px;min-height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:10px;background:transparent;border:none;color:#e8dfc8}' +
     '.ht-chip.ht-bad{border-color:#b08d4a;background:#2a2418}' +
-    '.ht-fold>summary{list-style:none;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}.ht-fold>summary::-webkit-details-marker{display:none}.ht-fold>summary::after{content:"▾";margin-left:auto;opacity:.7}.ht-fold[open]>summary::after{content:"▴"}';
+    '.ht-fold>summary{list-style:none;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer}.ht-fold>summary::-webkit-details-marker{display:none}.ht-fold>summary::after{content:"▾";margin-left:auto;opacity:.7}.ht-fold[open]>summary::after{content:"▴"}' +
+    /* 📱 phone keeps 44 px touch targets; the compact 36 px sizes above are for desktop (2026-11-28) */
+    '@media(max-width:999px){.ht-keys button,.ht-act,.ht-go,.ht-chip,.ht-all,.ht-badge,.ht-mini,.ht-fold>summary,.ht-log summary{min-height:44px}.ht-tog{min-width:48px;min-height:48px}}';
 
   function css() { if (document.getElementById('htCss')) return; var s = document.createElement('style'); s.id = 'htCss'; s.textContent = CSS; document.head.appendChild(s); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }

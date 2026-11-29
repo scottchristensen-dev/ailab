@@ -228,6 +228,26 @@
     main { grid-template-columns: minmax(0, 1fr) 360px; }
     footer .in { padding-right: 400px; }
   }
+
+  /* 📱 phone (< 1000 px): touch-first — 44 px targets, project pill beats the page name, chat closer to the top */
+  @media (max-width: 999px) {
+    .btn, select, textarea, .alist button, .copy, details > summary, #readylbl, .askc .opt { min-height: 44px; }
+    .chip, .chip.small, .achip { min-height: 44px; }
+    .chips { flex-wrap: nowrap; } .chips select { flex: 1 1 0; min-width: 0; }
+    #tiersay { display: none; }
+    .title:has(#projpill:not([hidden])) .tname { display: none; }
+    header { padding-left: 58px; }   /* ☰ (fixed, top-left) was covering ← Back */
+    header { gap: 2px; padding-right: 6px; } header .ib { min-width: 40px; flex: 0 0 auto; }
+    header .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    header:has(#projpill:not([hidden])) { flex-wrap: wrap; row-gap: 4px; }
+    header:has(#projpill:not([hidden])) .title { order: 99; flex: 1 1 100%; margin-left: -50px; }
+    .projpill { display: block; text-align: center; border-radius: 8px; margin: 0; padding: 5px 12px; font-size: 1rem; }
+    footer .row textarea { min-height: 44px; }
+    #work:not(.open) > :not(h2) { display: none !important; }
+    #workh { cursor: pointer; display: flex; align-items: center; min-height: 44px; margin: -6px 0; }
+    #workh .fold { margin-left: auto; transition: transform .15s; } #work.open #workh .fold { transform: rotate(180deg); }
+  }
+  @media (min-width: 1000px) { #workh .fold { display: none; } }
   [hidden] { display: none !important; }
   .glow { box-shadow: 0 0 0 3px #c9a646; }   /* 📁 points at 🧾 Build prompt */
 </style>
@@ -236,7 +256,7 @@
 <header>
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
-  <span class="title">🧭 Guided <span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span></span>
+  <span class="title"><span class="tname">🧭 Guided</span> <span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span></span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
   <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
@@ -273,7 +293,7 @@
   </section>
 
   <section class="card" id="work" hidden>
-    <h2>📸 Working on</h2>
+    <h2 id="workh" role="button" tabindex="0" aria-expanded="false">📸 Working on <span class="fold">▾</span></h2>
     <div class="row"><input type="text" id="wurl" placeholder="http://127.0.0.1:…/page" aria-label="Page address on gandalf">
       <select id="wvp" aria-label="Phone or desktop size"><option value="phone">📱 Phone</option><option value="desktop">🖥 Desktop</option></select></div>
     <div class="row">
@@ -1125,6 +1145,14 @@
   }
   boot();
 })();
+</script>
+<script>
+  (function () { var h = document.getElementById('workh'), w = document.getElementById('work'); if (!h || !w) return;
+    function t() { var o = !w.classList.contains('open'); w.classList.toggle('open', o); h.setAttribute('aria-expanded', String(o)); }
+    h.addEventListener('click', t); h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t(); } });
+    /* a picture already taken = keep it open */
+    new MutationObserver(function () { var wr = document.getElementById('wwrap'); if (wr && !wr.hidden) w.classList.add('open'); })
+      .observe(document.getElementById('wwrap'), { attributes: true, attributeFilter: ['hidden'] }); })();
 </script>
 </body>
 </html>
