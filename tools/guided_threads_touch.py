@@ -61,10 +61,10 @@ def main() -> int:
     chips = "#cs-side .cs-filt .cs-chip"
     idx = lambda word: ev(f"[...document.querySelectorAll('{chips}')].findIndex(e=>e.textContent.includes('{word}'))")  # noqa: E731
     n_all = ev("document.querySelectorAll('#cs-side .cs-card').length")
-    tap(chips, idx("Waiting on you"), "⏳ Waiting on you chip")
+    tap(chips, idx("Waiting"), "⏳ Waiting on you chip")
     check("status chip filters", wait_for("(()=>{const p=[...document.querySelectorAll('#cs-side .cs-card .cs-pill')];"
           "return !!document.querySelector('#cs-side .cs-filt .cs-chip.on') && p.every(e=>e.textContent.includes('Waiting on you'))})()", 10))
-    tap(chips, idx("Waiting on you"), "⏳ chip off")
+    tap(chips, idx("Waiting"), "⏳ chip off")
     check("chip off shows all again", wait_for(f"document.querySelectorAll('#cs-side .cs-card').length>={n_all}", 10))
     tap(chips, idx("Threads"), "🧵 Threads chip")
     check("🧵 chip shows only threads", wait_for("(()=>{const c=[...document.querySelectorAll('#cs-side .cs-card')];"

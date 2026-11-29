@@ -37,7 +37,7 @@ def test_sidebar_runs_one_list_filters_timeline_status():
     assert r.returncode == 0, r.stderr[-2000:]
     o = json.loads(r.stdout.strip().splitlines()[-1])
     assert o["tabs"] == 0 and o["cards"] == 2 and o["first"].startswith("sessions?days=30")
-    assert o["statusChip"] and o["pills"] == ["⏳ Waiting on you", "🔨 Building"]
+    assert o["statusChip"] and o["noZero"] and o["pills"] == ["⏳ Waiting on you", "🔨 Building"]
     assert "status=Waiting%20on%20you" in o["statusCall"] and "kind=thread" in o["kindCall"]
     assert o["timelineCall"] == "session/timeline?id=20261129-aaaa" and o["events"] == 3 and o["phrase"]
     assert any("Status" in x for x in o["menu"]) and o["statusMenu"] == 6

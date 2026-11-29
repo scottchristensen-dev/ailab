@@ -39,8 +39,8 @@ const sb = window.ChatSidebar.mount({ app: "lab", get, post: (s, b) => { calls.p
 const side = document.getElementById("cs-side");
 const out = { tabs: side.all("cs-tab").length, cards: side.all("cs-card").length, first: calls[0] };
 const chip = txt => side.all("cs-chip").find(c => c.textContent.includes(txt));
-out.statusChip = !!chip("Waiting on you 1"); out.pills = side.all("cs-pill").map(p => p.textContent.trim());
-chip("Waiting on you").onclick(); out.statusCall = calls[calls.length - 1];
+out.statusChip = !!chip("Waiting 1"); out.noZero = !chip("Parked") && !chip("Done") && !chip("Planning"); out.pills = side.all("cs-pill").map(p => p.textContent.trim());
+chip("Waiting 1").onclick(); out.statusCall = calls[calls.length - 1];
 chip("🧵 Threads").onclick(); out.kindCall = calls[calls.length - 1];
 const cards = side.all("cs-card");
 cards[0].all("cs-btn")[0].onclick(); cards[0].all("cs-btn")[2].onclick();                          // thread: ▶ Continue, 🗺
@@ -54,7 +54,7 @@ menu.children.find(b => b.textContent.includes("Status")).onclick();
 const sm = document.getElementById("cs-menu"); out.statusMenu = sm.children.length;
 sm.children.find(b => b.textContent.includes("Parked")).onclick(); out.metaCall = calls.find(c => c.startsWith("POST meta"));
 out.hiddenWhileFiltered = !side.all("cs-more").some(b => b.textContent.includes("no name"));
-chip("Waiting on you").onclick(); chip("🧵 Threads").onclick();                                      // filters off again
+chip("Waiting 1").onclick(); chip("🧵 Threads").onclick();                                      // filters off again
 side.all("cs-more").find(b => b.textContent.includes("no name")).onclick();
 const tl = side.all("cs-more").find(b => b.textContent.includes("12 test chats hidden")); out.testsLine = !!tl;
 tl.onclick(); out.testsCall = calls[calls.length - 1];
