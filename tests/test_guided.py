@@ -245,3 +245,12 @@ def test_build_card_draws_step_pictures(tmp_path, monkeypatch):
     assert GD.build_shot("show-me-16b5", "abcdef1_after.png")[0] == 502     # only a real png goes to the page
     src = (Path(GD.__file__).parent / "server.py").read_text()
     assert '"/api/guided/build/shot"' in src and "GD.build_shot(" in src
+
+
+def test_buildcard_touch_script_seeds_a_safe_fake_build():
+    import ast
+    from pathlib import Path
+    src = (Path(GD.__file__).parents[1] / "tools" / "guided_buildcard_touch.py").read_text()
+    ast.parse(src)
+    assert '"slug": ""' in src and '"test": True' in src and 'c["test"] = True' in src      # no branch → Merge can't change code
+    assert "goBuild" not in src and "#gobuild" not in src                                   # never starts a build
