@@ -8,7 +8,7 @@ from tests.test_guided import SEEN, iris  # noqa: F401
 def test_project_routes_pass_through(iris):  # noqa: F811
     assert GD.call("GET", "projects")[0] == 200
     assert GD.call("GET", "projects/one", {"id": "erasmus"})[1]["path"] == "/iris/chat/projects/one?id=erasmus"
-    for sub in ("projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture"):
+    for sub in ("projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic"):
         assert GD.call("POST", sub, None, {"id": "x"})[0] == 200, sub
     assert GD.call("POST", "projects/delete", None, {})[0] == 404          # nothing removes a project from the Lab
     from ailab import server as S
@@ -46,7 +46,8 @@ def test_page_and_door_wired():
     page = (web / "projects.html").read_text()
     for bit in ("'/api/guided/projects/pic?id='", "api('GET', 'projects')", "projects/one?id=", "projects/place", "projects/finish",
                 "projects/picture", "projects/assign", "projects/sub", "↩ Resume here", "🏁 Finish line", "📥 Unsorted",
-                "prefers-reduced-motion", "localStorage.setItem('ailab.theme'"):
+                "prefers-reduced-motion", "localStorage.setItem('ailab.theme'",
+                "projects/autopic", "function watchPic(", "pic(p.id, '', p.pic_v)", "Icon made on gandalf"):
         assert bit in page, bit
     assert 'href="/projects"' in (web / "guided.html").read_text()
     src = (Path(GD.__file__).parent / "server.py").read_text()

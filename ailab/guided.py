@@ -28,7 +28,7 @@ POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/ap
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "threads/continue",
-         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic"}                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
