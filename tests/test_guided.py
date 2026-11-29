@@ -254,3 +254,14 @@ def test_buildcard_touch_script_seeds_a_safe_fake_build():
     ast.parse(src)
     assert '"slug": ""' in src and '"test": True' in src and 'c["test"] = True' in src      # no branch → Merge can't change code
     assert "goBuild" not in src and "#gobuild" not in src                                   # never starts a build
+
+
+def test_session_sheet_keeps_what_scott_typed():
+    """2026-11-29: a tag left in the box was dropped on Start; a late suggestion replaced tags already added."""
+    from pathlib import Path
+    page = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
+    for bit in ("const takeTag = () =>", "add.onblur = takeTag;", "go.onclick = async () => {\n        takeTag();",
+                "if (!touchedTags) tagv = (s.tags || []).slice(0, 8);", "if (!proj.value && s.project) proj.value = s.project;",
+                "if (!name.value.trim() && (s.title || s.name)) name.value = s.title || s.name;"):
+        assert bit in page, bit
+    assert "if (!name.value) fill({ ...s" not in page

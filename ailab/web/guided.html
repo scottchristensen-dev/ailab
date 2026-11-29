@@ -805,18 +805,24 @@
       card.append(nl, pl, stl, tl, err, row);
       let tagv = [];
       const drawTags = () => { tags.innerHTML = ''; tagv.forEach((t, i) => { const b = el('button', 'stag', '#' + t + ' ✕'); b.type = 'button';
-        b.setAttribute('aria-label', 'Remove tag ' + t); b.onclick = () => { tagv.splice(i, 1); drawTags(); }; tags.appendChild(b); }); };
+        b.setAttribute('aria-label', 'Remove tag ' + t); b.onclick = () => { tagv.splice(i, 1); touchedTags = true; drawTags(); }; tags.appendChild(b); }); };
       const fill = v => { if (v.title || v.name) name.value = v.title || v.name; if (v.project) proj.value = v.project;
         if (v.status) st.value = v.status; tagv = (v.tags || []).slice(0, 8); drawTags(); };
       fill({ project: (chat && chat.focus && chat.focus.project) || '', status: 'Planning', ...(cur || {}) });
-      add.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault();
-        const t = add.value.trim().toLowerCase().replace(/^#/, ''); if (t && !tagv.includes(t) && tagv.length < 8) { tagv.push(t); drawTags(); } add.value = ''; } };
+      /* a tag still sitting in the box counts — Start/Save and leaving the box take it too, commas split it
+         (2026-11-29: tags typed without Enter were dropped without a word) */
+      let touchedTags = false;
+      const takeTag = () => { add.value.split(',').forEach(x => { const t = x.trim().toLowerCase().replace(/^#/, '');
+        if (t && !tagv.includes(t) && tagv.length < 8) { tagv.push(t); touchedTags = true; } }); add.value = ''; drawTags(); };
+      add.onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); takeTag(); } };
+      add.onblur = takeTag;
       [name, proj].forEach(x => x.addEventListener('input', () => { err.textContent = ''; }));
       const close = ok => { ov.remove(); document.removeEventListener('keydown', esc); resolve(ok); };
       const esc = e => { if (e.key === 'Escape') close(false); };
       document.addEventListener('keydown', esc);
       no.onclick = () => close(false);
       go.onclick = async () => {
+        takeTag();
         const t = name.value.trim();
         if (!t) { err.textContent = 'Give the session a name first.'; name.focus(); return; }
         if (!proj.value) { err.textContent = 'Pick the project it belongs to.'; proj.focus(); return; }
@@ -832,7 +838,12 @@
       document.body.appendChild(ov); name.focus();
       if (!cur && text) {
         try { const s = await api('GET', 'session/suggest?text=' + encodeURIComponent(text) + '&project=' + encodeURIComponent(proj.value));
-          if (!name.value) fill({ ...s, status: st.value, project: proj.value || s.project });
+          /* the suggestion can land after he started typing: it only fills what he has not touched */
+          if (!name.value.trim() && (s.title || s.name)) name.value = s.title || s.name;
+          if (!proj.value && s.project) proj.value = s.project;
+          if (!touchedTags) tagv = (s.tags || []).slice(0, 8);
+          else (s.tags || []).forEach(x => { if (!tagv.includes(x) && tagv.length < 8) tagv.push(x); });
+          drawTags();
           note.textContent = s.by === 'gandalf' ? '✍ Suggested on gandalf — change anything.' : 'Suggested from your words — change anything.';
         } catch (e) { note.textContent = ''; name.value = name.value || text.slice(0, 64); }
       }
