@@ -54,7 +54,7 @@
       ".cs-row{display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-radius:10px;border:1px solid transparent;cursor:pointer;color:var(--text)}" +
       ".cs-row:hover{background:var(--panel2);border-color:var(--line)}" +
       ".cs-row .cs-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}" +
-      ".cs-row .cs-sub{font-size:.8rem;color:var(--dim);white-space:nowrap}" +
+      ".cs-row .cs-sub{font-size:.95rem;color:var(--dim);white-space:nowrap}" +
       ".cs-x{min-height:40px;min-width:40px;border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:1.1rem;border-radius:8px}" +
       ".cs-x:hover{background:var(--line)}" +
       ".cs-proj{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}" +
@@ -66,14 +66,14 @@
       ".cs-menu button:last-child{border-bottom:0}" +
       "#cs-side{width:min(300px,86vw)}" +
       ".cs-row{border-left:3px solid transparent}" +
-      ".cs-more{min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.9rem}" +
+      ".cs-more{min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.95rem}" +
       ".cs-head .cs-pn{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:1.05rem;border-radius:8px;padding:6px 10px;text-align:center}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
       "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +
       "#cs-side .cs-top{padding:8px}#cs-side .cs-scroll{gap:2px;padding:6px}" +
-      ".cs-row{min-height:34px;padding:3px 8px;gap:6px}.cs-row .cs-t{font-size:.92rem}.cs-x{min-height:28px;min-width:28px;font-size:1rem}" +
-      ".cs-chip{min-height:30px;padding:3px 10px;font-size:.88rem}.cs-btn,#cs-q{min-height:36px;padding:5px 10px;font-size:.95rem}" +
-      ".cs-h{font-size:.78rem;margin:6px 4px 1px}.cs-more{min-height:30px;font-size:.82rem}.cs-head{padding:8px;gap:6px}}";
+      ".cs-row{min-height:34px;padding:3px 8px;gap:6px}.cs-row .cs-t{font-size:.95rem}.cs-x{min-height:28px;min-width:28px;font-size:1rem}" +
+      ".cs-chip{min-height:30px;padding:3px 10px;font-size:.95rem}.cs-btn,#cs-q{min-height:36px;padding:5px 10px;font-size:.95rem}" +
+      ".cs-h{font-size:.95rem;margin:6px 4px 1px}.cs-more{min-height:30px;font-size:.95rem}.cs-head{padding:8px;gap:6px}}";
     document.head.appendChild(s);
   }
 

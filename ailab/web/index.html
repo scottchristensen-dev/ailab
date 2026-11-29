@@ -68,11 +68,11 @@
   .captools .opt[aria-pressed=true] { outline: 3px solid var(--accent, var(--ok)); outline-offset: 1px; font-weight: 650; }
   .captools input[type=text] { min-height: 44px; font-size: 17px; width: 100%; box-sizing: border-box; }
   .captools .ba img, .captools .ba video { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 10px; background: #000; }
-  .libtile .lrate { position: absolute; left: 4px; bottom: 4px; background: rgba(13,21,32,.85); color: #e8dfc8; border-radius: 8px; padding: 0 5px; font-size: 14px; }
+  .libtile .lrate { position: absolute; left: 4px; bottom: 4px; background: rgba(13,21,32,.85); color: #e8dfc8; border-radius: 8px; padding: 0 5px; font-size: 15px; }
   @media (max-width: 600px) { .verdict .ba2 { grid-template-columns: 1fr; } .star { min-width: 44px; } }
   .srcstrip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; font-size: 17px; }
   .chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 999px;
-    background: var(--panel2); border: 1px solid var(--line); font-size: .85rem; white-space: nowrap; }
+    background: var(--panel2); border: 1px solid var(--line); font-size: .95rem; white-space: nowrap; }
   .spend .bar { width: 46px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .spend .bar i { display: block; height: 100%; background: var(--ok); width: 0; }
 
@@ -83,14 +83,14 @@
   .proj { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--panel);
     border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
   .proj select { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; min-width: 10rem; }
-  .lock { font-size: .85rem; color: var(--dim); }
+  .lock { font-size: .95rem; color: var(--dim); }
   .paths { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--gap); }
   .path { position: relative; text-align: left; background: var(--panel); border: 1px solid var(--line);
     border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
   .path:hover, .path:focus-visible { border-color: var(--accent); outline: none; }
   .path .sym { font-size: 2rem; line-height: 1; }
   .path .name { font-weight: 650; }
-  .path .st { font-size: .8rem; color: var(--dim); margin-top: auto; }
+  .path .st { font-size: .95rem; color: var(--dim); margin-top: auto; }
   .path.off { opacity: .78; }
   .path.off .sym { filter: grayscale(.6); }
 
@@ -110,14 +110,14 @@
   .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px; min-height: 30vh; }
   .msg { max-width: 85%; padding: 10px 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; word-wrap: break-word; }
   .msg.me { align-self: flex-end; background: var(--me); }
-  .msg .meta { display: block; margin-top: 6px; font-size: .78rem; color: var(--dim); }
+  .msg .meta { display: block; margin-top: 6px; font-size: .95rem; color: var(--dim); }
   .msg.err { border-color: var(--warn); }
   .composer { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 0; background: var(--bg); padding-top: 6px; }
   .composer textarea { flex: 1; min-height: 52px; max-height: 40vh; resize: vertical; border-radius: var(--r);
     border: 1px solid var(--line); background: var(--panel); padding: 10px 12px; }
   .send { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--r); height: 52px; min-width: 56px; font-size: 1.3rem; }
   .send:disabled { opacity: .5; cursor: default; }
-  .saved { font-size: .78rem; color: var(--dim); min-height: 1em; }
+  .saved { font-size: .95rem; color: var(--dim); min-height: 1em; }
 
   dialog { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--text); max-width: 92vw; }
   dialog { padding: 0; } dialog > form { padding: 16px; }   /* padding on the form, so a tap inside the box never counts as "outside" */
@@ -126,18 +126,18 @@
   .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
   /* ⚙️ Settings → 🔑 Keys (2026-11-23) */
   .hint { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--calm, var(--panel2)); font-size: .95rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .legend { font-size: .9rem; color: var(--dim); flex-basis: 100%; } .legend summary { cursor: pointer; }
+  .legend { font-size: .95rem; color: var(--dim); flex-basis: 100%; } .legend summary { cursor: pointer; }
   .keys { max-width: 760px; margin: 0 auto; min-width: 0; overflow-wrap: anywhere; }
   /* 2026-11-24 Argus touch test: long model names widened the phone page to 658 px; controls were 39–42 px tall */
   .keys .picker select { flex: 1 1 100%; width: 100%; min-width: 0; text-overflow: ellipsis; }
   .keys .btn, .keys select, .keys input[type=text], .keys input[type=search], .keys summary, .keys .ib { min-height: 44px; }
   .keys .ib { min-width: 44px; }
   .keyrow { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); margin: 10px 0; background: var(--panel); }
-  .keyrow .st { font-size: .92rem; color: var(--dim); }
+  .keyrow .st { font-size: .95rem; color: var(--dim); }
   .keyrow input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: inherit; padding: 8px 10px; font: inherit; }
   .keyrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .keyrow .btn { min-height: 44px; }
-  .keyrow .msg { grid-column: 1 / -1; font-size: .92rem; min-height: 1.2em; }
+  .keyrow .msg { grid-column: 1 / -1; font-size: .95rem; min-height: 1.2em; }
   @media (max-width: 640px) { .keyrow { grid-template-columns: 1fr; } .keyrow .acts { justify-content: flex-start; } }
   .btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 8px 14px; }
   a.btn { color: inherit; text-decoration: none; display: inline-block; }
@@ -159,7 +159,7 @@
   .pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; background: var(--panel);
     border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
   .bar2 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .tab { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 6px 10px; font-size: .9rem; }
+  .tab { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 6px 10px; font-size: .95rem; }
   .tab[aria-pressed="true"] { border-color: var(--accent); font-weight: 650; }
   .tab .dot { color: var(--warn); }
   .code { flex: 1; min-height: 40vh; width: 100%; resize: vertical; border-radius: 10px; border: 1px solid var(--line);
@@ -167,12 +167,12 @@
   .pvpane { min-height: 0; }
   .pane a.ib { color: inherit; display: inline-grid; place-items: center; text-decoration: none; }
   .frame { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: 0; }
-  .note { font-size: .82rem; color: var(--dim); min-height: 1.2em; }
+  .note { font-size: .95rem; color: var(--dim); min-height: 1.2em; }
   /* 2026-11-24 Hermes app library: "Not ready" = muted brick red, always with the word */
   .notready { display: inline-block; padding: 1px 9px; border-radius: 999px; background: #3a2420; color: #e0a497; border: 1px solid #6b3c33; }
   [data-theme="light"] .notready { background: #f3e3df; color: #9a4b3d; border-color: #d9b3aa; }
   #pvsave { margin-left: auto; }
-  .warnbox { background: var(--calm); border-radius: 10px; padding: 8px 10px; font-size: .9rem; }
+  .warnbox { background: var(--calm); border-radius: 10px; padding: 8px 10px; font-size: .95rem; }
   @media (max-width: 760px) {
     .split { grid-template-columns: 1fr; height: auto; }
     .pvpane { order: -1; position: sticky; top: 52px; height: 46dvh; z-index: 2; }   /* preview stays in view above the code */
@@ -189,9 +189,9 @@
   .steps { display: flex; flex-direction: column; gap: 8px; }
   .step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; }
   .step .hd { display: flex; gap: 8px; align-items: baseline; }
-  .step .n { color: var(--dim); font-size: .8rem; min-width: 1.6em; }
-  .step .why { color: var(--dim); font-size: .9rem; }
-  .step pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-size: .82rem; max-height: 40vh; overflow: auto; }
+  .step .n { color: var(--dim); font-size: .95rem; min-width: 1.6em; }
+  .step .why { color: var(--dim); font-size: .95rem; }
+  .step pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; font-size: .95rem; max-height: 40vh; overflow: auto; }
   .step.held { border-color: var(--warn); }
   .step .hd b { flex-shrink: 0; }
   .step .hd > span:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -226,17 +226,17 @@
   .panebar { display: flex; align-items: center; gap: 4px; }
   .panebar h2 { flex: 1; }
   /* 2026-11-23 clarity pass: one plain line under each pane title; ⤢ enlarge for the big text boxes */
-  .panesub { margin: -2px 0 6px; font-size: .92rem; color: var(--dim); }
+  .panesub { margin: -2px 0 6px; font-size: .95rem; color: var(--dim); }
   .boxwrap { position: relative; display: flex; flex-direction: column; min-height: 0; }
   .boxwrap > textarea { flex: 1; resize: vertical; padding-right: 48px; }
-  .boxwrap > .grow { position: absolute; top: 6px; right: 6px; z-index: 2; min-width: 40px; min-height: 40px; }
+  .boxwrap > .grow { position: absolute; top: 6px; right: 6px; z-index: 2; min-width: 44px; min-height: 44px; }
   .boxwrap.big { position: fixed; inset: 4vh 4vw; z-index: 60; background: var(--panel); border: 2px solid var(--accent); border-radius: var(--r);
     padding: 12px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
   .boxwrap.big > textarea { height: 100% !important; min-height: 0 !important; max-height: none; resize: none; font-size: 1.05rem; }
   .filesed > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 650; }
   .filesed[open] { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
   .waitnone { color: var(--dim); font-size: .95rem; margin: 4px 0 10px; }
-  .panebar .ib { min-width: 36px; min-height: 36px; opacity: .7; }
+  .panebar .ib { min-width: 44px; min-height: 44px; opacity: .7; }
   .panebar .ib:hover, .panebar .ib:focus-visible { opacity: 1; }
   .wb > .pane { overflow: auto; min-width: 0; }
   .wb select, .wb textarea { max-width: 100%; min-width: 0; }
@@ -257,7 +257,7 @@
   .chg { border: 1px solid var(--warn); border-radius: 10px; padding: 8px 10px; background: var(--bg); }
   .chg .hd { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .chg .hd b { overflow-wrap: anywhere; }
-  .diff { margin: 6px 0; padding: 8px; border-radius: 8px; background: var(--panel2); font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  .diff { margin: 6px 0; padding: 8px; border-radius: 8px; background: var(--panel2); font: 15px/1.45 ui-monospace, Menlo, Consolas, monospace;
     white-space: pre-wrap; word-break: break-word; max-height: 38vh; overflow: auto; }
   .diff .add { color: var(--ok); } .diff .del { color: var(--bad); } .diff .hunk { color: var(--dim); }
   .chg input { padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); max-width: 9rem; }
@@ -299,7 +299,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .qitem { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); }
   .qitem .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .qitem .opts .btn { min-height: 44px; } .qitem .opts .btn[aria-pressed=true] { outline: 3px solid var(--accent, var(--ok)); outline-offset: 1px; }
-  .qitem .rec { color: var(--dim); font-size: .92rem; margin-top: 6px; }
+  .qitem .rec { color: var(--dim); font-size: .95rem; margin-top: 6px; }
   .planlist { margin: 0; padding-left: 1.4em; } .planlist li { padding: 3px 0; }
   /* 2026-11-24 Argus touch test: plan Go / Later / Send change were 42 px */
   #askdlg .btn, #askdlg input[type=text] { min-height: 44px; } .planlist li { overflow-wrap: anywhere; }
@@ -309,7 +309,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
     border: 1px solid var(--line); background: var(--panel2); }
   .stagebox .si { font-size: 1.7rem; line-height: 1; }
   .stagebox .st { font-size: 1.08rem; font-weight: 600; }
-  .stagebox .sm { font-size: .92rem; color: var(--dim); margin-top: 2px; }
+  .stagebox .sm { font-size: .95rem; color: var(--dim); margin-top: 2px; }
   .stagebox.busy { border-color: var(--accent); }
   .stagebox.busy .si { animation: stagepulse 1.6s ease-in-out infinite; }
   @keyframes stagepulse { 50% { transform: scale(1.12); opacity: .75; } }
@@ -361,15 +361,15 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .pics { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
   .pics figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
   .pics img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); }
-  .pics figcaption { font-size: .92rem; color: var(--dim); }
+  .pics figcaption { font-size: .95rem; color: var(--dim); }
   .picchange { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .picchange input { flex: 1 1 14rem; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: inherit; padding: 8px 10px; }
   .docview { white-space: pre-wrap; max-height: 60vh; overflow: auto; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); font-size: 1rem; }
   /* 🧩 creation type chips (2026-11-24): tap any number; ⭐ = the Lab's guess from your words */
   /* 🎨 picture Looks (2026-11-24) — one line under the idea box + a sheet */
   .lookrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
-  .lookrow .tlead { font-size: .9rem; color: var(--dim); margin-right: 2px; }
-  .lchip { min-height: 36px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: .92rem; cursor: pointer; }
+  .lookrow .tlead { font-size: .95rem; color: var(--dim); margin-right: 2px; }
+  .lchip { min-height: 44px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: .95rem; cursor: pointer; }
   .lookbtn { min-height: 44px; }
   .lookwarn { color: var(--dim); }
   dialog.lookdlg { width: min(680px, 96vw); max-height: 88vh; }
@@ -383,9 +383,9 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .tlrow { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 6px; align-items: center; min-height: 54px; }
   .tlname { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tllane { position: relative; height: 50px; background: var(--calm); border-radius: 8px; min-width: 240px; }
-  .tlruler .tllane { height: 22px; background: none; } .tltick { position: absolute; font-size: .8rem; color: var(--dim); transform: translateX(-50%); }
+  .tlruler .tllane { height: 22px; background: none; } .tltick { position: absolute; font-size: .95rem; color: var(--dim); transform: translateX(-50%); }
   .tlblk { position: absolute; top: 3px; bottom: 3px; background: var(--me); border: 1px solid var(--accent); border-radius: 8px; color: var(--text);
-    display: flex; align-items: center; padding: 0 14px 0 6px; overflow: hidden; white-space: nowrap; font-size: .9rem; touch-action: pan-y; cursor: grab; min-width: 28px; }   /* Argus 2026-11-26: a vertical swipe on a block scrolls the sheet (was: opened its menu) */
+    display: flex; align-items: center; padding: 0 14px 0 6px; overflow: hidden; white-space: nowrap; font-size: .95rem; touch-action: pan-y; cursor: grab; min-width: 28px; }   /* Argus 2026-11-26: a vertical swipe on a block scrolls the sheet (was: opened its menu) */
   .tlblk.cam { border-style: dashed; background: var(--panel2); }
   .tlgrip { position: absolute; right: 0; top: 0; bottom: 0; width: 14px; cursor: ew-resize; background: var(--accent); opacity: .5; border-radius: 0 7px 7px 0; }
   dialog.tldlg { width: min(900px, 98vw); }
@@ -395,7 +395,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .lookhead { display: flex; justify-content: space-between; align-items: center; } .lookhead h3 { margin: 0; }
   .lookdlg input[type=search], .lookdlg input[type=text], .lookdlg select { min-height: 44px; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg, var(--panel)); color: var(--text); }
   .looktabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-  .looktab { flex: none; min-height: 44px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: .92rem; cursor: pointer; white-space: nowrap; }
+  .looktab { flex: none; min-height: 44px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: .95rem; cursor: pointer; white-space: nowrap; }
   .looktab.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
   .lookchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .lookchips .tchip.more2 { background: none; border-style: dashed; }
@@ -411,11 +411,11 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .lookpicked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-top: 1px solid var(--line); padding-top: 8px; }
   .looksaved select { flex: 1 1 200px; min-width: 0; } .looksaved input[type=text] { flex: 1 1 140px; min-width: 0; }
   .typerow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .typerow .tlead { font-size: .9rem; color: var(--dim); margin-right: 2px; }
+  .typerow .tlead { font-size: .95rem; color: var(--dim); margin-right: 2px; }
   .tchip { min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
     background: var(--panel2); color: inherit; font-size: .95rem; display: inline-flex; gap: 4px; align-items: center; }
   .tchip.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
-  .tchip.reset { background: none; border-style: dashed; font-size: .88rem; }
+  .tchip.reset { background: none; border-style: dashed; font-size: .95rem; }
   /* Argus 2026-11-24: 9 chips = 4 rows (194 px) pushed ▶ Start off a 722 px phone screen → phones show the picked chips + ▾ All types */
   .tchip.more { display: none; background: none; border-style: dashed; }
   @media (max-width: 640px) {
@@ -433,7 +433,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
     .picker .legend summary { min-height: 44px; display: flex; align-items: center; }
     .picker .legend > label { white-space: normal; }
   }
-  .drawer pre { white-space: pre-wrap; word-break: break-word; font-size: .82rem; max-height: 30vh; overflow: auto; margin: 6px 0 0; }
+  .drawer pre { white-space: pre-wrap; word-break: break-word; font-size: .95rem; max-height: 30vh; overflow: auto; margin: 6px 0 0; }
   .wbtools .btn.off { opacity: .6; }
   @media (max-width: 980px) {
     .title { display: none; }
@@ -489,7 +489,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .optfold > summary, .detfold > summary, .madefold > summary, .libfold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 650; }
   .optfold > summary::before, .detfold > summary::before, .madefold > summary::before, .libfold > summary::before { content: "▸"; color: var(--dim); }
   .optfold[open] > summary::before, .detfold[open] > summary::before, .madefold[open] > summary::before, .libfold[open] > summary::before { content: "▾"; }
-  .optfold .optnow { font-weight: 400; color: var(--dim); font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .optfold .optnow { font-weight: 400; color: var(--dim); font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .optfold[open], .detfold[open], .libfold[open] { display: flex; flex-direction: column; gap: 8px; }
   .starters { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px dashed var(--line); border-radius: 12px; }
   .starters h3 { margin: 0; font-size: 1rem; }
@@ -498,12 +498,12 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .stagex { display: flex; flex-direction: column; gap: 10px; }
   .improve { display: flex; flex-direction: column; gap: 8px; }
   .impcard { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
-  .impmine { color: var(--dim); font-size: .92rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
+  .impmine { color: var(--dim); font-size: .95rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
   .wbagent .impcard textarea { min-height: 140px; }
   .libstrip { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .libtile { position: relative; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); overflow: hidden; padding: 0; cursor: pointer; display: grid; place-items: center; color: inherit; font-size: 1.1rem; min-width: 0; }
   .libtile img, .libtile video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-  .libtile .lk { position: absolute; left: 4px; top: 4px; font-size: .85rem; background: var(--panel); border-radius: 6px; padding: 0 4px; }
+  .libtile .lk { position: absolute; left: 4px; top: 4px; font-size: .95rem; background: var(--panel); border-radius: 6px; padding: 0 4px; }
   .libtile .ln { font-size: .72rem; padding: 22px 6px 4px; overflow-wrap: anywhere; text-align: left; align-self: start; }
   .libtile.on { outline: 3px solid var(--accent); }
   .libbig { display: flex; flex-direction: column; gap: 8px; }
@@ -514,7 +514,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .libbig:fullscreen img, .libbig:fullscreen video { max-height: 82vh; }
   .libbig pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; margin: 0; }
   .starters[hidden], .finishbar[hidden], .impcard[hidden], .libbig[hidden], .finishbar [hidden] { display: none; }
-  .libtile .lkept { position: absolute; right: 4px; top: 4px; font-size: .8rem; font-weight: 650; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 0 5px; }
+  .libtile .lkept { position: absolute; right: 4px; top: 4px; font-size: .95rem; font-weight: 650; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 0 5px; }
   .libtoss { display: flex; flex-direction: column; gap: 6px; }
   .libcmp { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .libcmp figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -547,7 +547,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
     background: var(--panel2); color: inherit; font: inherit; font-size: 1.1rem; text-align: left; cursor: pointer; }
   .wbig.pri { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 650; }
   .wbig .wi { font-size: 1.8rem; }
-  .wbig .ws { display: block; font-size: .88rem; opacity: .8; font-weight: 400; }
+  .wbig .ws { display: block; font-size: .95rem; opacity: .8; font-weight: 400; }
   .wplist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .wplist .wbig { min-height: 56px; font-size: 1rem; }
   .liball { display: flex; flex-direction: column; gap: 10px; }
@@ -560,6 +560,9 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   /* 📖 Story checkboxes (Argus 2026-11-25: 16 px box in a 20 px row — under the 44 px finger target) */
   .storybox .chk { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 17px; cursor: pointer; }
   .storybox .chk input[type=checkbox] { width: 24px; height: 24px; margin: 0; }
+
+  /* readability pass 2026-11-28: 44px touch floor */
+  button,select,summary{min-height:44px}
 </style>
 </head>
 <body>
