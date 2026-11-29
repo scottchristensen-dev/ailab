@@ -115,6 +115,7 @@
     cursor: pointer; display: flex; gap: 8px; align-items: center; }
   .askc .opt .k { font-weight: 700; min-width: 1.4em; color: var(--dim); }
   .askc .opt.pick { border-color: var(--accent); background: var(--calm); font-weight: 600; }
+  .askc .opt.dunno { background: transparent; border-style: dashed; color: var(--dim); font-weight: 400; }   /* 🤷 = the way out, not an answer */
   .askc .opt:disabled { opacity: .55; }
   .askc .wr { display: flex; gap: 6px; }
   .askc .opt { flex-wrap: wrap; }
@@ -476,7 +477,7 @@
     const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
     c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
     const os = el('div', 'opts');
-    for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' pick' : '')); b.type = 'button';
+    for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' pick' : '') + (o.dunno || /^🤷/.test(o.label || '') ? ' dunno' : '')); b.type = 'button';
       b.append(el('span', 'k', o.n + '.'), el('span', '', o.label + (o.rec ? '  ⭐' : '')));
       if (o.rec && o.why) b.appendChild(el('span', 'why', '↳ ' + o.why));
       b.onclick = () => { c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(`${o.n}. ${o.label}`); };
