@@ -29,9 +29,20 @@
  * ▶ / Enter send the box to it as typed input instead of refusing; an empty box sends a bare Enter (takes the [default]).
  * The box and ▶ say so. A program started some other way (by hand in the tab) is caught too: the server answers `busy`
  * instead of typing a shell command into it, and the box switches to input mode until that program exits.
+ * v12 (2026-11-28 `sh` screenshot) — NOTHING RUNS FOREVER: chips and Run all are watched — waiting for typing, or
+ * 90 s with no new output → ^C (then ^D for a shell that ignores ^C), marked ⏱; in-order stops, keep-going moves on.
+ * No chips for a bare program (`sh`, `python3`, `aider`…), a stdin reader with no file (`wc -l`), or a flag missing
+ * its value (`git switch -c`). An open tab running older code than the server says 🔄 reload instead of running.
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
+  var HT_VER = 12, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
+  /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
+  function stale() {
+    return fetch(HT_SRC + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) { var m = /HT_VER = (\d+)/.exec(t); return !!m && +m[1] > HT_VER; }).catch(function () { return false; });
+  }
   var CSS = '' +
     '.ht-tog{min-width:40px;min-height:40px;font-size:18px;border-radius:12px;border:1px solid var(--line,#3a4656);background:var(--card,#16212e);color:inherit;cursor:pointer}' +
     '.ht-tog[aria-pressed="true"]{background:#2f4a3a;border-color:#7fb08f;color:#e8f3ea}' +
@@ -256,18 +267,37 @@
       if (!(o.chatId && o.chatId())) pending.push(m);   /* engine chats keep it on Hermes; other pages hand it over on next send */
       if (o.onDone) try { o.onDone(m); } catch (e) {}
     }
-    function waitDone(rid) {
+    /* v12: guard = a chip / Run all run — waiting for typing, or HT_SILENT_MS with no new output → ^C, +5 s ^D, +20 s give up */
+    function waitDone(rid, guard) {
+      var lastOut = null, lastT = Date.now(), stopT = 0, why = '', sentD = false;
       return new Promise(function (res) {
         (function tick() {
           call('GET', 'peek?rid=' + encodeURIComponent(rid)).then(function (m) {
-            showRun(m); if (m.status === 'running') setTimeout(tick, 1000); else res(m);
+            showRun(m);
+            if (m.status !== 'running') { if (stopT) { m.stopped = why; toast('⏱ Stopped: ' + why); } res(m); return; }
+            var now = Date.now();
+            if (m.out !== lastOut) { lastOut = m.out; lastT = now; }
+            if (guard && !stopT && (m.waiting || now - lastT >= HT_SILENT_MS)) {
+              why = m.waiting ? 'it sat waiting for typing' : 'no output for ' + Math.round(HT_SILENT_MS / 1000) + ' s';
+              stopT = now; call('POST', 'keys', { key: 'ctrl-c' }).catch(function () {});
+              toast('⏱ ' + why + ' — sent ^C');
+            } else if (stopT && !sentD && now - stopT >= 5000) {
+              sentD = true; call('POST', 'keys', { key: 'ctrl-d' }).catch(function () {});   /* a nested shell ignores ^C */
+            } else if (stopT && now - stopT >= 20000) {
+              say(new Error('⏱ Still running after ^C and ^D (' + why + ') — tap 👀 to see it, then ^C / type exit.')); res(null); return;
+            }
+            setTimeout(tick, 1000);
           }).catch(function (e) { say(e); res(null); });
         })();
       });
     }
     /* Runs one command and resolves with the finished record (null = stopped: an error, or a risky one waiting for ⚠️). */
-    async function runCmd(cmd, confirm) {
+    async function runCmd(cmd, confirm, guard) {
       cmd = String(cmd || '').trim(); if (!cmd) return null;
+      if (guard && await stale()) {                              /* v12: old buttons can run the wrong thing */
+        var rl = el('button', 'ht-act', '🔄 Reload now'); rl.type = 'button'; rl.onclick = function () { location.reload(); };
+        say(new Error('🔄 This page is older than the Lab — reload it before running buttons.'), [rl]); return null;
+      }
       if (live || foreign) { say(new Error('Still running: ' + progName((live && live.cmd) || foreign) + ' — type your answer in the box + Enter, or tap ^C to stop it.')); return null; }
       if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
       o.send.disabled = true;
@@ -276,13 +306,13 @@
         if (d.busy) { setForeign(d.now || 'a program'); say(new Error(d.error)); return null; }
         if (d.needs_confirm) {
           armed = cmd;
-          var go = el('button', 'ht-act', '⚠️ Run it anyway'); go.type = 'button'; go.onclick = function () { hush(); if (o.box.value.trim() === cmd) o.box.value = ''; runCmd(cmd, true).then(function (m) { if (m && pendingQueue) pendingQueue(m); }); };
-          var no = el('button', 'ht-act', '✕ Cancel'); no.type = 'button'; no.onclick = function () { hush(); pendingQueue = null; };
+          var go = el('button', 'ht-act', '⚠️ Run it anyway'); go.type = 'button'; go.onclick = function () { hush(); if (o.box.value.trim() === cmd) o.box.value = ''; runCmd(cmd, true, guard).then(function (m) { if (m && pendingQueue) pendingQueue(m); }); };
+          var no = el('button', 'ht-act', '✕ Cancel'); no.type = 'button'; no.onclick = function () { hush(); var q = pendingQueue; pendingQueue = null; if (q) q(null); };   /* v12: Run all ends instead of hanging */
           say(new Error(d.error), [go, no]); return null;
         }
         hush(); showRun(d);
         var m = d;
-        if (d.status === 'running') { setLive(d); o.send.disabled = false; m = await waitDone(d.rid); }
+        if (d.status === 'running') { setLive(d); o.send.disabled = false; m = await waitDone(d.rid, guard); }
         if (m) done(m); else setLive(null);
         return m;
       } catch (e) { say(e); setLive(null); return null; } finally { o.send.disabled = false; }
@@ -315,12 +345,12 @@
         if (rows[i]) { rows[i].classList.add('ht-active'); if (rows[i]._badge) rows[i]._badge.textContent = '⏳'; }
         var m = await new Promise(function (res) {
           pendingQueue = res;                                    /* a ⚠️ second tap continues the queue */
-          runCmd(cmds[i]).then(function (r) { if (r) { pendingQueue = null; res(r); } });
+          runCmd(cmds[i], false, true).then(function (r) { if (r) { pendingQueue = null; res(r); } else if (!armed) { pendingQueue = null; res(null); } });
         });
-        if (rows[i]) { rows[i].classList.remove('ht-active'); rows[i].classList.add(m && m.rc === 0 ? 'ht-done' : 'ht-fail'); if (rows[i]._badge) rows[i]._badge.textContent = m && m.rc === 0 ? '✅' : '❌'; }
+        if (rows[i]) { rows[i].classList.remove('ht-active'); rows[i].classList.add(m && m.rc === 0 ? 'ht-done' : 'ht-fail'); if (rows[i]._badge) rows[i]._badge.textContent = m && m.stopped ? '⏱' : m && m.rc === 0 ? '✅' : '❌'; }
         if (m && m.rc !== 0 && keepGoing) { fails.push(i + 1); continue; }
         if (!m || m.rc !== 0) {
-          var why = m ? '⛔ Run all stopped at ' + (i + 1) + '/' + cmds.length + ': ' + cmds[i].split('\n')[0] + ' (exit ' + m.rc + ')' : '⛔ Run all stopped';
+          var why = m ? '⛔ Run all stopped at ' + (i + 1) + '/' + cmds.length + ': ' + cmds[i].split('\n')[0] + (m.stopped ? ' (⏱ ' + m.stopped + ')' : ' (exit ' + m.rc + ')') : '⛔ Run all stopped';
           if (btn) btn.textContent = why; say(new Error(why + (m && m.rc ? ' — the rest did not run.' : ''))); return;
         }
       }
@@ -396,7 +426,7 @@
       }).catch(function () {});
     }
     var api = {
-      load: load, run: runCmd, runAll: runAll, askInstead: askInstead, aiName: o.aiName || 'the AI',
+      load: load, run: function (c, conf) { return runCmd(c, conf, true); }, runAll: runAll, askInstead: askInstead, aiName: o.aiName || 'the AI',
       paths: function (ps) { return call('POST', 'paths', { paths: ps }).then(function (d) { return d.rows || []; }); },
       on: function () { if (!on) tog.click(); }, off: function () { if (on) tog.click(); }, isOn: function () { return on; },
       takePending: function () { var t = pending.map(aiText).join('\n\n'); pending = []; return t; }
@@ -420,7 +450,15 @@
   /* inline `code` in prose is a chip only when it is a whole, safe command: no … / ..., not a bare verb */
   function inlineOk(c) { return !/\u2026|\.\.\./.test(c) && /\s\S/.test(c) && !risky(c); }
   /* 2026-11-28: a bare path ("~/hermes/forge/harvest") or a lone "cd" is not a command — Scott got ▶ chips for both */
-  function notCmd(c) { return /^cd\s*$/.test(c) || (/^[~\/][^\s]*\/?$/.test(c) && !/^\.?\/.+\.(sh|py)$/.test(c)); }
+  function notCmd(c) { return /^cd\s*$/.test(c) || (/^[~\/][^\s]*\/?$/.test(c) && !/^\.?\/.+\.(sh|py)$/.test(c)) || bareProg(c); }
+  /* v12: `sh` (a variable name in Steve's prose) became ▶ and opened a shell that waited forever. No chip for a bare program,
+     a stdin reader with nothing to read (`wc -l`), or a flag whose value is missing (`git switch -c`). */
+  function bareProg(c) {
+    c = String(c).replace(/^sudo\s+/, '').trim();
+    return /^(sh|bash|zsh|dash|fish|python3?|ipython3?|node|aider|bc|top|htop|less|more|vim?|nano|ssh|tmux|claude)(\s+-[a-zA-Z]+)*$/.test(c)
+      || /^(wc|cat|sort|uniq|head|tail|tr|xargs|md5sum|sha256sum|base64)(\s+-[\w-]+)*$/.test(c)
+      || /\s-[cbmBCoef]$/.test(c);
+  }
   function commands(text) {
     var out = [], seen = {}, t = String(text || '');
     function add(c) { c = c.replace(/^\s*\$\s+/, '').trim(); if (!c || c.length > 300 || c[0] === '#' || seen[c] || notCmd(c)) return; seen[c] = 1; out.push(c); }
