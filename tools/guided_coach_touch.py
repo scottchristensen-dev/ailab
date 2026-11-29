@@ -103,6 +103,8 @@ def main() -> int:
 
     tap(".askc .wr input", 0, "✏ write-in box")
     check("write-in takes focus", ev("document.activeElement && document.activeElement.matches('.askc .wr input')"))
+    check("⭐ not sent by the write-in tap", ev("![...document.querySelectorAll('.msg.user')].some(m=>m.textContent.includes('1. Header'))"))
+    time.sleep(0.6)                                                       # the fold waits for the tap to finish
     check("plan panel folds while in the card (phone)", ev("document.body.classList.contains('incard') && getComputedStyle(document.getElementById('gates')).display==='none'"),
           ev("[document.body.className, innerWidth]"))
     shot("04b-writein")
