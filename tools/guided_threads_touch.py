@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""🧵 Guided Threads touch test on the Argus phone (TOUCH_TEST_STANDARD, 2026-11-29). $0 — no model is called.
+"""🗂 Guided Sessions (one list: chats + 🧵 threads) touch test on the Argus phone (TOUCH_TEST_STANDARD, 2026-11-29).
+$0 — no model is called.
 
-Opens Guided in the phone's Chrome and taps for real (adb input tap): ☰ → 🧵 Threads tab → cards drawn, nothing wider
-than the screen, every button ≥ 44 px, ☰ not covering ＋ New → ▶ Continue on the first card (a chat opens with the
+Opens Guided in the phone's Chrome and taps for real (adb input tap): ☰ → the Sessions list → cards drawn, nothing wider
+than the screen, every button and filter chip ≥ 44 px, ☰ not covering ＋ New → ⏳ Waiting on you chip filters and
+un-filters → 🧵 Threads chip → tap a name = its timeline opens (no sideways scroll) → ▶ Continue on the first card (a chat opens with the
 🧵 Picked up note, the phrase in the box, no ↩ Pick up card) → ☰ → 🗺 on the first card (the Survey box opens and
 fits the screen) → ✕ closes it. Leaves one new chat behind (no messages from Scott).
 Run on gandalf:   python3 ~/ailab/tools/guided_threads_touch.py      Pictures: ~/hermes-data/_tmp/touch-threads/"""
@@ -19,7 +21,7 @@ import guided_focus_touch as GF                      # noqa: E402
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-threads"
 ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
 
-DRAWER_LAYOUT = """(()=>{const side=document.getElementById('cs-side'); const s=[...side.querySelectorAll('.cs-card button,.cs-tab,.cs-top button,#cs-q')]
+DRAWER_LAYOUT = """(()=>{const side=document.getElementById('cs-side'); const s=[...side.querySelectorAll('.cs-card button,.cs-filt .cs-chip,details>summary,.cs-more,.cs-card[data-sid] .cs-nm,.cs-top button,#cs-q')]
   .filter(e=>e.offsetParent); const tog=document.getElementById('cs-tog').getBoundingClientRect(),
   neu=side.querySelector('.cs-top .cs-btn').getBoundingClientRect();
   return {sw:side.scrollWidth, w:side.clientWidth, cards:side.querySelectorAll('.cs-card').length,
@@ -54,9 +56,23 @@ def main() -> int:
         return GT.report()
 
     check("☰ opens the drawer", open_drawer())
-    check("🧵 Threads tab is on", wait_for("!!document.querySelector('.cs-tab.on') && document.querySelector('.cs-tab.on').dataset.tab==='threads'", 10))
-    check("thread cards drawn", wait_for("document.querySelectorAll('#cs-side .cs-card').length>0", 20),
-          ev("document.querySelectorAll('#cs-side .cs-card').length"))
+    check("one list, no tabs", wait_for("document.querySelectorAll('#cs-side .cs-card[data-sid]').length>0", 20)
+          and ev("document.querySelectorAll('#cs-side .cs-tab').length") == 0, ev("document.querySelectorAll('#cs-side .cs-card').length"))
+    chips = "#cs-side .cs-filt .cs-chip"
+    idx = lambda word: ev(f"[...document.querySelectorAll('{chips}')].findIndex(e=>e.textContent.includes('{word}'))")  # noqa: E731
+    n_all = ev("document.querySelectorAll('#cs-side .cs-card').length")
+    tap(chips, idx("Waiting on you"), "⏳ Waiting on you chip")
+    check("status chip filters", wait_for("(()=>{const p=[...document.querySelectorAll('#cs-side .cs-card .cs-pill')];"
+          "return !!document.querySelector('#cs-side .cs-filt .cs-chip.on') && p.every(e=>e.textContent.includes('Waiting on you'))})()", 10))
+    tap(chips, idx("Waiting on you"), "⏳ chip off")
+    check("chip off shows all again", wait_for(f"document.querySelectorAll('#cs-side .cs-card').length>={n_all}", 10))
+    tap(chips, idx("Threads"), "🧵 Threads chip")
+    check("🧵 chip shows only threads", wait_for("(()=>{const c=[...document.querySelectorAll('#cs-side .cs-card')];"
+          "return c.length>0 && c.every(e=>e.dataset.kind==='thread')})()", 15))
+    tap("#cs-side .cs-card .cs-nm", 0, "name (first card) → timeline")
+    check("timeline opens", wait_for("document.querySelectorAll('#cs-side .cs-card .cs-ev').length>0", 15),
+          ev("document.querySelectorAll('#cs-side .cs-card .cs-ev').length"))
+    shot("00-timeline")
     lay = ev(DRAWER_LAYOUT)
     shot("01-threads")
     check("drawer: no sideways scroll", isinstance(lay, dict) and lay["sw"] <= lay["w"] + 1, lay)

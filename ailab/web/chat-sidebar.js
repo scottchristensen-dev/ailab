@@ -7,6 +7,9 @@
  *   onOpen(chat) → host opens a same-app chat; cross-app rows navigate by href
  *   projectHead(project) → optional {next, continue_phrase, onContinue, onConsolidate} for the project panel
  * threads → optional {onContinue(t), onCheck(t)}: adds the 🧵 Threads tab (work sessions from handoffs, 2026-11-29)
+ * sessions → optional {onUnnamed()}: 🗂 Sessions S3–S5 (2026-11-29) — ONE list (chats + 🧵 threads) with search,
+ *   status / kind / tag filter chips, a timeline under each row (tap the name) and statuses that update themselves
+ *   (the list re-reads every 20 s while it is on screen). Replaces the two tabs.
  * Desktop ≥900px: fixed 288px left column (body gets margin-left). Phone: ☰ opens a full-height drawer. */
 (function () {
   "use strict";
@@ -86,6 +89,21 @@
       /* an input's built-in width (~20 chars) pushed the drawer 110 px wider than the phone (touch test 2026-11-29) */
       "#cs-q{min-width:0;width:0}#cs-side .cs-top,#cs-side .cs-scroll,.cs-card,.cs-proj{min-width:0;max-width:100%;box-sizing:border-box}" +
       ".cs-card .cs-sess{display:grid;gap:2px;font-size:.92rem;color:var(--dim);border-top:1px solid var(--line);padding-top:6px}" +
+      /* 🗂 Sessions S3–S5: filter chips, status pill, timeline */
+      ".cs-filt{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}" +
+      ".cs-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.95rem;font-weight:600;border:1px solid var(--line);background:var(--calm);color:var(--text);white-space:nowrap}" +
+      ".cs-pill.w{border-color:var(--warn)}.cs-pill.b{border-color:var(--accent)}.cs-pill.d{border-color:var(--ok)}" +
+      ".cs-card .cs-tags{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;color:var(--dim);font-size:.95rem}" +
+      ".cs-tl{display:grid;gap:0;border-top:1px solid var(--line);padding-top:6px}" +
+      ".cs-ev{display:grid;grid-template-columns:28px 1fr;gap:6px;padding:4px 0 8px;border-left:2px solid var(--line);margin-left:12px;padding-left:10px;position:relative}" +
+      ".cs-ev .cs-ei{position:absolute;left:-14px;top:2px;width:26px;height:26px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:.9rem}" +
+      ".cs-ev .cs-eb{grid-column:1/-1;padding-left:14px;min-width:0}" +
+      ".cs-ev .cs-et{font-size:.98rem;line-height:1.3;overflow-wrap:anywhere}.cs-ev .cs-ed{font-size:.95rem;color:var(--dim);line-height:1.3;overflow-wrap:anywhere}" +
+      ".cs-ev.tap{cursor:pointer}.cs-ev.tap .cs-et{text-decoration:underline}" +
+      ".cs-card .cs-nm .cs-caret{flex:0 0 auto;color:var(--dim)}" +
+      ".cs-filt .cs-chip,#cs-side details>summary,#cs-side .cs-more{min-height:44px}.cs-card[data-sid] .cs-nm{min-height:44px;align-items:center}" +
+      "@media(min-width:900px){.cs-card{padding:8px;gap:4px}.cs-card .cs-nm{font-size:.98rem}.cs-card .cs-acts .cs-btn{flex-basis:40px}" +
+      ".cs-filt .cs-chip,#cs-side .cs-more{min-height:30px}.cs-card[data-sid] .cs-nm{min-height:0}}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
       "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +
       "#cs-side .cs-top{padding:8px}#cs-side .cs-scroll{gap:2px;padding:6px}" +
@@ -106,12 +124,15 @@
     var top = el("div", "cs-top");
     var neu = el("button", "cs-btn pri", "＋ New"); neu.style.flex = "0 0 auto";
     var q = el("input"); q.id = "cs-q"; q.placeholder = "🔍 Search"; q.setAttribute("aria-label", "Search chats");
+    if (o.sessions) { q.placeholder = "🔍 Search sessions"; q.setAttribute("aria-label", "Search sessions by name, project, tag or status"); }
     top.appendChild(neu); top.appendChild(q);
     var scroll = el("div", "cs-scroll");
     var TK = "ailab.cs.tab." + (o.app || ""), tabs = null;
-    state.tab = o.threads ? ((function () { try { return localStorage.getItem(TK); } catch (e) { return null; } })() || "threads") : "chats";
+    var SESS = !!o.sessions;
+    state.status = ""; state.kind = ""; state.tag = ""; state.tl = {}; state.tlOpen = ""; state.sig = "";
+    state.tab = SESS ? "sessions" : o.threads ? ((function () { try { return localStorage.getItem(TK); } catch (e) { return null; } })() || "threads") : "chats";
     side.appendChild(top);
-    if (o.threads) {
+    if (o.threads && !SESS) {
       tabs = el("div", "cs-tabs");
       [["threads", "🧵 Threads"], ["chats", "💬 Chats"]].forEach(function (p) {
         var b = el("button", "cs-tab", p[1]); b.type = "button"; b.dataset.tab = p[0];
@@ -146,6 +167,7 @@
       act(c.pinned ? "📌 Unpin" : "📌 Pin", function () { meta(c.id, { pinned: !c.pinned }); });
       act("✏️ Rename", function () { var t = prompt("Rename this chat", c.title); if (t != null) meta(c.id, { title: t }); });
       act("🗂 Move to project…", function () { var p = prompt("Project name (blank = none)", c.project || ""); if (p != null) meta(c.id, { project: p }); });
+      if (SESS) act("🚦 Status…", function () { statusMenu(c, anchor); });
       act("🗄 Archive", function () { meta(c.id, { archived: true }); });
       document.body.appendChild(m);
       var r = anchor.getBoundingClientRect();
@@ -231,9 +253,152 @@
         mb.onclick = function () { state.open.threads = true; render(); }; scroll.appendChild(mb); }
       if (!arr.length) scroll.appendChild(el("div", "cs-sub", state.q ? "No thread matches that." : "No threads in the last 30 days."));
     }
+    /* ── 🗂 Sessions S3–S5 ─────────────────────────────────────────────────────────────────────────────────────── */
+    var ST_ICON = { "Planning": "🧭", "Building": "🔨", "Waiting on you": "⏳", "Done": "✅", "Parked": "🅿" };
+    var ST_CLS = { "Building": "b", "Waiting on you": "w", "Done": "d" };
+    function statusMenu(c, anchor) {
+      var old = document.getElementById("cs-menu"); if (old) old.remove();
+      var m = el("div", "cs-menu"); m.id = "cs-menu";
+      (state.sess.statuses || []).concat([""]).forEach(function (st) {
+        var b = el("button", null, st ? (ST_ICON[st] || "") + " " + st : "🔄 Let it update itself");
+        b.onclick = function () { m.remove(); meta(c.id, { status: st }); }; m.appendChild(b);
+      });
+      document.body.appendChild(m);
+      var r = anchor.getBoundingClientRect();
+      m.style.top = Math.max(8, Math.min(r.bottom, window.innerHeight - m.offsetHeight - 8)) + "px";
+      m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + "px";
+      setTimeout(function () { document.addEventListener("click", function h(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", h); } }); }, 0);
+    }
+    function fmtAt(ts) {
+      if (!ts) return "";
+      var d = new Date(ts * 1000), n = new Date(), p = function (x) { return (x < 10 ? "0" : "") + x; };
+      var hm = p(d.getHours()) + ":" + p(d.getMinutes());
+      return d.toDateString() === n.toDateString() ? hm : p(d.getMonth() + 1) + "/" + p(d.getDate()) + " " + hm;
+    }
+    function contThread(t) {                       /* a chat that picked the thread up after its newest handoff → open it */
+      var c0 = (t.chats || []).slice().sort(function (a, b) { return b.at - a.at; })[0];
+      openDrawer(false);
+      if (c0 && c0.at >= t.at) openChat({ id: c0.id, store: c0.store, app: "" }); else o.threads.onContinue(t);
+    }
+    function timelineEl(r) {
+      var box = el("div", "cs-tl"), d = state.tl[r.id];
+      if (!d) { box.appendChild(el("div", "cs-meta", "⏳ Reading what happened…")); return box; }
+      if (d.error) { box.appendChild(el("div", "cs-meta", "⚠ " + d.error)); return box; }
+      (d.waiting || []).slice(0, 3).forEach(function (w) { box.appendChild(el("div", "cs-ed", "⏳ " + w)); });
+      if (d.status_why) box.appendChild(el("div", "cs-ed", d.status_why));
+      (d.events || []).forEach(function (e) {
+        var row = el("div", "cs-ev"); row.appendChild(el("span", "cs-ei", e.icon));
+        var b = el("div", "cs-eb"); b.appendChild(el("div", "cs-et", e.title));
+        var sub = [fmtAt(e.at) || e.date || "", e.detail || ""].filter(Boolean).join(" · ");
+        if (sub) b.appendChild(el("div", "cs-ed", sub));
+        row.appendChild(b);
+        if (e.chat) { row.classList.add("tap"); row.onclick = function () { openDrawer(false); openChat({ id: e.chat, store: e.store, app: "" }); }; }
+        box.appendChild(row);
+      });
+      var ph = d.continue && d.continue.phrase;
+      if (ph) { var pr = el("button", "cs-more", "📋 " + ph); pr.type = "button"; pr.style.textAlign = "left"; pr.style.padding = "6px 10px";
+        pr.style.whiteSpace = "normal"; pr.style.overflowWrap = "anywhere"; pr.onclick = function () { copyText(ph, pr); }; box.appendChild(pr); }
+      return box;
+    }
+    function toggleTl(r) {
+      state.tlOpen = state.tlOpen === r.id ? "" : r.id; render();
+      if (!state.tlOpen) return;
+      o.get("session/timeline?" + (r.kind === "thread" ? "key=" + encodeURIComponent(r.key) : "id=" + encodeURIComponent(r.id)))
+        .then(function (d) { state.tl[r.id] = d && d.ok ? d : { error: (d && d.error) || "could not read it" }; if (state.tlOpen === r.id) render(); })
+        .catch(function (e) { state.tl[r.id] = { error: (e && e.message) || "could not read it" }; if (state.tlOpen === r.id) render(); });
+    }
+    function sessCard(r) {
+      var c = el("div", "cs-card"); c.dataset.sid = r.id; c.dataset.kind = r.kind;
+      if (r.project) c.style.borderLeftColor = projStyle(r.project).bg;
+      var open = state.tlOpen === r.id;
+      var nm = el("div", "cs-nm"); nm.setAttribute("role", "button"); nm.tabIndex = 0; nm.setAttribute("aria-expanded", open ? "true" : "false");
+      nm.appendChild(el("span", null, (r.pinned ? "📌 " : "") + (r.kind === "thread" ? "🧵 " : (APP_ICON[r.store] || "💬") + " ") + r.name));
+      nm.appendChild(el("span", "cs-meta", r.kind === "thread" && r.last ? r.last.slice(5).replace("-", "/") : fmtAt(r.at)));
+      nm.appendChild(el("span", "cs-caret", open ? "▾" : "▸"));
+      nm.onclick = function () { toggleTl(r); };
+      nm.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleTl(r); } };
+      c.appendChild(nm);
+      var tg = el("div", "cs-tags");
+      if (r.status) { var pill = el("span", "cs-pill " + (ST_CLS[r.status] || ""), (ST_ICON[r.status] || "") + " " + r.status);
+        pill.title = r.status_by === "you" ? "You set this" : "Updates itself"; tg.appendChild(pill); }
+      if (r.project && !state.project) tg.appendChild(el("span", null, projStyle(r.project).sym + " " + r.project));
+      if (r.kind === "thread") tg.appendChild(el("span", null, (r.step ? "step " + r.step + " · " : "") + r.count + (r.count === 1 ? " handoff" : " handoffs")));
+      else if (r.thread_name) tg.appendChild(el("span", null, "🧵 " + r.thread_name));
+      if (r.builds) tg.appendChild(el("span", null, "🚀 " + r.builds));
+      (r.tags || []).slice(0, 4).forEach(function (t) { tg.appendChild(el("span", null, "#" + t)); });
+      if (tg.childNodes.length) c.appendChild(tg);
+      var why = r.kind === "thread"
+        ? (r.newest_only_in_project ? "☁ Newest handoff is only in the claude.ai Project. " + (r.status_why ? "Before it: " + r.status_why : "")
+           : r.state === "waiting" ? "⏳ " + r.status_why : r.state === "next" ? "➡️ Next: " + r.status_why : "")
+        : (r.status_by === "auto" ? r.status_why : "");
+      if (why) c.appendChild(el("div", "cs-wait", why));
+      var acts = el("div", "cs-acts");
+      var go = el("button", "cs-btn pri", "▶ Continue"); go.type = "button";
+      go.onclick = function () { if (r.kind === "thread") contThread(r); else openChat({ id: r.id, store: r.store, app: r.app }); };
+      acts.appendChild(go);
+      if (r.kind === "thread") {
+        var cp = el("button", "cs-btn", "📋"); cp.type = "button"; cp.title = "Copy the continue phrase: " + r.phrase;
+        cp.setAttribute("aria-label", "Copy the continue phrase"); cp.onclick = function () { copyText(r.phrase, cp); }; acts.appendChild(cp);
+        var ck = el("button", "cs-btn", "🗺"); ck.type = "button"; ck.title = "Check where this stands"; ck.setAttribute("aria-label", "Check where this stands");
+        ck.onclick = function () { openDrawer(false); o.threads.onCheck(r); }; acts.appendChild(ck);
+      } else {
+        var x = el("button", "cs-btn", "⋯"); x.type = "button"; x.setAttribute("aria-label", "Session menu: pin, rename, project, status, archive");
+        x.onclick = function (e) { e.stopPropagation(); rowMenu({ id: r.id, title: r.name, pinned: r.pinned, project: r.project }, x); }; acts.appendChild(x);
+      }
+      c.appendChild(acts);
+      if (open) c.appendChild(timelineEl(r));
+      return c;
+    }
+    function chipRow(items, cur, set) {
+      var row = el("div", "cs-filt");
+      items.forEach(function (it) {
+        var b = el("button", "cs-chip" + (cur === it[0] ? " on" : ""), it[1]); b.type = "button"; b.setAttribute("aria-pressed", cur === it[0] ? "true" : "false");
+        b.onclick = function () { set(cur === it[0] ? "" : it[0]); }; row.appendChild(b);
+      });
+      return row;
+    }
+    function renderSessions() {
+      var d = state.sess || { sessions: [], counts: {}, statuses: [], tags: [] };
+      scroll.appendChild(el("div", "cs-h", "🚦 Status"));
+      var sts = [["", "All"]].concat((d.statuses || []).map(function (s0) { return [s0, (ST_ICON[s0] || "") + " " + s0 + " " + (d.counts[s0] || 0)]; }));
+      scroll.appendChild(chipRow(sts, state.status, function (v) { state.status = v; load(); }));
+      var more = [["chat", "💬 Chats"], ["thread", "🧵 Threads"]];
+      scroll.appendChild(chipRow(more, state.kind, function (v) { state.kind = v; load(); }));
+      if ((d.tags || []).length || state.tag) {
+        var det = el("details"); det.open = !!state.tag || !!state.open.tags;
+        det.ontoggle = function () { state.open.tags = det.open; };
+        var sm = el("summary", "cs-h", "🏷 Tags" + (state.tag ? " · #" + state.tag : "")); sm.style.cursor = "pointer"; sm.style.minHeight = "40px"; sm.style.display = "flex"; sm.style.alignItems = "center";
+        det.appendChild(sm);
+        var tl = (d.tags || []).slice(); if (state.tag && tl.indexOf(state.tag) < 0) tl.unshift(state.tag);
+        det.appendChild(chipRow(tl.map(function (t) { return [t, "#" + t]; }), state.tag, function (v) { state.tag = v; load(); }));
+        scroll.appendChild(det);
+      }
+      var arr = d.sessions || [];
+      var filt = state.q || state.status || state.kind || state.tag;
+      var pinned = arr.filter(function (r) { return r.pinned; });
+      if (pinned.length) { scroll.appendChild(el("div", "cs-h", "📌 Pinned")); pinned.forEach(function (r) { scroll.appendChild(sessCard(r)); }); }
+      var groups = {}, order = ["Today", "Yesterday", "This week", "Older"];
+      arr.filter(function (r) { return !r.pinned; }).forEach(function (r) { var g = fmtWhen(r.at); (groups[g] = groups[g] || []).push(r); });
+      order.forEach(function (g) {
+        var a = groups[g]; if (!a) return;
+        scroll.appendChild(el("div", "cs-h", "🕘 " + g + " · " + a.length));
+        var lim = (state.open[g] || filt) ? a.length : CAP;
+        a.forEach(function (r, i) { if (i < lim || r.id === state.tlOpen) scroll.appendChild(sessCard(r)); });
+        if (a.length > lim) { var mb = el("button", "cs-more", "Show " + (a.length - lim) + " more");
+          mb.onclick = function () { state.open[g] = true; render(); }; scroll.appendChild(mb); }
+      });
+      if (!arr.length) scroll.appendChild(el("div", "cs-sub", filt ? "No session matches that." : "No sessions yet."));
+      if (d.unnamed && !filt) {
+        var un = el("button", "cs-more", "🏷 " + d.unnamed + " chats have no name — name them"); un.type = "button";
+        if (o.sessions.onUnnamed) un.onclick = function () { openDrawer(false); o.sessions.onUnnamed(); }; else un.disabled = true;
+        scroll.appendChild(un);
+      }
+    }
     function render() {
+      var keepY = scroll.scrollTop;
+      if (SESS) setTimeout(function () { scroll.scrollTop = keepY; }, 0);
       scroll.replaceChildren();
-      var d = state.data;
+      var d = SESS ? (state.sess || { projects: [] }) : state.data;
       var pf = el("div"); pf.className = "cs-h"; pf.textContent = "🗂 Projects"; scroll.appendChild(pf);
       var chips = el("div", "cs-proj");
       var all = el("button", "cs-chip" + (state.project ? "" : " on"), "All"); all.onclick = function () { setProj(""); }; chips.appendChild(all);
@@ -246,6 +411,7 @@
       scroll.appendChild(chips);
       if (tabs) [].forEach.call(tabs.children, function (b) { b.classList.toggle("on", b.dataset.tab === state.tab); });
       if (state.tab === "threads") { renderThreads(); return; }
+      if (SESS) { var ph0 = projectHead(); if (ph0) scroll.appendChild(ph0); renderSessions(); return; }
       var ph = projectHead(); if (ph) scroll.appendChild(ph);
       var pinned = d.chats.filter(function (c) { return c.pinned; });
       if (pinned.length) { scroll.appendChild(Object.assign(el("div", "cs-h", "📌 Pinned"), {})); pinned.forEach(function (c) { scroll.appendChild(rowEl(c)); }); }
@@ -262,7 +428,23 @@
       if (!d.chats.length) scroll.appendChild(el("div", "cs-sub", "No chats yet."));
     }
 
-    function load() {
+    function load(quiet) {
+      if (SESS) {
+        var u = "sessions?days=30&project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q) +
+          "&status=" + encodeURIComponent(state.status) + "&kind=" + encodeURIComponent(state.kind) + "&tag=" + encodeURIComponent(state.tag);
+        state.want = u;                                                          // a slower, older answer is dropped
+        o.get(u).then(function (r) {
+          if (!(r && r.ok) || u !== state.want) return;
+          var sig = JSON.stringify(r);
+          if (quiet === true && sig === state.sig) return;                       // nothing changed → no redraw
+          state.sig = sig; state.sess = r;
+          if (quiet === true && state.tlOpen) delete state.tl[state.tlOpen];     // something moved → the open timeline re-reads
+          render();
+          if (quiet === true && state.tlOpen) { var cur = (r.sessions || []).filter(function (x) { return x.id === state.tlOpen; })[0];
+            if (cur) { state.tlOpen = ""; toggleTl(cur); } }
+        }).catch(function () {});
+        return;
+      }
       if (state.tab === "threads") {
         o.get("threads?days=30&project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q))
           .then(function (r) { if (r && r.ok) { state.threads = r.threads; render(); } }).catch(function () {});
@@ -271,9 +453,13 @@
       var qs = "index?project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q);
       o.get(qs).then(function (r) { if (r && r.ok) { state.data = r; if (state.tab !== "threads") render(); else if (state.threads) render(); } }).catch(function () {});
     }
-    function meta(id, body) { body.id = id; o.post("meta", body).then(load).catch(function () {}); }
+    function meta(id, body) { body.id = id; o.post("meta", body).then(function () { load(); }).catch(function () {}); }
 
     load();
+    if (SESS) setInterval(function () {            /* S5: statuses update themselves — re-read while the list is on screen */
+      var shown = side.classList.contains("cs-show") || window.matchMedia("(min-width:900px)").matches;
+      if (shown && !document.hidden && !document.getElementById("cs-menu") && document.activeElement !== q) load(true);
+    }, 20000);
     return { reload: load, open: function () { openDrawer(true); }, setProject: function (p) { if ((p || "") !== state.project) setProj(p); }, project: function () { return state.project; } };
   }
   window.ChatSidebar = { mount: mount, projStyle: projStyle };
