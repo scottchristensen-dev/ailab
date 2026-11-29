@@ -590,6 +590,15 @@
     for (const m of (chat ? chat.messages : [])) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
       if (m.role === 'term') { if (window.HermesTerm) th.appendChild(HermesTerm.bubble(m, t => send(t), TM)); continue; }   /* ⌨️ */
+      if (m.role === 'context' && m.thread) {                            /* 🧵 2026-11-29: picked up from a thread */
+        const d = el('div', 'msg context');
+        d.appendChild(el('span', 'who', '🧵 Picked up: ' + (m.thread_name || m.thread)));
+        d.appendChild(el('div', 'note', 'Last worked ' + (m.last || '') + ' · the chat has read its newest handoff.'));
+        if (m.waiting) d.appendChild(el('div', '', '⏳ Waiting on: ' + m.waiting));
+        const det = el('details'); det.appendChild(el('summary', '', '📄 What it read'));
+        const pre = el('pre'); pre.textContent = m.content || ''; det.appendChild(pre); d.appendChild(det);
+        th.appendChild(d); continue;
+      }
       if (m.role === 'context') {                                        /* v7: handoff → continue */
         const d = el('div', 'msg context');
         d.appendChild(el('span', 'who', '📝 Handoff from previous chat'));
@@ -1342,7 +1351,7 @@
 
   /* ---------- ↩ pick up · 💡 park · 🧾 build prompt · 💵 meter · 🎤 voice ---------- */
   async function loadPickup() {
-    const f = chat && chat.focus; $('pick').hidden = true; if (!f || (chat.messages || []).some(m => m.role === 'user')) return;
+    const f = chat && chat.focus; $('pick').hidden = true; if (!f || (chat.messages || []).some(m => m.role === 'user' || m.role === 'context')) return;
     try { const d = await api('GET', 'pickup?project=' + encodeURIComponent(f.project) + '&area=' + encodeURIComponent(f.area || '')); const b = $('pickbody'); b.innerHTML = '';
       if (d.next) { const det = el('details'); det.appendChild(el('summary', '', `📋 Last handoff — ${d.handoff}`));
         const pre = el('div', 'note', d.next); pre.style.whiteSpace = 'pre-wrap'; det.appendChild(pre); b.appendChild(det); }
@@ -1415,7 +1424,8 @@
               try { clear(); $('status').textContent = '🧵 Opening ' + t.name + ' — the chat reads its newest handoff first…';
                 const r = await api('POST', 'threads/continue', { key: t.key, face: 'lab' });
                 store(KEY, r.id); setChat(r.chat); guide = null; drawGuide();
-                $('box').value = r.phrase + ' — where are we, and what is the next step?'; $('box').focus(); meterSoon();
+                $('box').value = r.phrase + ' — where are we, and what is the next step?'; meterSoon();
+                $('thread').scrollIntoView({ block: 'start' });
                 $('status').textContent = '🧵 ' + t.name + ' is loaded. Tap Send to pick up.';
                 if (window.SIDEBAR) window.SIDEBAR.reload();
               } catch (e) { oops(e); }
