@@ -376,9 +376,11 @@
     if (/\?$/.test(c) && words.length >= 2) return true;
     return words.length >= 4 && /\b(me|my|please|can|could|would|you|i|it|the|to|and|for|of|a|an|what|how|why)\b/i.test(c);
   }
+  /* 2026-11-28: a bare path ("~/hermes/forge/harvest") or a lone "cd" is not a command — Scott got ▶ chips for both */
+  function notCmd(c) { return /^cd\s*$/.test(c) || (/^[~\/][^\s]*\/?$/.test(c) && !/^\.?\/.+\.(sh|py)$/.test(c)); }
   function commands(text) {
     var out = [], seen = {}, t = String(text || '');
-    function add(c) { c = c.replace(/^\s*\$\s+/, '').trim(); if (!c || c.length > 300 || c[0] === '#' || seen[c]) return; seen[c] = 1; out.push(c); }
+    function add(c) { c = c.replace(/^\s*\$\s+/, '').trim(); if (!c || c.length > 300 || c[0] === '#' || seen[c] || notCmd(c)) return; seen[c] = 1; out.push(c); }
     function addBlock(c) { c = c.split('\n').map(function (l) { return l.replace(/^\s*\$\s+/, ''); }).join('\n').trim();
       if (!c || c.length > 8000 || seen[c]) return; seen[c] = 1; out.push(c); }
     t.replace(/```([a-z]*)\n([\s\S]*?)```/gi, function (_, lang, body) {
@@ -437,9 +439,17 @@
         var bad = ps.map(function (p) { return by[p]; }).filter(function (r) { return r && !r.ok; });
         if (!bad.length) return;
         var chip = rows[i].firstChild; chip.classList.add('ht-bad');
+        var fixed = cs[i];
         bad.forEach(function (r) {
-          chip.appendChild(el('span', 'ht-miss', '⚠ not on gandalf: ' + r.p + (r.close && r.close.length ? ' — did you mean ' + r.close.join(' · ') + '?' : ' — nearest real folder ' + r.near)));
+          if (r.fix) fixed = fixed.split(r.p).join(r.fix);
+          chip.appendChild(el('span', 'ht-miss', '⚠ not on gandalf: ' + r.p + (r.fix ? ' — the real one is ' + r.fix
+            : r.close && r.close.length ? ' — did you mean ' + r.close.join(' · ') + '?' : ' — nearest real folder ' + r.near)));
         });
+        if (fixed !== cs[i] && rows[i].parentNode) {             /* 🔧 the same command with the real path — one tap to run */
+          var fw = chipRow(fixed, inst, '🔧 ' + (fixed.indexOf('\n') > -1 ? fixed.split('\n')[0] + '  …' : fixed));
+          rows[i].parentNode.insertBefore(fw, rows[i].nextSibling);
+          var g0 = rows[i].querySelector('.ht-go'); if (g0) { g0.disabled = true; g0.title = 'Wrong path — run the 🔧 one below'; g0.style.opacity = '.45'; }
+        }
       });
     }).catch(function () {});
   }
