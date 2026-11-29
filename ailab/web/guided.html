@@ -319,7 +319,7 @@
 
   <section class="card focus" id="focus" aria-label="Focus — what this chat is about">
     <div class="sum" id="fsum" hidden><b id="flabel"></b><button class="btn" id="fchange" type="button">🎯 Change</button></div>
-    <div id="fedit" class="focus">
+    <div id="fedit" class="focus" data-hold>
       <h2 style="font-size:.9rem">🎯 What are we working on?</h2>
       <div class="note">Pick before you type — the AI gets the real files for it.</div>
       <select id="fproj" aria-label="Project"></select>
@@ -1277,6 +1277,23 @@
     /* a picture already taken = keep it open */
     new MutationObserver(function () { var wr = document.getElementById('wwrap'); if (wr && !wr.hidden) w.classList.add('open'); })
       .observe(document.getElementById('wwrap'), { attributes: true, attributeFilter: ['hidden'] }); })();
+</script>
+<script>
+/* 2026-11-28 no_late_shift (Hermes house rule; Argus: the project list + modes filled ~1 s late and pushed 🎯 Set focus
+   and the chat down 334 px). Same data-hold logic as Hermes studio-paths.js: keep last visit's height (per width) until the
+   content refills ~90 % of it (20 s safety), then learn the settled height for 12 s. Space only. */
+(function(){ document.querySelectorAll('[data-hold]').forEach(function(el){
+  var k = 'hx-hold:guided:' + (el.id || el.getAttribute('data-hold')) + ':' + Math.round(innerWidth / 50), h = 0, t = null, done = false;
+  try{ h = parseInt(localStorage.getItem(k), 10) || 0; }catch(e){}
+  if (h > 0) el.style.minHeight = Math.min(h, 4000) + 'px';
+  function save(){ var nh = el.offsetHeight; if (nh > 0) try{ localStorage.setItem(k, String(nh)); }catch(e){} }
+  function natural(){ var m = el.style.minHeight; el.style.minHeight = ''; var nh = el.offsetHeight; el.style.minHeight = m; return nh; }
+  function letGo(force){ if (done) return; if (!force && h > 0 && natural() < h * 0.9) return;
+    done = true; el.style.minHeight = ''; requestAnimationFrame(save); var lt = null;
+    mo.disconnect(); mo = new MutationObserver(function(){ clearTimeout(lt); lt = setTimeout(save, 600); });
+    mo.observe(el, {childList: true, subtree: true, characterData: true}); setTimeout(function(){ mo.disconnect(); }, 12000); }
+  var mo = new MutationObserver(function(){ clearTimeout(t); t = setTimeout(letGo, 400); });
+  mo.observe(el, {childList: true, subtree: true, characterData: true}); setTimeout(function(){ letGo(true); }, 20000); }); })();
 </script>
 </body>
 </html>
