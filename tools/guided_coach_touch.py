@@ -58,7 +58,8 @@ def main() -> int:
     GT.forward()
     GT.cdp.goto(GT.URL, url_hint="8850")
     time.sleep(3)
-    ev(f"localStorage.setItem('ailab.guided.chat', {json.dumps(cid)}); localStorage.setItem('ailab.guided.chatonly','0'); "
+    term_was = ev("localStorage.getItem('ailab.guided.term')")          # ⌨️ terminal mode hides the plan panel — off for the test, put back after
+    ev(f"localStorage.setItem('ailab.guided.chat', {json.dumps(cid)}); localStorage.setItem('ailab.guided.term','0'); localStorage.setItem('ailab.guided.chatonly','0'); "
        "localStorage.setItem('ailab.guided.mini','0'); location.reload(); 1")
     if not check("seeded chat open", wait_for(f"document.querySelector('.askc') && localStorage.getItem('ailab.guided.chat')==={json.dumps(cid)}", 30)):
         return GT.report()
@@ -78,10 +79,10 @@ def main() -> int:
     check("viewer closes", wait_for("!document.getElementById('lightbox').open", 6))
 
     tap("#chatonly", 0, "💬 chat only")
-    check("side cards hidden", wait_for("document.body.classList.contains('chatonly') && getComputedStyle(document.getElementById('focus')).display==='none'", 6))
+    check("side cards hidden", wait_for("document.body.classList.contains('chatonly') && document.getElementById('focus').offsetParent===null", 6))   # the whole side column hides, not the card itself
     shot("03-chatonly")
     tap("#chatonly", 0, "💬 back")
-    check("side cards back", wait_for("!document.body.classList.contains('chatonly')", 6))
+    check("side cards back", wait_for("!document.body.classList.contains('chatonly') && document.getElementById('focus').offsetParent!==null", 6))
 
     tap("#readylbl", 0, "plan line")
     check("plan panel shrinks", wait_for("document.getElementById('ready').classList.contains('mini')", 6))
@@ -101,6 +102,8 @@ def main() -> int:
     tap(".askc .opt.pick", 0, "⭐ option")
     check("answer sent as a message", wait_for("[...document.querySelectorAll('.msg.user')].some(m=>m.textContent.includes('1. Header'))", 15))
     shot("05-answered")
+    if term_was is not None:
+        ev(f"localStorage.setItem('ailab.guided.term', {json.dumps(term_was)}); 1")
     return GT.report()
 
 
