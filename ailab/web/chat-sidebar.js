@@ -62,7 +62,7 @@
       ".cs-x{min-height:40px;min-width:40px;border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:1.1rem;border-radius:8px}" +
       ".cs-x:hover{background:var(--line)}" +
       ".cs-proj{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}" +
-      ".cs-chip{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:.95rem}" +
+      ".cs-chip{min-height:40px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:.95rem}" +
       ".cs-chip.on{border-color:var(--accent);background:var(--calm);font-weight:600}" +
       ".cs-head{border:1px solid var(--accent);border-radius:12px;background:var(--panel2);padding:10px;display:grid;gap:8px;margin:4px}" +
       ".cs-menu{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:170px;box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
@@ -101,7 +101,7 @@
       ".cs-ev .cs-et{font-size:.98rem;line-height:1.3;overflow-wrap:anywhere}.cs-ev .cs-ed{font-size:.95rem;color:var(--dim);line-height:1.3;overflow-wrap:anywhere}" +
       ".cs-ev.tap{cursor:pointer}.cs-ev.tap .cs-et{text-decoration:underline}" +
       ".cs-card .cs-nm .cs-caret{flex:0 0 auto;color:var(--dim)}" +
-      ".cs-filt .cs-chip,#cs-side details>summary,#cs-side .cs-more{min-height:44px}.cs-filt .cs-chip{padding:6px 9px;white-space:nowrap}.cs-card[data-sid] .cs-nm{min-height:44px;align-items:center}" +
+      ".cs-filt .cs-chip,#cs-side details>summary,#cs-side .cs-more{min-height:44px}.cs-filt .cs-chip{padding:6px 9px;white-space:nowrap;min-width:44px}.cs-card[data-sid] .cs-nm{min-height:44px;align-items:center}" +
       "@media(min-width:900px){.cs-card{padding:8px;gap:4px}.cs-card .cs-nm{font-size:.98rem}.cs-card .cs-acts .cs-btn{flex-basis:40px}" +
       ".cs-filt .cs-chip,#cs-side .cs-more{min-height:30px}.cs-card[data-sid] .cs-nm{min-height:0}}" +
       /* 🖥 desktop: compact — mouse, many chats at a glance */
