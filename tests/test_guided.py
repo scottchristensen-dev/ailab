@@ -265,3 +265,13 @@ def test_session_sheet_keeps_what_scott_typed():
                 "if (!name.value.trim() && (s.title || s.name)) name.value = s.title || s.name;"):
         assert bit in page, bit
     assert "if (!name.value) fill({ ...s" not in page
+
+
+def test_sheet_touch_script_is_free_and_cleans_up():
+    import ast
+    from pathlib import Path
+    src = (Path(GD.__file__).parents[1] / "tools" / "guided_sheet_touch.py").read_text()
+    ast.parse(src)
+    assert 'tier="underground"' in src and 'c["test"] = True' in src and "IX.set_meta(cid, archived=True)" in src
+    assert "#gobuild" not in src and "'#send'" not in src                    # sends nothing, builds nothing
+    assert '"input", "text"' in src and "no Enter pressed" in src            # real typing, Save without Enter
