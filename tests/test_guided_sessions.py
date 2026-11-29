@@ -14,15 +14,21 @@ SIDE = (WEB / "chat-sidebar.js").read_text()
 PAGE = (WEB / "guided.html").read_text()
 
 
+def _ver(html):                      # cache-bust number only ever goes up — any bump is fine
+    import re
+    m = re.search(r"/chat-sidebar\.js\?v=(\d+)", html)
+    return int(m.group(1)) if m else 0
+
+
 def test_routes_pass_through():
     assert {"sessions", "session/timeline"} <= GD.GETS and "meta" in GD.POSTS
 
 
 def test_page_wires_one_list():
-    assert "sessions: { onUnnamed: () => backfillPanel() }" in PAGE and "/chat-sidebar.js?v=7" in PAGE
+    assert "sessions: { onUnnamed: () => backfillPanel() }" in PAGE and _ver(PAGE) >= 7
     assert "s.status_why" in PAGE                                    # the session chip says why the status changed
     assert 'o.get("session/timeline?' in SIDE and '"sessions?days=30' in SIDE and "load(true)" in SIDE
-    assert "/chat-sidebar.js?v=7" in (WEB / "improve.html").read_text()   # Improve keeps its plain chat list
+    assert _ver((WEB / "improve.html").read_text()) >= 7   # Improve keeps its plain chat list
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")

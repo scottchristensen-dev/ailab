@@ -496,7 +496,7 @@
   </div>
 </dialog>
 <script src="/term-mode.js?v=15"></script>
-<script src="/chat-sidebar.js?v=7"></script>
+<script src="/chat-sidebar.js?v=8"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1563,6 +1563,10 @@
                 $('status').textContent = '🧵 ' + t.name + ' is loaded. Tap Send to pick up.';
                 if (window.SIDEBAR) window.SIDEBAR.reload();
               } catch (e) { oops(e); }
+            },
+            onReopen: t => {                                 /* 🧵 the chat that already picked this thread up was reopened */
+              if (!$('box').value.trim()) { $('box').value = t.phrase + ' — where are we, and what is the next step?'; meterSoon(); }
+              $('status').textContent = '🧵 Back in ' + t.name + '. Tap Send to pick up.';
             },
             onCheck: t => svOpen(t.name, true),
           },

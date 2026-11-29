@@ -278,7 +278,10 @@
     function contThread(t) {                       /* a chat that picked the thread up after its newest handoff → open it */
       var c0 = (t.chats || []).slice().sort(function (a, b) { return b.at - a.at; })[0];
       openDrawer(false);
-      if (c0 && c0.at >= t.at) openChat({ id: c0.id, store: c0.store, app: "" }); else o.threads.onContinue(t);
+      if (c0 && c0.at >= t.at) {
+        openChat({ id: c0.id, store: c0.store, app: "" });
+        if (o.threads.onReopen) setTimeout(function () { o.threads.onReopen(t); }, 700);   /* box ready, one tap from Send */
+      } else o.threads.onContinue(t);
     }
     function timelineEl(r) {
       var box = el("div", "cs-tl"), d = state.tl[r.id];
