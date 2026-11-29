@@ -212,3 +212,36 @@ def test_sessions_s2_start_sheet():
     assert "Pick the project it belongs to." in h and "Give the session a name first." in h
     assert "function sessionChip()" in h and "function backfillPanel()" in h
     assert {"session/suggest", "session/backfill"} <= GD.GETS and {"meta", "session/backfill"} <= GD.POSTS
+
+
+def test_build_card_draws_step_pictures(tmp_path, monkeypatch):
+    """🖼 Show me M4: the build card draws M3's steps; pictures come through the Lab with the names checked twice."""
+    from pathlib import Path
+    page = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
+    for bit in ("function drawSteps(p)", "function baEl(", "function shotBig(", "'/api/guided/build/shot?bid='", "drawSteps(p);\n    drawAfter(p);",
+                "visEl(s.visual, false, 'bs:'", "' failed'", "' passed'", "if (sig === stepsSig) return", "im.alt = label"):
+        assert bit in page, bit
+    assert GD.build_shot("../etc", "abcdef1_after.png")[0] == 404          # names are checked before anything is fetched
+    assert GD.build_shot("show-me-16b5", "../../x.png")[0] == 404
+    assert GD.build_shot("show-me-16b5", "abcdef1_during.png")[0] == 404
+    monkeypatch.setattr(GD, "_token", lambda: "tok")
+    seen = {}
+
+    class R:
+        def __init__(self, data): self.data = data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=-1): return self.data
+
+    class Op:
+        def __init__(self, data): self.data = data
+        def open(self, req, timeout=0):
+            seen["url"], seen["tok"] = req.full_url, req.get_header("X-iris-token"); return R(self.data)
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"\x89PNG\r\n\x1a\nxx"))
+    code, body, hd = GD.build_shot("show-me-16b5", "abcdef1_after.png")
+    assert code == 200 and body.startswith(b"\x89PNG") and hd["Content-Type"] == "image/png"
+    assert seen["url"].endswith("/iris/chat/build/shot?bid=show-me-16b5&name=abcdef1_after.png") and seen["tok"] == "tok"
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<html>nope"))
+    assert GD.build_shot("show-me-16b5", "abcdef1_after.png")[0] == 502     # only a real png goes to the page
+    src = (Path(GD.__file__).parent / "server.py").read_text()
+    assert '"/api/guided/build/shot"' in src and "GD.build_shot(" in src
