@@ -6,7 +6,7 @@
 <title>🛠 Improve the Lab — AI Lab</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/term-mode.js?v=8"></script>
-<script src="/chat-sidebar.js?v=1"></script>
+<script src="/chat-sidebar.js?v=2"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -27,6 +27,9 @@
   header .title { font-weight: 600; flex: 1; }
   .ib { background: none; border: 0; border-radius: 10px; min-width: 48px; height: 48px; display: inline-flex;
     align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; }
+  .projpill { display: inline-block; margin-left: 8px; padding: 2px 12px; border-radius: 999px; font-size: .9rem; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+  .projpill[hidden] { display: none; }
   main { max-width: 1200px; margin: 0 auto; padding: 12px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
   .card, .note { grid-template-columns: minmax(0, 1fr); min-width: 0; }   /* a long tag must wrap, not widen the page (Argus 2026-11-25: 1226 px on a 393 px phone) */
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 10px; }
@@ -149,7 +152,7 @@
 <header>
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
-  <span class="title">🛠 Improve the Lab</span>
+  <span class="title">🛠 Improve the Lab <span id="projpill" class="projpill" hidden></span></span>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
@@ -597,7 +600,7 @@ function turnView(c, t, last) {
 function paintChat(c) {
   C.last = c; C.id = c.id; store.set("chat.id", c.id);
   const fk = s => s ? `${s.project}|${s.area}|${s.mode}` : "";
-  if (FB && c.focus && fk(c.focus) !== fk(FB.state)) FB.set(c.focus);     /* 🎯 an opened chat shows its own focus */
+  if (FB && c.focus && fk(c.focus) !== fk(FB.state)) FB.set(c.focus); if (FB) paintPill(FB.state);     /* 🎯 an opened chat shows its own focus */
   $("picker").hidden = true; $("chatview").hidden = false;
   const b = c.brain || {}; $("brainchip").textContent = `${b.type === "uncontrolled" ? "🔓" : "🔒"} ${({ quick: "⚡", strong: "💪", strongest: "🧠" })[b.strength] || ""} ${b.name || ""}`;
   C.page = c.page || "/"; paintPicker();
@@ -778,6 +781,14 @@ api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say(
 var HT = null;
 try { if (window.HermesTerm) HT = HermesTerm.mount({ base: "/api/guided/term/", box: $("msgin"), send: $("send"), row: $("send").parentNode,
   source: "improve", key: "ailab.improve.term", hide: () => [$("attachc")], ask: t => sendMsg(t) }); HermesTerm.autoCopy("#thread pre, #thread code"); } catch (e) {}
+/* 🎨 project pill — which project this chat is in, always visible (2026-11-28) */
+function paintPill(st) {
+  const p = $("projpill"); if (!p) return;
+  if (!st || !st.project || !window.ChatSidebar || !ChatSidebar.projStyle) { p.hidden = true; return; }
+  const ps = ChatSidebar.projStyle(st.project); p.hidden = false; p.textContent = ps.sym + " " + st.project;
+  p.style.background = ps.bg; p.style.color = ps.fg;
+  try { if (window.SIDEBAR && SIDEBAR.project && SIDEBAR.project() && SIDEBAR.project() !== st.project) SIDEBAR.setProject(st.project); } catch (e) {}
+}
 /* 🎯 G6 (2026-11-27): the shared Focus bar — the Lab chat and Improve start aimed at the area's real files */
 var FB = null;
 try {
@@ -785,8 +796,9 @@ try {
     key: "ailab.improve.focus",
     get: async p => { const r = await fetch("/api/guided/" + p); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || r.status); return j; },
     starters: $("fstarts"), onStarter: t => { $("msgin").value = t; $("msgin").focus(); },
-    onChange: async st => { if (C.id) { const r = await api("/api/lchat/focus", { id: C.id, focus: st }); say(r.ok ? "🎯 " + (st ? st.label : "No focus") : "⚠️ " + (r.message || "")); } else say("🎯 " + (st ? st.label : "No focus")); }
+    onChange: async st => { paintPill(st); if (C.id) { const r = await api("/api/lchat/focus", { id: C.id, focus: st }); say(r.ok ? "🎯 " + (st ? st.label : "No focus") : "⚠️ " + (r.message || "")); } else say("🎯 " + (st ? st.label : "No focus")); }
   });
+  paintPill(FB.state);
 } catch (e) { $("focuscard").hidden = true; }
 </script>
 </body>

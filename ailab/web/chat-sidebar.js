@@ -12,6 +12,20 @@
   var OPEN_HREF = { lab: "/guided", labchat: "/improve", iris: null, improve: "/improve", rchat: null };
   var APP_ICON = { lab: "🧭", labchat: "🛠", improve: "🛠", iris: "📱", rchat: "📱" };
 
+  /* 🎨 project colours — same FNV-1a + muted palette as Hermes index.py / Iris (2026-11-28) */
+  var PAL = [["#CFE0CF","#1A2033","#3B5A44","#E8DFC8"],["#D3E1EF","#1A2033","#34506B","#E8DFC8"],["#EBDCC3","#1A2033","#5B4A33","#E8DFC8"],
+    ["#E8D1D4","#1A2033","#5E3F47","#E8DFC8"],["#D8DCE3","#1A2033","#3E4656","#E8DFC8"],["#EBDFB8","#1A2033","#5E5024","#E8DFC8"],
+    ["#DED7EA","#1A2033","#4A4160","#E8DFC8"],["#D7DFC4","#1A2033","#45522F","#E8DFC8"]];
+  var SYM = ["●","■","▲","◆","★","⬟","⬢","✚"];
+  function projStyle(pid) {
+    var h = 0x811C9DC5, b = new TextEncoder().encode(String(pid || "").toLowerCase());
+    for (var i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+    var p = PAL[h % 8], dark = document.documentElement.dataset.theme !== "light";
+    return { bg: dark ? p[2] : p[0], fg: dark ? p[3] : p[1], sym: SYM[(h >>> 8) % 8] };
+  }
+  function paint(e, pid) { var st = projStyle(pid); e.style.background = st.bg; e.style.color = st.fg; e.style.borderColor = st.bg; return st; }
+  var CAP = 6;   /* rows per time group before "Show more" — less scrolling */
+
   function el(t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function fmtWhen(ts) {
     var d = new Date(ts * 1000), now = new Date(), day = 864e5;
@@ -50,13 +64,24 @@
       ".cs-menu{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:170px;box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
       ".cs-menu button{min-height:46px;text-align:left;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font-size:1rem}" +
       ".cs-menu button:last-child{border-bottom:0}" +
-      "@media(min-width:900px){#cs-side{transform:none}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:288px}body.cs-push footer{left:288px}}";
+      "#cs-side{width:min(300px,86vw)}" +
+      ".cs-row{border-left:3px solid transparent}" +
+      ".cs-more{min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.9rem}" +
+      ".cs-head .cs-pn{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:1.05rem;border-radius:8px;padding:6px 10px;text-align:center}" +
+      /* 🖥 desktop: compact — mouse, many chats at a glance */
+      "@media(min-width:900px){#cs-side{transform:none;width:260px}#cs-tog{display:none}#cs-back{display:none}body.cs-push{margin-left:260px}body.cs-push footer{left:260px}" +
+      "#cs-side .cs-top{padding:8px}#cs-side .cs-scroll{gap:2px;padding:6px}" +
+      ".cs-row{min-height:34px;padding:3px 8px;gap:6px}.cs-row .cs-t{font-size:.92rem}.cs-x{min-height:28px;min-width:28px;font-size:1rem}" +
+      ".cs-chip{min-height:30px;padding:3px 10px;font-size:.88rem}.cs-btn,#cs-q{min-height:36px;padding:5px 10px;font-size:.95rem}" +
+      ".cs-h{font-size:.78rem;margin:6px 4px 1px}.cs-more{min-height:30px;font-size:.82rem}.cs-head{padding:8px;gap:6px}}";
     document.head.appendChild(s);
   }
 
   function mount(o) {
     css();
-    var state = { project: "", q: "", data: { chats: [], projects: [] } };
+    var PK = "ailab.cs.project." + (o.app || "");
+    var state = { project: (function () { try { return localStorage.getItem(PK) || ""; } catch (e) { return ""; } })(), q: "", open: {}, data: { chats: [], projects: [] } };
+    function setProj(p) { state.project = p || ""; try { localStorage.setItem(PK, state.project); } catch (e) {} load(); if (o.onProject) o.onProject(state.project); }
     var tog = el("button", null, "☰"); tog.id = "cs-tog"; tog.setAttribute("aria-label", "Chats");
     var back = el("div"); back.id = "cs-back";
     var side = el("div"); side.id = "cs-side";
@@ -103,7 +128,8 @@
       var row = el("div", "cs-row");
       row.appendChild(el("span", null, c.status + " " + (APP_ICON[c.store] || "")));
       var t = el("div", "cs-t", (c.pinned ? "📌 " : "") + c.title); row.appendChild(t);
-      if (!state.project && c.project) { var sub = el("span", "cs-sub", c.project); row.appendChild(sub); }
+      if (c.project) { var rs = projStyle(c.project); row.style.borderLeftColor = rs.bg;
+        if (!state.project) { var sub = el("span", "cs-sub", rs.sym + " " + c.project); row.appendChild(sub); } }
       var x = el("button", "cs-x", "⋯"); x.setAttribute("aria-label", "Chat menu");
       x.onclick = function (e) { e.stopPropagation(); rowMenu(c, x); };
       row.appendChild(x);
@@ -114,7 +140,8 @@
     function projectHead() {
       if (!state.project) return null;
       var h = el("div", "cs-head");
-      h.appendChild(el("div", null, "🗂 " + state.project));
+      var pn = el("div", "cs-pn"); var pst = paint(pn, state.project); pn.textContent = pst.sym + " " + state.project; h.appendChild(pn);
+      h.style.borderColor = pst.bg;
       var ph = o.projectHead && o.projectHead(state.project);
       if (ph && ph.next) { var n = el("div", "cs-sub"); n.textContent = "➡️ " + ph.next; n.style.whiteSpace = "normal"; h.appendChild(n); }
       var row = el("div"); row.style.display = "flex"; row.style.gap = "6px";
@@ -129,10 +156,12 @@
       var d = state.data;
       var pf = el("div"); pf.className = "cs-h"; pf.textContent = "🗂 Projects"; scroll.appendChild(pf);
       var chips = el("div", "cs-proj");
-      var all = el("button", "cs-chip" + (state.project ? "" : " on"), "All"); all.onclick = function () { state.project = ""; load(); }; chips.appendChild(all);
+      var all = el("button", "cs-chip" + (state.project ? "" : " on"), "All"); all.onclick = function () { setProj(""); }; chips.appendChild(all);
       (d.projects || []).forEach(function (p) {
-        var c = el("button", "cs-chip" + (state.project === p ? " on" : ""), p);
-        c.onclick = function () { state.project = p; load(); }; chips.appendChild(c);
+        var c = el("button", "cs-chip" + (state.project === p ? " on" : ""));
+        var st = paint(c, p); c.textContent = st.sym + " " + p;
+        if (state.project === p) c.style.boxShadow = "0 0 0 2px var(--accent)";
+        c.onclick = function () { setProj(state.project === p ? "" : p); }; chips.appendChild(c);
       });
       scroll.appendChild(chips);
       var ph = projectHead(); if (ph) scroll.appendChild(ph);
@@ -140,7 +169,14 @@
       if (pinned.length) { scroll.appendChild(Object.assign(el("div", "cs-h", "📌 Pinned"), {})); pinned.forEach(function (c) { scroll.appendChild(rowEl(c)); }); }
       var groups = {}, order = ["Today", "Yesterday", "This week", "Older"];
       d.chats.filter(function (c) { return !c.pinned; }).forEach(function (c) { (groups[fmtWhen(c.at)] = groups[fmtWhen(c.at)] || []).push(c); });
-      order.forEach(function (g) { if (groups[g]) { scroll.appendChild(el("div", "cs-h", "🕘 " + g)); groups[g].forEach(function (c) { scroll.appendChild(rowEl(c)); }); } });
+      order.forEach(function (g) {
+        var arr = groups[g]; if (!arr) return;
+        scroll.appendChild(el("div", "cs-h", "🕘 " + g + " · " + arr.length));
+        var lim = (state.open[g] || state.q) ? arr.length : CAP;
+        arr.slice(0, lim).forEach(function (c) { scroll.appendChild(rowEl(c)); });
+        if (arr.length > lim) { var mb = el("button", "cs-more", "Show " + (arr.length - lim) + " more");
+          mb.onclick = function () { state.open[g] = true; render(); }; scroll.appendChild(mb); }
+      });
       if (!d.chats.length) scroll.appendChild(el("div", "cs-sub", "No chats yet."));
     }
 
@@ -151,7 +187,7 @@
     function meta(id, body) { body.id = id; o.post("meta", body).then(load).catch(function () {}); }
 
     load();
-    return { reload: load, open: function () { openDrawer(true); }, setProject: function (p) { state.project = p || ""; load(); } };
+    return { reload: load, open: function () { openDrawer(true); }, setProject: function (p) { if ((p || "") !== state.project) setProj(p); }, project: function () { return state.project; } };
   }
-  window.ChatSidebar = { mount: mount };
+  window.ChatSidebar = { mount: mount, projStyle: projStyle };
 })();

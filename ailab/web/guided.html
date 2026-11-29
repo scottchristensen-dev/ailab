@@ -204,6 +204,11 @@
   .meter .note { flex: 1 1 160px; }
   details > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
   .rec { border-color: var(--bad) !important; background: var(--calm) !important; }
+  /* 🎨 project pill (2026-11-28 — "too easy to be in the wrong project") */
+  .projpill { display: inline-block; margin-left: 8px; padding: 2px 12px; border-radius: 999px; font-size: .9rem; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase; vertical-align: middle; }
+  .projpill[hidden] { display: none; }
+  #fsum { border-left: 4px solid transparent; padding-left: 8px; border-radius: 6px; }
   /* 📐 layout: one column on a phone (side panel first), two on a wide screen (chat left, side panel right, sticky) */
   :root { --fh: 120px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -211,16 +216,17 @@
   #thread { grid-template-columns: minmax(0, 1fr); }
   .shotwrap img { max-height: 45vh; }
   @media (min-width: 1000px) {
-    main { max-width: 1440px; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 20px; }
+    main { max-width: none; padding-left: 20px; padding-right: 20px; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 20px; }
     .side { grid-column: 2; grid-row: 1; position: sticky; top: 64px; max-height: calc(100vh - 76px - var(--fh)); overflow-y: auto;
       padding-right: 4px; scrollbar-width: thin; }
     .chatcol { grid-column: 1; grid-row: 1; }
     .shotwrap img { max-height: 60vh; }
-    footer .in { max-width: 1440px; padding-right: 320px; }
+    footer .in { max-width: none; padding: 0 340px 0 8px; }
     .chips select { flex-basis: 100%; }
-    /* 🗂 account for hermes sidebar on the dashboard page */
-    body.hs-active main { margin-left: 0; }
-  
+  }
+  @media (min-width: 1700px) {
+    main { grid-template-columns: minmax(0, 1fr) 360px; }
+    footer .in { padding-right: 400px; }
   }
   [hidden] { display: none !important; }
   .glow { box-shadow: 0 0 0 3px #c9a646; }   /* 📁 points at 🧾 Build prompt */
@@ -230,7 +236,7 @@
 <header>
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
-  <span class="title">🧭 Guided</span>
+  <span class="title">🧭 Guided <span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span></span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
   <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
@@ -347,7 +353,7 @@
   </div>
 </footer>
 <script src="/term-mode.js?v=8"></script>
-<script src="/chat-sidebar.js?v=1"></script>
+<script src="/chat-sidebar.js?v=2"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -757,6 +763,12 @@
   function drawFocus() {
     const f = chat && chat.focus, show = !f || editing;
     $('fsum').hidden = show; $('fedit').hidden = !show;
+    const pill = $('projpill');
+    if (f && f.project && window.ChatSidebar && ChatSidebar.projStyle) {
+      const ps = ChatSidebar.projStyle(f.project); pill.hidden = false; pill.textContent = ps.sym + ' ' + f.project;
+      pill.style.background = ps.bg; pill.style.color = ps.fg; $('fsum').style.borderLeftColor = ps.bg;
+      try { if (window.SIDEBAR && SIDEBAR.project && SIDEBAR.project() && SIDEBAR.project() !== f.project) SIDEBAR.setProject(f.project); } catch (e) {}
+    } else if (pill) pill.hidden = true;
     if (f) { $('flabel').textContent = `🎯 ${f.label} · ≈${f.tokens} tokens`;
       if (!editing) { pickArea = f.area; pickMode = f.mode;
         if ($('fproj').value !== f.project && projects.length) { $('fproj').value = f.project; loadAreas().catch(() => {}); }
