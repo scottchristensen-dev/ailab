@@ -563,6 +563,10 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
 
   /* readability pass 2026-11-28: 44px touch floor */
   button,select,summary{min-height:44px}
+
+  /* labels pass 2026-11-28: visible words beside top-bar icons (hover titles don't work on touch) */
+  @media (min-width: 1100px) { header .ib[data-lb] { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; }
+    header .ib[data-lb]::after { content: attr(data-lb); font-size: 15px; font-weight: 600; } }
 </style>
 </head>
 <body>
@@ -572,14 +576,14 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   <span class="title">🧪 <span class="full">AI Lab</span></span>
   <label class="sr" for="projsel">Project</label>
   <select class="projsel" id="projsel" title="Project"></select>
-  <button class="ib" id="projnew" title="New project" aria-label="New project">➕</button>
-  <button class="ib" id="libtop" title="📚 Library — everything you've made, in every project" aria-label="Library — everything you've made">📚</button>
-  <button class="ib" id="memtop" title="🧠 Memory — what every chat knows about you, 🌙 Reflector proposals, 🕒 Now" aria-label="Memory">🧠</button>
-  <a class="ib" id="crafttop" href="/craft" title="📓 Craft Book — what the Lab has learned makes your pictures, clips and stories come out right" aria-label="Craft Book" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">📓</a>
-  <a class="ib" id="guidedtop" href="/guided" title="🧭 Guided — say what you want made; it walks the steps and waits for your ✋" aria-label="Guided" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧭</a>
-  <a class="ib" id="looptop" href="/loop" title="🔁 Loop — make it with Hermes + the Lab, rate it, it learns" aria-label="Creative Loop" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🔁</a>
-  <a class="ib" id="improvetop" href="/improve" title="🛠 Improve the Lab — start a build session on the Lab itself" aria-label="Improve the Lab" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🛠</a>
-  <button class="ib" id="projwhere" title="📍 Where are this project's files?" aria-label="Where are this project's files">📍</button>
+  <button class="ib" id="projnew" data-lb="New" title="New project" aria-label="New project">➕</button>
+  <button class="ib" id="libtop" data-lb="Library" title="📚 Library — everything you've made, in every project" aria-label="Library — everything you've made">📚</button>
+  <button class="ib" id="memtop" data-lb="Memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector proposals, 🕒 Now" aria-label="Memory">🧠</button>
+  <a class="ib" id="crafttop" data-lb="Craft" href="/craft" title="📓 Craft Book — what the Lab has learned makes your pictures, clips and stories come out right" aria-label="Craft Book" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">📓</a>
+  <a class="ib" id="guidedtop" data-lb="Guided" href="/guided" title="🧭 Guided — say what you want made; it walks the steps and waits for your ✋" aria-label="Guided" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧭</a>
+  <a class="ib" id="looptop" data-lb="Loop" href="/loop" title="🔁 Loop — make it with Hermes + the Lab, rate it, it learns" aria-label="Creative Loop" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🔁</a>
+  <a class="ib" id="improvetop" data-lb="Improve" href="/improve" title="🛠 Improve the Lab — start a build session on the Lab itself" aria-label="Improve the Lab" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🛠</a>
+  <button class="ib" id="projwhere" data-lb="Files" title="📍 Where are this project's files?" aria-label="Where are this project's files">📍</button>
   <button class="chip" id="waiting" title="Changes waiting for your OK" hidden></button>
   <span class="chips">
     <span class="chip" id="mode" title="Mode" hidden></span>
@@ -2699,11 +2703,14 @@ function startView() {
      📚 Library = everything in this project's folder; files, the editor and run output fold into 🔎 Details. */
   const optNow = h("span", { class: "optnow" });
   const optSync = () => { const m = ag && ag.picker.querySelector('select[aria-label="Model"]'), o = m && m.selectedOptions[0];
-    optNow.textContent = o && o.value && o.textContent !== "⏳" ? "· " + o.textContent : ""; };
+    if (!(o && o.value && o.textContent !== "⏳")) { optNow.textContent = ""; optNow.title = ""; return; }
+    const id = o.value.split("/").pop().replace(/:.*$/, "").replace(/(\d+)[-_](\d+)/g, "$1.$2");
+    const nice = id.split(/[-_ ]+/).filter(Boolean).map(w => /^\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1)).join(" ");
+    optNow.textContent = "· " + (/🔓|uncensored/i.test(o.textContent) ? "🔓 " : "") + nice; optNow.title = o.textContent; };
   const options = ag ? h("details", { class: "optfold", id: "agoptions", open: !!store.get("wbopt", false), ontoggle: e => store.set("wbopt", e.target.open) },
     h("summary", {}, h("span", { style: "white-space:nowrap" }, "⚙️ Options"), optNow), ag.picker, ag.askRow) : null;
   const impBtn = ag && ag.improve.querySelector("#agimpbtn");
-  if (impBtn) { impBtn.classList.add("ib"); impBtn.textContent = "🪄"; impBtn.setAttribute("aria-label", "Improve my prompt"); }
+  if (impBtn) { impBtn.classList.add("btn"); impBtn.textContent = "🪄 Improve"; impBtn.setAttribute("aria-label", "Improve my prompt"); }
   if (ag) { ag.picker.addEventListener("change", optSync); new MutationObserver(optSync).observe(ag.picker, { childList: true, subtree: true }); }
   const agentPane = h("div", { class: "pane wbagent agent", "data-pane": "agent" }, paneBar("agent", "🤖 Make", sec, panes),
     ...(ag ? [ag.task, ag.typeRow, ag.batchRow, h("div", { class: "runbar" }, ag.startBtn, impBtn, ag.srcBtn, ag.stopBtn, ag.held), ag.improve, ag.censor, ag.status, ag.liveRow, ag.final,
