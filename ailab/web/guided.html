@@ -1404,7 +1404,7 @@
     const ba = el('div', 'ba' + (sides.length < 2 ? ' one' : ''));
     for (const [k, label] of sides) {
       const fg = el('figure', k), im = document.createElement('img');
-      im.src = shotUrl(bid, sh[k]); im.alt = label + ': ' + (sh.page || 'the page'); im.loading = 'lazy'; im.decoding = 'async';
+      im.src = shotUrl(bid, sh[k]); im.alt = label + ': ' + (sh.page || 'the page'); im.decoding = 'async';
       im.onerror = () => { fg.replaceChildren(el('div', 'note', '🖼 ' + label + ' picture not there')); };
       if (big) fg.appendChild(im);
       else { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', label + ' — see it big'); b.appendChild(im);
