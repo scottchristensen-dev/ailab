@@ -531,11 +531,14 @@
 
   /* ---------- thread ---------- */
   const PHONE = window.matchMedia('(max-width: 760px)');
-  function inCard(e) {            /* phone: shrink the bottom bar, then keep the card (or its ✏ box) above it */
-    if (!PHONE.matches || document.body.classList.contains('incard')) return;
-    document.body.classList.add('incard');
-    const t = (e && e.target && e.target.closest && e.target.closest('.wr')) || (e && e.currentTarget);
-    setTimeout(() => { try { t && t.scrollIntoView({ block: 'nearest' }); } catch (x) {} }, 120);   /* after the footer ResizeObserver */
+  function inCard(e) {            /* phone: once the tap has finished, shrink the bottom bar and keep the ✏ box above it */
+    if (!PHONE.matches) return;
+    const t = e && e.target;
+    setTimeout(() => {
+      if (!t || document.activeElement !== t) return;
+      document.body.classList.add('incard');
+      setTimeout(() => { try { t.closest('.wr').scrollIntoView({ block: 'nearest' }); } catch (x) {} }, 120);   /* after the footer ResizeObserver */
+    }, 350);
   }
   function askCard(a) {          /* ❓ tap an option (⭐ = the AI's pick) or write your own */
     const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
@@ -553,7 +556,8 @@
     const fire = () => { const t = inp.value.trim(); if (!t) { inp.focus(); return; } c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(t); };
     go.onclick = fire; inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fire(); } });
     wr.append(inp, go); c.appendChild(wr);
-    c.addEventListener('pointerdown', inCard); c.addEventListener('focusin', inCard);
+    inp.addEventListener('focusin', inCard);   /* ✏ box only, never on pointerdown: the footer shrinking mid-tap moved the page
+                                                and the tap landed on ⭐ instead (2026-11-29 touch run 25/28) */
     c.addEventListener('focusout', e => { if (!c.contains(e.relatedTarget)) setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('.askc')) document.body.classList.remove('incard'); }, 250); });
     return c;
   }
