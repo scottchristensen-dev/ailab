@@ -46,8 +46,9 @@ def tap(sel: str, i: int = 0, label: str = "") -> bool:
         return check(f"tap {label or sel}", False, "not on screen")
     x, y, w, h, dpr, ih = last
     hidden = ev(f"(()=>{{const e={q}, b=e.getBoundingClientRect(), ft=document.querySelector('footer');"
-                f" if (!ft || e.closest('footer') || getComputedStyle(ft).position !== 'fixed') return false;"
+                f" if (!ft || e.closest('footer') || e.closest('dialog[open]') || getComputedStyle(ft).position !== 'fixed') return false;"
                 f" return b.y + b.height/2 > ft.getBoundingClientRect().y}})()")
+    # dialog[open] = showModal top layer: nothing in the page can cover it (2026-11-28: lightbox ✕ Close false alarm)
     hidden = hidden is True                                  # an eval error is not "hidden" (2026-11-28: Improve has no footer)
     if hidden:
         return check(f"tap {label or sel}", False, "hidden behind the bottom bar")
