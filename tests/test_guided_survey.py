@@ -32,4 +32,4 @@ def test_threads_tab_wired():
     assert '"🧵 Threads"' in SIDE and "▶ Continue" in SIDE and "Copy the continue phrase" in SIDE and "Check where this stands" in SIDE
     assert "#cs-q{min-width:0;width:0}" in SIDE and "#cs-side .cs-top{padding-left:62px}" in SIDE and "line-clamp:2" in SIDE        # ☰ clear of ＋ New · 2-line waiting
     assert "m.role === 'context' && m.thread" in PAGE and "m.role === 'context')) return;" in PAGE
-    assert 'o.get("threads?days=30' in SIDE
+    assert "onReopen: t =>" in PAGE and "o.threads.onReopen(t)" in SIDE     # reopened thread chat → box filled too
