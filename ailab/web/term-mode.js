@@ -36,7 +36,7 @@
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 13, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 14, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -49,7 +49,7 @@
     '.ht-mono{font-family:ui-monospace,"DejaVu Sans Mono",Menlo,monospace!important;background:#0f1a26!important;color:#e8dfc8!important;border-color:#7fb08f!important}' +
     '.ht-strip{display:flex;flex-direction:column;gap:6px;margin:6px 0;flex-basis:100%;width:100%}.ht-strip[hidden]{display:none!important}' +
     '.ht-keys{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.ht-keys>button{flex:1 1 0!important;min-width:40px!important;padding:0 4px!important}.ht-keys::-webkit-scrollbar{display:none}.ht-keys[hidden]{display:none}' +
-    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:40px;min-height:36px;font-size:15px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-feed{outline:2px solid #c8a85a!important;outline-offset:-2px}.ht-boxon{min-width:0!important;flex:1 1 0!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ht-chip{min-height:36px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
+    '.ht-keys button,.ht-act{flex:0 0 auto;min-width:40px;min-height:36px;font-size:15px;border-radius:10px;border:1px solid #3a4656;background:#1b2836;color:#e8dfc8;cursor:pointer;padding:0 10px}.ht-feed{outline:2px solid #c8a85a!important;outline-offset:-2px}.ht-help{margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;font-size:16px;line-height:1.45}.ht-help p{margin:6px 0}.ht-help ul{margin:4px 0;padding-left:20px}.ht-help li{margin:3px 0}.ht-help code{font:15px ui-monospace,"DejaVu Sans Mono",Menlo,monospace;background:#0f1a14;padding:1px 4px;border-radius:5px;overflow-wrap:anywhere}.ht-help[hidden]{display:none}.ht-boxon{min-width:0!important;flex:1 1 0!important;width:auto!important;font-size:17px!important}.ht-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ht-chip{min-height:36px;max-width:100%;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;padding:6px 10px;font:15px/1.3 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;text-align:left;cursor:pointer;overflow-wrap:anywhere}' +
     '.ht-run,.ht-b{background:#0f1a26;color:#e8dfc8;border:1px solid #3a4656;border-radius:12px;padding:8px 10px;font-size:15px}' +
     '.ht-run pre,.ht-b pre,.ht-log pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto;font:15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#e8dfc8}' +
     '.ht-cmd{font:600 15px/1.4 ui-monospace,"DejaVu Sans Mono",Menlo,monospace;color:#d9c27a;word-break:break-all}' +
@@ -173,6 +173,20 @@
   }
 
   /* the program a command line starts: `cd ~/x && export A=1 && aider --y` → aider */
+  var HELP_HTML =
+    '<b>⌨️ How the box works</b>' +
+    '<p><b>Nothing running</b> — the box is a <b>command</b>. Type it, tap ▶.<br><code>ls ~/hermes</code> · <code>git status</code> · <code>python3 -i</code></p>' +
+    '<p><b>Something running</b> (gold outline, ▶ shows ⏎) — the box <b>types to that program</b>. Type, then Enter.</p>' +
+    '<ul><li><b>aider</b> (<code>diff&gt;</code>): <code>/add forge/harvest/engine.py</code> · <code>fix the timeout in grab.py</code> · <code>/exit</code></li>' +
+    '<li><b>A question</b> like <code>[Yes]:</code> or <code>(y/n)</code>: type <code>y</code> or <code>n</code> + Enter — or an <b>empty Enter</b> takes the [default]</li>' +
+    '<li><b>python</b> (<code>&gt;&gt;&gt;</code>): <code>1+1</code> → <code>2</code> · leave with <b>^D</b></li>' +
+    '<li><b>A password</b>: type it + Enter (nothing shows — normal)</li></ul>' +
+    '<p><b>Keys</b> (they are real keys, not letters):</p>' +
+    '<ul><li><b>^C</b> — stop it now</li><li><b>^D</b> — quit / end input (python, a shell, <code>cat</code>)</li>' +
+    '<li><b>↑ ↓</b> — earlier commands · <b>Tab</b> — finish a name · <b>Esc</b> — back out · <b>⏎</b> — send the box (empty = Enter)</li>' +
+    '<li><b>⋯</b> — y · n · q · 📜 log · 👀 screen · ❓ this</li></ul>' +
+    '<p>⚠️ Typing <code>c</code> or <code>d</code> in the box sends the <b>letter</b>. For Ctrl+C / Ctrl+D tap the keys.</p>' +
+    '<p>Started a ▶ chip and then typed to it? The 90 s auto-stop is off for that run — it\'s yours.</p>';
   function progName(c) {
     var seg = String(c || '').split('\n')[0].split(/&&|;|\|\|/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^(cd|export|source|\.)\s/.test(s); });
     var toks = (seg[seg.length - 1] || String(c || '')).split(/\s+/).filter(function (w) { return w && !/^\w+=/.test(w) && !/^(sudo|env|nohup|time|exec)$/.test(w); });
@@ -205,7 +219,7 @@
       b.onclick = function () { call('POST', 'keys', { key: k }).then(function () { if (live) poll(); }).catch(say); };
       bar.appendChild(b); return b;
     }
-    addKey(keys, '^C', 'ctrl-c', 'Stop it (Ctrl+C)'); addKey(keys, '↑', 'up', 'Up'); addKey(keys, '↓', 'down', 'Down'); addKey(keys, 'Tab', 'tab'); addKey(keys, 'Esc', 'esc');
+    addKey(keys, '^C', 'ctrl-c', 'Stop it (Ctrl+C)'); addKey(keys, '^D', 'ctrl-d', 'Quit / end input (Ctrl+D) — leaves python, a nested shell, cat'); addKey(keys, '↑', 'up', 'Up'); addKey(keys, '↓', 'down', 'Down'); addKey(keys, 'Tab', 'tab'); addKey(keys, 'Esc', 'esc');
     var lineBtn = el('button', '', '⏎'); lineBtn.type = 'button'; lineBtn.title = 'Answer a prompt (y/n, a password…) with the box, without starting a new command';
     lineBtn.setAttribute('aria-label', 'Answer a prompt with the box');
     lineBtn.onclick = function () { sendInput(); };
@@ -214,12 +228,18 @@
     moreBtn.onclick = function () { keys.hidden = true; more.hidden = false; }; keys.appendChild(moreBtn);
     var back = el('button', '', '←'); back.type = 'button'; back.title = 'Back to the main keys'; back.setAttribute('aria-label', 'Back to the main keys');
     back.onclick = function () { more.hidden = true; keys.hidden = false; }; more.appendChild(back);
-    addKey(more, 'y', 'y'); addKey(more, 'n', 'n'); addKey(more, 'q', 'q'); addKey(more, '^D', 'ctrl-d', 'End input (Ctrl+D)');
+    addKey(more, 'y', 'y'); addKey(more, 'n', 'n'); addKey(more, 'q', 'q');
+    var helpBtn = el('button', '', '❓'); helpBtn.type = 'button'; helpBtn.title = 'How the box and keys work, with examples'; helpBtn.setAttribute('aria-label', 'Help');
+    helpBtn.onclick = function () { help.hidden = !help.hidden; }; more.appendChild(helpBtn);
     var logBtn = el('button', '', '📜'); logBtn.type = 'button'; logBtn.title = 'Log of what ran'; logBtn.setAttribute('aria-label', 'Log of what ran'); logBtn.onclick = function () { toggleLog(); }; more.appendChild(logBtn);
     var eyeBtn = el('button', '', '👀'); eyeBtn.type = 'button'; eyeBtn.title = 'What the chat tab shows right now'; eyeBtn.setAttribute('aria-label', 'Screen now'); eyeBtn.onclick = function () { showScreen(); }; more.appendChild(eyeBtn);
     var msg = el('div', 'ht-warn'); msg.hidden = true;
     var runBox = el('div'); var logBox = el('div', 'ht-log'); logBox.hidden = true;
-    strip.append(keys, more, msg, runBox, logBox);
+    /* v14: plain-words guide with examples — ⋯ → ❓, and once by itself the first time the box types into a program */
+    var help = el('div', 'ht-help'); help.hidden = true;
+    help.innerHTML = HELP_HTML;
+    var hx = el('button', 'ht-act', '✕ Got it'); hx.type = 'button'; hx.onclick = function () { help.hidden = true; }; help.appendChild(hx);
+    strip.append(keys, more, help, msg, runBox, logBox);
     if (o.stripAt) o.stripAt.appendChild(strip); else o.row.parentNode.insertBefore(strip, o.row.nextSibling);
 
     function say(e, actions) {
@@ -244,6 +264,7 @@
       o.send.textContent = feed ? '⏎' : on ? '▶' : sendText;
       o.send.setAttribute('aria-label', feed ? 'Send the box to ' + who : on ? 'Run command' : (o.send.getAttribute('data-ht-al') || 'Send'));
       o.box.classList.toggle('ht-feed', feed);
+      if (feed && typeof help !== 'undefined') { try { if (!localStorage.getItem('hermes.term.helpSeen')) { localStorage.setItem('hermes.term.helpSeen', '1'); help.hidden = false; } } catch (e) {} }
       o.box.setAttribute('autocapitalize', on ? 'off' : 'sentences'); o.box.setAttribute('autocorrect', on ? 'off' : 'on'); o.box.spellcheck = !on;
     }
     tog.onclick = function () { on = !on; try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {} hush(); paint(); o.box.focus(); };
