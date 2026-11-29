@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""🗂 Build #3 M1 — Projects touch test on the Argus phone (TOUCH_TEST_STANDARD). $0 — no model is called.
+
+Opens /projects in the phone's Chrome and taps for real (adb input tap): the wall draws cards with pictures, nothing
+wider than the screen, every target ≥ 44 px, text ≥ 17 px → tap the first card → the project page opens with ↩ Resume
+here first, sub-projects and the 🏁 Finish line (layout checked again) → tap "Whole project" → ← goes back to the wall
+→ Guided's header shows 🗂 and still fits a 393 px phone. Writes nothing (no project, finish step or picture is added).
+Run on gandalf:   python3 ~/ailab/tools/projects_touch.py      Pictures: ~/hermes-data/_tmp/touch-projects/"""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guided_touch as GT                            # noqa: E402
+import guided_focus_touch as GF                      # noqa: E402
+
+GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-projects"
+URL = GT.URL.rsplit("/", 1)[0] + "/projects"
+ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
+PICS = "[...document.querySelectorAll('img')].filter(i=>i.offsetParent).every(i=>i.complete&&i.naturalWidth>0)"
+
+
+def layout(name: str) -> None:
+    lay = ev(GF.LAYOUT)
+    check(f"{name}: no sideways scroll", isinstance(lay, dict) and lay["sw"] <= lay["w"] + 1, lay)
+    check(f"{name}: targets ≥ 44 px", isinstance(lay, dict) and not lay["small"], lay)
+    check(f"{name}: text ≥ 17 px", isinstance(lay, dict) and lay["font"] >= 17, lay)
+
+
+def main() -> int:
+    GT.OUT.mkdir(parents=True, exist_ok=True)
+    if not GT.TG._argus_up():
+        GT.phone.boot(GT.Ctl())
+    if not check("phone answers", GT.TG._argus_up()):
+        return GT.report()
+    GT.TG._adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, "com.android.chrome", timeout=20)
+    time.sleep(6)
+    for i in range(6):
+        try:
+            GT.forward(); GT.cdp.goto(URL, url_hint="8850"); break
+        except OSError:
+            if i == 5: raise
+            time.sleep(5)
+    if not check("wall draws cards", wait_for("document.querySelectorAll('#cards .pc:not(.new)').length>0", 45),
+                 ev("document.getElementById('err').textContent")):
+        return GT.report()
+    check("every card has its picture", wait_for(PICS, 15))
+    check("stalled ones first", ev("(()=>{const c=[...document.querySelectorAll('#cards .pc:not(.new)')].map(e=>e.classList.contains('stalled'));"
+                                   "return c.indexOf(false)<0||c.slice(c.indexOf(false)).every(x=>!x)})()"))
+    shot("00-wall")
+    layout("wall")
+
+    name = ev("document.querySelector('#cards .pc .nm').textContent")
+    tap("#cards .pc", 0, "first project card")
+    check("project page opens", wait_for("!document.getElementById('page').classList.contains('hide') && !!document.querySelector('#right .resume')", 30), name)
+    check("↩ Resume here is above the work on a phone",
+          ev("document.querySelector('#right .resume').getBoundingClientRect().top < document.getElementById('centre').getBoundingClientRect().top"))
+    check("sub-projects listed", ev("document.querySelectorAll('#subs .subrow').length") >= 1)
+    check("🏁 Finish line shown", ev("[...document.querySelectorAll('#right h2')].some(h=>h.textContent.includes('Finish line'))"))
+    wait_for(PICS, 10)
+    shot("01-project")
+    layout("project page")
+
+    tap("#subs .subrow", 0, "Whole project")
+    check("whole project selected", wait_for("document.querySelector('#subs .subrow').classList.contains('on')", 10))
+    tap("#back", 0, "← back to the wall")
+    check("← goes back to the wall", wait_for("!document.getElementById('wall').classList.contains('hide')", 10))
+
+    GT.cdp.goto(GT.URL, url_hint="8850")
+    check("Guided has the 🗂 door", wait_for("!!document.querySelector('header a[href=\"/projects\"]')", 30))
+    hd = ev("(()=>{const h=document.querySelector('header'), a=h.querySelector('a[href=\"/projects\"]').getBoundingClientRect(), t=document.getElementById('theme').getBoundingClientRect();"
+            "return {sw:h.scrollWidth, cw:h.clientWidth, door:a.width, theme_right:t.right, iw:innerWidth}})()")
+    check("Guided header fits (☀️ still on screen)", isinstance(hd, dict) and hd["sw"] <= hd["cw"] + 1 and hd["theme_right"] <= hd["iw"] and hd["door"] >= 44, hd)
+    shot("02-guided-header")
+    return GT.report()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ConnectionError) as e:
+        print(f"📵 Lost the phone link ({e}). Wake/unlock the phone, then:\n"
+              "   adb forward tcp:9333 localabstract:chrome_devtools_remote\n   and run this again.")
+        sys.exit(2)
