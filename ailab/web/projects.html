@@ -208,7 +208,7 @@
     const q = $('q').value.trim().toLowerCase(), box = $('cards'); box.textContent = '';
     HOME.projects.filter(p => !q || (p.label + ' ' + (p.resume.title || '')).toLowerCase().includes(q)).forEach((p, i) => {
       const c = el('button', 'pc' + (p.stalled ? ' stalled' : '')); c.type = 'button'; c.style.setProperty('--pc', p.style.colour); c.style.animationDelay = (i * 40) + 'ms';
-      const im = el('img'); im.src = pic(p.id, '', p.pic.split('v=')[1] || ''); im.alt = ''; im.loading = 'lazy';
+      const im = el('img'); im.src = pic(p.id, '', p.pic_v); im.alt = ''; im.loading = 'lazy';
       const body = el('div');
       body.append(el('div', 'nm', p.label));
       const meta = el('div', 'meta', `${p.subs} sub-projects · ${p.threads} threads · ${days(p.idle_days)}`);
@@ -258,23 +258,23 @@
     } catch (e) { oops(e); }
   }
   function scope() {
-    if (!CUR.sid) return { label: PAGE.project.label, icon: PAGE.project.icon, pic: pic(PAGE.project.id, '', PAGE.project.picture),
+    if (!CUR.sid) return { label: PAGE.project.label, icon: PAGE.project.icon, pic: pic(PAGE.project.id, '', PAGE.project.pic_v), v: PAGE.project.pic_v, src: PAGE.project.picture_src,
       finish: PAGE.project.finish, ring: PAGE.project.ring, resume: PAGE.resume, threads: PAGE.loose.threads, chats: PAGE.loose.chats, whole: true };
     const s = PAGE.subs.find(x => x.id === CUR.sid);
     if (!s) { CUR.sid = ''; return scope(); }
-    return { label: s.label, icon: s.icon, pic: pic(PAGE.project.id, s.id, s.picture), finish: s.finish, ring: s.ring, resume: s.resume,
+    return { label: s.label, icon: s.icon, pic: pic(PAGE.project.id, s.id, s.pic_v), v: s.pic_v, src: s.picture_src, finish: s.finish, ring: s.ring, resume: s.resume,
       threads: s.threads, chats: s.chats, sub: s };
   }
   function drawPage() {
     const P = PAGE.project, q = $('q').value.trim().toLowerCase();
     document.title = '🗂 ' + P.label + ' — Projects';
-    $('ppic').src = pic(P.id, '', P.picture); $('ppic').onclick = () => pickPic(P.id, '');
+    $('ppic').src = pic(P.id, '', P.pic_v); $('ppic').onclick = () => pickPic(P.id, '');
     $('pname').textContent = P.label;
     $('pmeta').textContent = (P.kind === 'system' ? 'Software system' : 'New build') + ' · ' + PAGE.subs.length + ' sub-projects';
     const subs = $('subs'); subs.textContent = '';
-    const whole = subRow({ id: '', label: 'Whole project', icon: P.icon, last: 0, idle_days: null, threads: PAGE.loose.threads, ring: P.ring }, pic(P.id, '', P.picture), 'loose work');
+    const whole = subRow({ id: '', label: 'Whole project', icon: P.icon, last: 0, idle_days: null, threads: PAGE.loose.threads, ring: P.ring }, pic(P.id, '', P.pic_v), 'loose work');
     subs.append(whole);
-    PAGE.subs.filter(s => !q || s.label.toLowerCase().includes(q)).forEach(s => subs.append(subRow(s, pic(P.id, s.id, s.picture))));
+    PAGE.subs.filter(s => !q || s.label.toLowerCase().includes(q)).forEach(s => subs.append(subRow(s, pic(P.id, s.id, s.pic_v))));
     const sg = $('suggest'); sg.textContent = '';
     (PAGE.suggest_subs || []).forEach(x => {
       const b = el('button', 'chip', '＋ ' + x.label + ' (' + x.threads + ')'); b.type = 'button'; b.title = 'Make "' + x.label + '" a sub-project';
@@ -303,7 +303,10 @@
     const acts = el('div'); acts.style.cssText = 'margin-left:auto;display:flex;gap:6px;flex-wrap:wrap';
     const start = el('a', 'btn pri', '▶ Work on this'); start.href = guided({ new: '1' }); start.title = 'Open a new Guided chat';
     const edit = el('button', 'btn', '✏️'); edit.type = 'button'; edit.title = 'Rename / describe / park'; edit.onclick = () => editDlg(S);
-    acts.append(start, edit); hd.append(im, tx, acts); head.append(hd); C.append(head);
+    const np = el('button', 'btn', '🔄'); np.type = 'button'; np.title = 'New picture — the brand\'s logo, or a fresh icon made on gandalf';
+    np.setAttribute('aria-label', 'New picture'); np.onclick = () => newPic(S);
+    acts.append(start, edit, np);
+    if (S.src) tx.append(el('div', 'note', { logo: '🖼 Logo from ' + (S.sub ? S.sub.picture_note : PAGE.project.picture_note || 'its site'), made: '🎨 Icon made on gandalf', upload: '📷 Your picture' }[S.src] || '')); hd.append(im, tx, acts); head.append(hd); C.append(head);
 
     const th = el('div', 'card'); th.append(el('h2', null, S.whole ? '🧵 Loose work (not in a sub-project yet)' : '🧵 Work threads'));
     const ul = el('ul', 'plain');
@@ -351,7 +354,28 @@
     try { await api('POST', 'projects/finish', { id: PAGE.project.id, sub: CUR.sid, ...body }); HOME = null; await loadPage(); } catch (e) { oops(e); }
   }
 
-  // ── pictures ──
+  // ── pictures (🖼 M2: brand logo or a local icon arrive in the background) ──
+  let watching = 0;
+  function watchPic(pid, sid, old, tries) {
+    const my = ++watching;
+    const step = async n => {
+      if (my !== watching || n <= 0) return;
+      await new Promise(r => setTimeout(r, 5000));
+      try {
+        const d = await api('GET', 'projects/one?id=' + encodeURIComponent(pid));
+        const t = sid ? d.subs.find(x => x.id === sid) : d.project;
+        if (t && t.pic_v && t.pic_v !== old) { HOME = null; clear(); if (CUR.pid === pid) { PAGE = d; drawPage(); } return; }
+      } catch (e) { return; }
+      step(n - 1);
+    };
+    step(tries || 18);
+  }
+  async function newPic(S) {
+    const sid = S.sub ? S.sub.id : '';
+    try { await api('POST', 'projects/autopic', { id: PAGE.project.id, sub: sid, force: true });
+      $('err').hidden = false; $('err').textContent = '🔄 Looking for a picture… it shows up here by itself (up to ~90 s).';
+      watchPic(PAGE.project.id, sid, S.v || '', 18); } catch (e) { oops(e); }
+  }
   function pickPic(pid, sid) { picFor = { pid, sid }; $('picFile').value = ''; $('picFile').click(); }
   $('picFile').onchange = () => {
     const f = $('picFile').files[0]; if (!f || !picFor) return;
@@ -396,7 +420,7 @@
       { name: 'brief', label: 'One line about it (optional)', area: true },
     ], 'Assign', async v => {
       if (!v.label) throw new Error('Give it a name.');
-      const d = await api('POST', 'projects/assign', v); HOME = null; location.hash = 'p=' + d.project.id;
+      const d = await api('POST', 'projects/assign', v); HOME = null; location.hash = 'p=' + d.project.id; watchPic(d.project.id, '', '', 18);
     });
   }
   $('assignBtn').onclick = assignDlg;
@@ -407,7 +431,7 @@
   ], 'Add', async v => {
     if (!v.label) throw new Error('Give it a name.');
     const d = await api('POST', 'projects/sub', { id: PAGE.project.id, label: v.label, icon: v.icon, words: v.words ? v.words.split(',') : [] });
-    location.hash = 'p=' + PAGE.project.id + '&s=' + d.sub.id; loadPage();
+    location.hash = 'p=' + PAGE.project.id + '&s=' + d.sub.id; loadPage(); watchPic(PAGE.project.id, d.sub.id, '', 18);
   });
   function editDlg(S) {
     const f = [{ name: 'label', label: 'Name', value: S.label }, { name: 'icon', label: 'Icon', value: S.icon },
