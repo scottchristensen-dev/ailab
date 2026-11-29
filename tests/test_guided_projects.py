@@ -1,0 +1,53 @@
+"""🗂 Build #3 M1 — the Lab's door to Hermes projects: routes pass through, pictures are checked, page wired."""
+from pathlib import Path
+
+from ailab import guided as GD
+from tests.test_guided import SEEN, iris  # noqa: F401
+
+
+def test_project_routes_pass_through(iris):  # noqa: F811
+    assert GD.call("GET", "projects")[0] == 200
+    assert GD.call("GET", "projects/one", {"id": "erasmus"})[1]["path"] == "/iris/chat/projects/one?id=erasmus"
+    for sub in ("projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture"):
+        assert GD.call("POST", sub, None, {"id": "x"})[0] == 200, sub
+    assert GD.call("POST", "projects/delete", None, {})[0] == 404          # nothing removes a project from the Lab
+    from ailab import server as S
+    assert S.MAX_CAPTURE_BODY > 8 * 1024 * 1024 * 4 // 3                     # an 8 MB picture as base64 gets through
+
+
+def test_project_pic_checked(monkeypatch):
+    assert GD.project_pic("../etc")[0] == 404
+    assert GD.project_pic("erasmus", "../x")[0] == 404
+    monkeypatch.setattr(GD, "_token", lambda: "tok")
+    seen = {}
+
+    class R:
+        def __init__(self, data): self.data = data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=-1): return self.data
+
+    class Op:
+        def __init__(self, data): self.data = data
+        def open(self, req, timeout=0):
+            seen["url"] = req.full_url; return R(self.data)
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<svg xmlns='x'></svg>"))
+    code, body, hd = GD.project_pic("erasmus", "options")
+    assert code == 200 and hd["Content-Type"] == "image/svg+xml" and "default-src 'none'" in hd["Content-Security-Policy"]
+    assert seen["url"].endswith("/iris/chat/projects/pic?id=erasmus&sub=options")
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"\x89PNG\r\n\x1a\nxx"))
+    assert GD.project_pic("erasmus")[2]["Content-Type"] == "image/png"
+    monkeypatch.setattr(GD.urllib.request, "build_opener", lambda *a: Op(b"<html><script>"))
+    assert GD.project_pic("erasmus")[0] == 502
+
+
+def test_page_and_door_wired():
+    web = Path(GD.__file__).parent / "web"
+    page = (web / "projects.html").read_text()
+    for bit in ("'/api/guided/projects/pic?id='", "api('GET', 'projects')", "projects/one?id=", "projects/place", "projects/finish",
+                "projects/picture", "projects/assign", "projects/sub", "↩ Resume here", "🏁 Finish line", "📥 Unsorted",
+                "prefers-reduced-motion", "localStorage.setItem('ailab.theme'"):
+        assert bit in page, bit
+    assert 'href="/projects"' in (web / "guided.html").read_text()
+    src = (Path(GD.__file__).parent / "server.py").read_text()
+    assert 'u.path == "/projects"' in src and "GD.project_pic(" in src

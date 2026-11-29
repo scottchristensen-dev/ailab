@@ -1934,9 +1934,11 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path in ("/api/capture/recipes", "/api/capture/job"):   # 🧭 Lab capture C4 (2026-11-25)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: (CR.listing if u.path.endswith("recipes") else CR.job)(app, q))
-            if u.path in ("/api/guided/media", "/api/guided/build/shot"):   # 🎞 G5c reel/clip player · 🖼 M4 build pictures
+            if u.path in ("/api/guided/media", "/api/guided/build/shot", "/api/guided/projects/pic"):   # 🎞 G5c · 🖼 M4 · 🗂 b3 M1
                 from . import guided as GD                 # noqa: PLC0415
-                if u.path.endswith("/shot"):
+                if u.path.endswith("/pic"):
+                    code_, body_, hd_ = GD.project_pic(str((q.get("id") or [""])[0]), str((q.get("sub") or [""])[0]))
+                elif u.path.endswith("/shot"):
                     code_, body_, hd_ = GD.build_shot(str((q.get("bid") or [""])[0]), str((q.get("name") or [""])[0]))
                 else:
                     code_, body_, hd_ = GD.media(str((q.get("path") or [""])[0]), self.headers.get("Range", ""))
@@ -1952,6 +1954,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))
             if u.path == "/guided":                        # 🧭 Guided screen
                 return self._send(200, (WEB / "guided.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/projects":                      # 🗂 build #3 M1: project wall + project page
+                return self._send(200, (WEB / "projects.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/capture/selfcheck":           # 👉 live-test walk (2026-11-26)
                 from . import capturerecipes as CR         # noqa: PLC0415
                 return self._run(lambda: CR.selfcheck(app, q))
@@ -1995,7 +1999,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return
             n = int(self.headers.get("Content-Length") or 0)
             p = urlparse(self.path).path
-            if n > (MAX_ATTACH_BODY if p in ("/api/guided/attach", "/api/guided/xattach") else MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture", "/api/picture/mask", "/api/guided/picture", "/api/guided/hear") else MAX_BODY):
+            if n > (MAX_ATTACH_BODY if p in ("/api/guided/attach", "/api/guided/xattach") else MAX_CAPTURE_BODY if p in ("/api/preview/capture", "/api/compare/capture", "/api/refs/upload", "/api/now/picture", "/api/picture/mask", "/api/guided/picture", "/api/guided/hear", "/api/guided/projects/picture") else MAX_BODY):
                 return self._send(413, {"ok": False, "code": "too_big"})
             if (self.headers.get("Origin") and urlparse(self.headers["Origin"]).netloc != self.headers.get("Host")) \
                     or self._foreign():
