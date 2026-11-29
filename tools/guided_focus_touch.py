@@ -22,12 +22,20 @@ def webview_bottom() -> int:
     """Bottom of Chrome's page area in device px. Android keeps reporting the WebView's old TOP when Chrome hides its
     toolbar (Argus 2026-11-27: taps landed ~105 css px low), but the bottom stays put — so measure from the bottom."""
     import re
-    xml = GT.TG._ui_dump()
-    for pat in (r'<node[^>]*class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
-                r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
-        for m in re.finditer(pat, xml):
-            return int(m.group(4))
-    raise RuntimeError("Can't find Chrome's page area on the phone screen")
+    import time
+    xml = ""
+    for _ in range(4):                       # a dump taken mid-animation / just after a cold boot can miss the WebView
+        xml = GT.TG._ui_dump() or ""
+        for pat in (r'<node[^>]*class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                    r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
+            for m in re.finditer(pat, xml):
+                return int(m.group(4))
+        time.sleep(2)
+    try:
+        GT.OUT.mkdir(parents=True, exist_ok=True); (GT.OUT / "ui-dump-no-webview.xml").write_text(xml)
+    except Exception:
+        pass
+    raise RuntimeError(f"Can't find Chrome's page area on the phone screen (screen dump saved: {GT.OUT}/ui-dump-no-webview.xml)")
 
 
 def tap(sel: str, i: int = 0, label: str = "") -> bool:
