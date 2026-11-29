@@ -447,16 +447,30 @@
      Paths come from anywhere in this chat (e.g. the build command's `cat ~/hermes-forge/tasks/x.md`); the text saved is
      the newest 🧾 build prompt. The Lab only writes ~/hermes-forge/tasks/ or folders shared ✏️ in ⚙️ → 📂. */
   const SAVE_RX = /~\/[\w.\/-]+\.(?:md|txt|json|ya?ml)\b/g;
+  const SAVE_HOME = '~/hermes-forge/tasks/';   /* the one place build prompts live (2026-11-28 — a coach-made ~/hermes-forge/builds/… path failed) */
   function savePaths() {
     const seen = [];
     for (const m of (chat ? chat.messages : []).slice().reverse())
-      for (const x of String(m.content || '').match(SAVE_RX) || []) if (!seen.includes(x)) seen.push(x);
-    return seen.sort((a, b) => (b.includes('/hermes-forge/tasks/') ? 1 : 0) - (a.includes('/hermes-forge/tasks/') ? 1 : 0)).slice(0, 3);
+      for (let x of String(m.content || '').match(SAVE_RX) || []) {
+        if (!x.startsWith(SAVE_HOME)) x = SAVE_HOME + x.split('/').pop();   /* anywhere else → same name in tasks/ */
+        if (!seen.includes(x)) seen.push(x);
+      }
+    return seen.slice(0, 2);
   }
   function lastPrompt() { return (chat ? chat.messages : []).filter(m => m.kind === 'buildprompt' && m.content).pop(); }
   function saveRow(paths) {
     const row = el('div', 'row'), msg = el('div', 'note');
     const bp = lastPrompt();
+    const box0 = el('div', '');
+    if (bp && bp.task_file) {                                    /* already saved by Hermes — say where, don't offer a 2nd copy */
+      const tf = bp.task_file.replace(/^\/home\/[^/]+\//, '~/');
+      const cpp = el('button', 'btn', '📋 Copy path'); cpp.type = 'button'; cpp.onclick = () => copy(tf, cpp);
+      row.append(cpp); msg.textContent = `✅ Already saved: ${tf} — you can 🚀 build now.`; box0.append(msg, row); return box0;
+    }
+    if (!bp) {                                                   /* nothing to save yet — one button that makes it */
+      const mk = el('button', 'btn pri', '🧾 Make the build prompt'); mk.type = 'button'; mk.onclick = () => $('bpbtn').click();
+      row.append(mk); msg.textContent = 'It saves itself to ' + SAVE_HOME + '<project>/ — no folders to make.'; box0.append(row, msg); return box0;
+    }
     for (const path of paths) {
       const b = el('button', 'btn pri', `📁 Save it for me → ${path}`); b.type = 'button';
       b.onclick = async () => {
@@ -470,7 +484,6 @@
       };
       row.appendChild(b);
     }
-    if (!bp) msg.textContent = 'No 🧾 build prompt in this chat yet — make one, then tap 📁.';
     const box = el('div', ''); box.append(row, msg); return box;
   }
   function drawThread() {
