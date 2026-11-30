@@ -66,3 +66,16 @@ class HermesAsk(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Prefer(HermesAsk):
+    def test_qwen_preferred_and_couldnt_find_escalates(self):
+        slots = {"slots": {"controlled": {
+            "quick": {"pick": {"engine": "lab", "provider": "ollama", "model": "llama3.1:8b", "name": "Llama 3 (gandalf)"},
+                      "swaps": [{"engine": "lab", "provider": "ollama", "model": "qwen3.5:9b", "name": "Qwen 3.5 (gandalf)"}]},
+            "strong": {"pick": {"engine": "lab", "provider": "openrouter", "model": "x-ai/grok-4", "name": "Grok 4"}}}}}
+        lab = Lab("I couldn't find any relevant information.")
+        with mock.patch.object(brains, "catalog", return_value=slots):
+            code, r = self._app(lab).hermes_ask({"system": "s", "prompt": "how?"})
+        self.assertEqual(lab.calls[0][1], "qwen3.5:9b")
+        self.assertEqual((r["strength"], r["text"]), ("strong", "cloud answer"))
