@@ -1634,6 +1634,15 @@
   } catch (e) { oops(e); }
   }
 
+  /* 🔒 privacy fold (Scott 2026-11-29): a chat reopened on its own sits one tap away; Send or the face opens it */
+  function privFold(elm, label) {
+    if (!elm || elm.dataset.privFolded) return; elm.dataset.privFolded = '1'; elm.style.display = 'none';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'privFace';
+    b.textContent = '🔒 ' + label + ' — tap to show'; b.style.cssText = 'width:100%;min-height:52px;font-weight:700;margin:8px 0';
+    const open = () => { elm.style.display = ''; delete elm.dataset.privFolded; b.remove(); };
+    b.onclick = open; elm.parentNode.insertBefore(b, elm);
+    const sb = $('send'); if (sb) sb.addEventListener('click', open, { once: true });
+  }
   async function boot() {
     try {
       const [t, c, r, f] = await Promise.all([api('GET', 'tiers'), api('GET', 'cards'), api('GET', 'recipes'),
@@ -1645,7 +1654,7 @@
         if (qp.get('prefill') === '1') { try { const t = sessionStorage.getItem('guided.prefill'); if (t) { $('box').value = t; sessionStorage.removeItem('guided.prefill'); meterSoon(); } } catch (e) {} }   /* 💬 b3 M6 Talk about it */
       }
       else if (want) { try { chat = { id: want }; store(KEY, want); await refresh(); loadPickup(); } catch (e) { await newChat(); } }
-      else { const id = read(KEY); if (id) { try { chat = { id }; await refresh(); loadPickup(); } catch (e) { await newChat(); } } else await newChat(); }
+      else { const id = read(KEY); if (id) { try { chat = { id }; await refresh(); loadPickup(); privFold($('thread'), '💬 Your last chat'); } catch (e) { await newChat(); } } else await newChat(); }
       const wantThread = qp.get('thread');
       if (want || qp.get('new') || qp.get('prefill') || wantThread) history.replaceState(null, '', location.pathname);
       try {
@@ -1653,8 +1662,8 @@
           app: 'lab',
           get: sub => api('GET', sub),
           post: (sub, body) => api('POST', sub, body),
-          onNew: () => newChat().catch(oops),
-          onOpen: async c => { try { chat = { id: c.id }; store(KEY, c.id); await refresh(); loadPickup(); } catch (e) { oops(e); } },
+          onNew: () => { $('privFace') && $('privFace').click(); return newChat().catch(oops); },
+          onOpen: async c => { $('privFace') && $('privFace').click(); try { chat = { id: c.id }; store(KEY, c.id); await refresh(); loadPickup(); } catch (e) { oops(e); } },
           projectHead: proj => ({
             onConsolidate: () => $('consolidate') && $('consolidate').click(),
           }),
