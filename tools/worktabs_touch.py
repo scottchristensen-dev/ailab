@@ -134,7 +134,8 @@ def main() -> int:
             ph = [t for t in srv0.get("tabs", []) if t.get("store") == "rchat"]
             ev("Promise.all([" + ",".join(
                 "fetch('/api/guided/worktabs',{method:'POST',headers:{'Content-Type':'application/json'},body:" + json.dumps(json.dumps(b)) + "})"
-                for b in ({"app": "lab", "tabs": lab, "sets": srv0.get("sets", [])}, {"app": "iris", "tabs": ph})) + "]).then(()=>1)")
+                for b in ({"app": "lab", "tabs": lab, "sets": srv0.get("sets", [])}, {"app": "iris", "tabs": ph}))
+               + "]).then(()=>{location.href='about:blank'; return 1})")   # leave: an open Lab page would sync its test chat back in
         atexit.register(_restore_srv)
         if isinstance(ids, list):
             ev("fetch('/api/guided/worktabs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:'lab',tabs:"
