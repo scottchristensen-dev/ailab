@@ -32,10 +32,9 @@ Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob
 ```owed
 systemctl --user restart iris-receiver
 systemctl --user restart ailab
-systemctl --user restart ailab
-systemctl --user restart iris-receiver
-python3 ~/hermes/scripts/wt.py drop ailab worktabs
-python3 ~/hermes/scripts/wt.py drop hermes rcprompts
+python3 ~/ailab/tools/worktabs_touch.py
+for n in wttest3 wttest4 wttest5 wtdone wtsets wtsets2 wtsync wtowed; do python3 ~/hermes/scripts/wt.py drop ailab $n; done
+python3 ~/hermes/scripts/wt.py drop hermes worktabs4
 ```
 
 Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
