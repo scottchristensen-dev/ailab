@@ -38,10 +38,12 @@
  * v17 (2026-11-30, same job at 1596 s): the SERVER now refuses those here-docs and ^Cs a shell left waiting for more
  * lines after 60 s (term.py STUCK_S) — no open page needed. A running job shows a ⏹ Stop button and a short command
  * line; wide screens get larger type.
+ * v18 (2026-11-30 "what project am I in"): the ⌨️ tab is ONE terminal shared by every chat — a job started from another
+ * chat now says so (↪ started in another chat) instead of looking like part of this one.
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 17, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 18, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -171,6 +173,8 @@
     var full = String(m.cmd || m.content || ''), run = m.status === 'running', shown = run && full.length > 160 ? full.slice(0, 160) + ' …' : full;   /* v17 */
     var cs = el('span', 'ht-cmd', '$ ' + shown); if (shown !== full) cs.title = full;
     top.appendChild(cs); top.appendChild(badge(m)); if (!bare) d.appendChild(top);
+    if (inst && inst.chatId && m.chat && inst.chatId() && m.chat !== inst.chatId())   /* v18 */
+      d.appendChild(el('div', 'ht-hint', '↪ Started in another chat — the ⌨️ terminal is shared by all chats. It is not part of this one.'));
     if (run && inst && inst.stop) { var sb = el('button', 'ht-act ht-stop', '⏹ Stop it'); sb.type = 'button'; sb.setAttribute('aria-label', 'Stop the running command');
       sb.onclick = function () { sb.textContent = '⏹ Stopping…'; inst.stop(); }; top.appendChild(sb); }   /* v15: the fold's line is the header */
     var pre = el('pre', 'ht-copyable'); pre.textContent = m.out || '(no output)'; pre.title = 'Tap to copy';
@@ -487,6 +491,7 @@
       }).catch(function () {});
     }
     var api = {
+      chatId: function () { return (o.chatId && o.chatId()) || ''; },
       stop: function () { call('POST', 'keys', { key: 'ctrl-c' }).then(function () { setTimeout(function () { if (live) call('POST', 'keys', { key: 'ctrl-d' }).catch(function () {}); }, 4000); }).catch(say); },   /* v17 */
       load: load, run: function (c, conf) { return runCmd(c, conf, true); }, runAll: runAll, askInstead: askInstead, aiName: o.aiName || 'the AI',
       paths: function (ps) { return call('POST', 'paths', { paths: ps }).then(function (d) { return d.rows || []; }); },
