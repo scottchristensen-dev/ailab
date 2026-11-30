@@ -35,6 +35,12 @@ def main() -> int:
         except OSError:
             if i == 5: raise
             time.sleep(5)
+    try:
+        GT.cdp.prune_frozen()                        # only the live tab is left (older 8850 tabs answered evals before)
+    except Exception:                                # noqa: BLE001
+        pass
+    ev(f"(()=>{{location.href={URL!r}; return 1}})()")   # load the link in the very tab every check reads
+    time.sleep(8)
     shot("00-first-paint")
     check("words land in the box", wait_for(f"document.getElementById('box').value==={WORDS!r}", 45), ev("document.getElementById('box').value"))
     check("nothing sent", ev(f"!document.getElementById('thread').innerText.includes({WORDS!r})"))
