@@ -22,11 +22,16 @@ Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob
 
 ## UNVERIFIED / not done
 - Lab restart needed for the `/work-tabs.js` route (pages 404 the script until then → no strip, nothing breaks).
-- No Argus touch test yet (long-press on a real phone).
+- **Argus touch test written, not run yet** — `tools/worktabs_touch.py` (Scott 12:45: "you test when vm argus is free").
+  It waits up to 2 h for the Argus lease (`forge/broker/phone.py`), then: strip shows with 3 real Lab chats, above the chat,
+  ≥ 44 px, ≥ 17 px text, no sideways scroll, no late shift → tap switches → strip swipe scrolls/opens nothing → long-press
+  🗂 menu fits, tap outside closes (nothing moved) → × closes a tab only → no console errors. Restores Scott's own tabs.
+  Result: `~/hermes-data/_tmp/touch-worktabs/result.json` + pictures. × widened 40→44 px (v=2).
 - W3 saved tab sets, W4 shared with Iris — later (Iris has its own strip in `iris-research.js`).
 
 ```owed
 systemctl --user restart ailab
+python3 ~/ailab/tools/worktabs_touch.py
 systemctl --user restart iris-receiver
 python3 ~/hermes/scripts/wt.py drop ailab worktabs
 python3 ~/hermes/scripts/wt.py drop hermes rcprompts
