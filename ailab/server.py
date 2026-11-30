@@ -1961,6 +1961,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))
             if u.path == "/guided":                        # 🧭 Guided screen
                 return self._send(200, (WEB / "guided.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path in ("/make", "/box"):                # ✦ One Box B3 (2026-11-29): one box, four chips
+                return self._send(200, (WEB / "make.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/projects":                      # 🗂 build #3 M1: project wall + project page
                 return self._send(200, (WEB / "projects.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/capture/selfcheck":           # 👉 live-test walk (2026-11-26)
