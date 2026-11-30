@@ -126,6 +126,14 @@ def context(portal: str, ask: str = "", project: str = "", aud: str = "cloud", b
         body = task.replace("What fits this task:\n", "", 1) if task else ""   # now first: portals cut the task block short
         task = "What fits this task:\n" + nb + (("\n\n" + body) if body else "")
         used = used + ["now"]
+    try:                                                  # 🔧 M6 (2026-11-30): what a named Hermes tool is and how to use it
+        from . import toolknow                            # noqa: PLC0415
+        tk = toolknow.for_ask(ask)
+    except Exception:                                     # noqa: BLE001 — a help, never a blocker
+        tk = ""
+    if tk:
+        task = (task + "\n\n" if task else "What fits this task:\n") + "Hermes tool guide:\n" + tk
+        used = used + ["toolknow"]
     return {"always": always, "task": task, "text": "\n\n".join(x for x in (always, task) if x),
             "used": used + [u for u in tused if u not in used], "audience": aud, "portal": str(portal or "")[:40]}
 

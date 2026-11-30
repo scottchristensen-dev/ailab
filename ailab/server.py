@@ -1639,6 +1639,48 @@ class App:
         """📸 Before | After pictures for a waiting change (2026-11-25)."""
         return 200, {"ok": True, **review.make_shots(str(b.get("id") or ""))}
 
+    def hermes_ask(self, b: dict) -> tuple[int, dict]:
+        """✦ Ask everywhere M2 (Scott 2026-11-30): Hermes' Ask uses the Lab's brain picker — local first (🔒 ⚡ quick:
+        Llama / Qwen on gandalf), and only when that model says it isn't sure, the 🔒 💪 strong slot (cloud, inside the
+        Lab's spend caps). Body {system, prompt, max_tokens?}. The quick model is told to start with UNSURE when unsure."""
+        if not self.cfg["flags"]["router"]:
+            return _off("router")
+        from . import brains                                       # noqa: PLC0415
+        system, prompt = str(b.get("system") or "")[:8000], str(b.get("prompt") or "")[:40000]
+        if not prompt:
+            return 400, {"ok": False, "code": "bad_args", "message": "Nothing to ask."}
+        mt = max(200, min(2000, int(b.get("max_tokens") or 900)))
+        try:                                                       # 🔧 M6: the tool guide when the question names a tool
+            from . import toolknow                                 # noqa: PLC0415
+            tk = toolknow.for_ask(str(b.get("question") or "")[:2000])
+        except Exception:                                          # noqa: BLE001
+            tk = ""
+        if tk:
+            system += "\n\nHERMES TOOL GUIDE (facts about the tool he named):\n" + tk
+        slots = brains.catalog(self.lab)["slots"].get("controlled", {})
+        proj = {"id": "hermes-ask", "name": "Hermes Ask"}
+        unsure_rule = ("\n\nIf you are not confident you can answer correctly from the context given, reply with the "
+                       "single word UNSURE and nothing else.")
+        tried = []
+        for strength in ("quick", "strong"):
+            pick = (slots.get(strength) or {}).get("pick")
+            if not pick or pick.get("engine") != "lab":
+                continue
+            msgs = [{"role": "system", "content": system + (unsure_rule if strength == "quick" else "")},
+                    {"role": "user", "content": prompt}]
+            try:
+                r = self.lab.chat(proj, pick["provider"], pick["model"], msgs, mt, task="hermes-ask")
+            except Exception as e:                                 # noqa: BLE001 — try the next slot
+                tried.append(f"{pick['name']}: {str(e)[:80]}")
+                continue
+            text = (r.text or "").strip()
+            if strength == "quick" and (not text or text.upper().startswith("UNSURE")):
+                tried.append(f"{pick['name']}: unsure")
+                continue
+            return 200, {"ok": True, "text": text, "provider": r.provider, "model": r.model, "brain": pick["name"],
+                         "strength": strength, "usd": r.usd, "tried": tried}
+        return 503, {"ok": False, "code": "no_brain", "message": "No Lab brain could answer.", "tried": tried}
+
     def chat(self, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"]["router"]:
             return _off("router")
@@ -2121,6 +2163,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.keys_test, b)
             if p == "/api/chat":
                 return self._run(app.chat, b)
+            if p == "/api/hermes/ask":                     # ✦ Ask everywhere M2: Hermes' Ask through the Lab's brains
+                return self._run(app.hermes_ask, b)
             if p == "/api/preview/file":
                 return self._run(app.preview_save, b)
             if p == "/api/preview/capture":
