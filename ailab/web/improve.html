@@ -7,7 +7,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=13"></script>
-<script src="/work-tabs.js?v=2"></script>
+<script src="/work-tabs.js?v=3"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -804,7 +804,7 @@ try {
 } catch (e) {}
 try {                                                /* 🗂 work tabs W1+W2 (2026-11-30): open work at the top of the chat */
   window.WTABS = WorkTabs.mount({ app: "labchat", get: sub => api("/api/guided/" + sub), post: (sub, body) => api("/api/guided/" + sub, body),
-    at: $("chatcard").firstElementChild, onOpen: c => { openChat(c.id); } });
+    at: document.querySelector("main"), onOpen: c => { openChat(c.id); } });
 } catch (e) {}
 api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else if (ASK) { showPicker(); $("msgin").value = ASK; } else loadChats(); });
 

@@ -599,7 +599,7 @@
 </dialog>
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=13"></script>
-<script src="/work-tabs.js?v=2"></script>
+<script src="/work-tabs.js?v=3"></script>
 <script src="/live-panel.js?v=1"></script>
 <script>
 (() => {
@@ -1920,7 +1920,7 @@
       } catch (e) {}
       try {                                                  /* 🗂 work tabs W1+W2 (2026-11-30): open work at the top of the chat */
         window.WTABS = WorkTabs.mount({ app: 'lab', get: sub => api('GET', sub), post: (sub, body) => api('POST', sub, body),
-          at: document.querySelector('.chatcol').firstElementChild,
+          at: document.querySelector('main'),   /* under the header: on a phone .chatcol sits below the side cards (Argus 2026-11-30) */
           onOpen: async c => { $('privFace') && $('privFace').click(); try { chat = { id: c.id }; store(KEY, c.id); await refresh(); loadPickup(); } catch (e) { oops(e); } } });
       } catch (e) {}
       if (wantThread) await threadContinue({ key: wantThread, name: qp.get('name') || wantThread });
