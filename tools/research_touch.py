@@ -19,6 +19,7 @@ import hx_touch as HX                                # noqa: E402
 
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-research"
 URL = "http://10.0.2.2:8780/research"
+GT.HINT = "8780"                                     # Hermes page, not the Lab — ev/shot must find this tab
 ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
 
 

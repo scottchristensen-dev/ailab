@@ -20,6 +20,7 @@ from hermes_local.argus import cdp                  # noqa: E402
 
 URL = "http://10.0.2.2:8850/guided"
 OUT = HOME / "hermes-data" / "_tmp" / "touch-guided"
+HINT = "8850"   # which phone tab ev()/shot() talk to — Hermes pages (8780) set GT.HINT = "8780" (2026-11-29)
 SPEND = "--spend" in sys.argv
 RES: list[tuple[str, bool, str]] = []
 
@@ -75,7 +76,7 @@ def ev(expr, t=20):
     _hold()
     for n in range(3):
         try:
-            r = cdp.evaluate(expr, url_hint="8850", timeout=t)
+            r = cdp.evaluate(expr, url_hint=HINT, timeout=t)
         except OSError as e:                         # URLError / RemoteDisconnected / ConnectionError
             if n == 2 or not _dropped(e):
                 raise
@@ -95,7 +96,7 @@ def ev(expr, t=20):
 
 def shot(n):
     try:
-        (OUT / f"{n}.png").write_bytes(cdp.screenshot(url_hint="8850"))
+        (OUT / f"{n}.png").write_bytes(cdp.screenshot(url_hint=HINT))
     except Exception as e:                           # noqa: BLE001
         print("   (no picture:", e, ")")
 
