@@ -112,10 +112,10 @@ def main() -> int:
     if not wait_for("Object.keys(WorkTabs._t.rows()).length > 0", 30):
         check("chat index read", False, "index empty")
         return GT.report()
-    saved = ev("[localStorage.getItem('ailab.worktabs'), localStorage.getItem('ailab.guided.chat')]")
+    saved = ev("[localStorage.getItem('ailab.worktabs'), localStorage.getItem('ailab.guided.chat'), localStorage.getItem('ailab.worktabs.sets')]")
     if isinstance(saved, list):                         # put Scott's own tabs + last chat back at the end
         atexit.register(lambda: ev("(()=>{const s=" + json.dumps(saved) + "; localStorage.setItem('ailab.worktabs', s[0]||'[]');"
-                                   " if(s[1]) localStorage.setItem('ailab.guided.chat', s[1]); return 1})()"))
+                                   " if(s[1]) localStorage.setItem('ailab.guided.chat', s[1]); localStorage.setItem('ailab.worktabs.sets', s[2]||'[]'); return 1})()"))
     ids = ev("""(()=>{const r=Object.values(WorkTabs._t.rows()).filter(c=>c.store==='lab').sort((a,b)=>b.at-a.at);
       const out=[], ps=new Set(); for(const c of r){ if(out.length<3 && (!ps.has(c.project)||r.length<6)){out.push(c.id); ps.add(c.project);} }
       for(const c of r){ if(out.length>=3) break; if(!out.includes(c.id)) out.push(c.id); }
@@ -195,6 +195,41 @@ def main() -> int:
         check("× closes the tab only", isinstance(left, list) and gone not in left and ev("document.querySelector('.wt-tab.on') ? document.querySelector('.wt-tab.on').dataset.id : (WTABS.list()[0]||{}).id") == cur,
               f"{n0}→{n1} tabs (strip hides under 2)")
         shot("04-closed")
+
+    # 📚 W3 tab sets: save the open tabs, close one, reopen the set, forget it (prompt answered by the test)
+    ev("window.prompt = () => 'touch test set'; 1")
+    before = ev("WorkTabs._t.list().map(x=>x.id)")
+    tap(".wt-sets", 0, "📚 Tab sets")
+    m = ev("document.getElementById('wt-menu') ? [...document.querySelectorAll('#wt-menu button')].map(b=>b.textContent) : null")
+    check("📚 opens the sets menu", isinstance(m, list) and any(t.startswith("💾 Save") for t in m), m)
+    if isinstance(m, list):
+        tap("#wt-menu button", next(i for i, t in enumerate(m) if t.startswith("💾")), "💾 Save these tabs")
+        st = ev("WorkTabs._t.sets().map(s=>[s.name, s.tabs.length])")
+        check("set saved", isinstance(st, list) and ["touch test set", len(before or [])] in st, st)
+        k = ev("[...document.querySelectorAll('.wt-tab')].findIndex(t=>!t.classList.contains('on'))")
+        if isinstance(k, int) and k >= 0:
+            tap(".wt-tab .wt-x", k, "× one tab")
+        tap(".wt-sets", 0, "📚 again")
+        m = ev("[...document.querySelectorAll('#wt-menu button')].map(b=>b.textContent)") or []
+        j = next((i for i, t in enumerate(m) if t.startswith("▶ touch test set")), -1)
+        if check("saved set listed", j >= 0, m):
+            tap("#wt-menu button", j, "▶ the set")
+            back = ev("WorkTabs._t.list().map(x=>x.id)")
+            check("set reopens its tabs", isinstance(back, list) and sorted(back) == sorted(before or []), back)
+            wait_for("location.pathname==='/guided' && !!window.WTABS", 20)
+            shot("05-set-open")
+        tap(".wt-sets", 0, "📚 to forget")
+        m = ev("[...document.querySelectorAll('#wt-menu button')].map(b=>b.textContent)") or []
+        f = next((i for i, t in enumerate(m) if t.startswith("🗑")), -1)
+        if f >= 0:
+            tap("#wt-menu button", f, "🗑 Forget a set")
+            m2 = ev("[...document.querySelectorAll('#wt-menu button')].map(b=>b.textContent)") or []
+            g = next((i for i, t in enumerate(m2) if "touch test set" in t), -1)
+            if g >= 0:
+                tap("#wt-menu button", g, "🗑 touch test set")
+        check("set forgotten", not any(x[0] == "touch test set" for x in (ev("WorkTabs._t.sets().map(s=>[s.name])") or [])), "")
+        sm = ev("[...document.querySelectorAll('.wt-sets')].map(b=>{const r=b.getBoundingClientRect();return [r.width,r.height]})")
+        check("📚 button ≥ 44 px", isinstance(sm, list) and sm and sm[0][0] >= 44 and sm[0][1] >= 44, sm)
 
     errs = ev("window.__errs || []")
     check("no console errors", errs == [], errs)

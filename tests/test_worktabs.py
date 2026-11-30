@@ -26,6 +26,11 @@ def test_strip_groups_dots_close_move():
     assert o["menu_items"][1] == "● hermes"
     assert o["move_post"] == 'POST meta {"id":"b","project":"hermes"}'
     assert o["cap8"] == 8
+    # 📚 W3 tab sets
+    assert o["sets_btn"] and o["saved"] and o["replace_same_name"] and o["blank_ignored"]
+    assert o["single_shows_sets"] and o["open_set"] and o["forgot"] and o["no_sets_single_hidden"]
+    assert o["sets_menu"][0] == "📚 Tab sets" and o["sets_menu"][1].startswith("💾 Save these 3 tabs")
+    assert any(x.startswith("▶ hermes MORNING · 3") for x in o["sets_menu"]) and o["sets_menu"][-1] == "🗑 Forget a set…"
 
 
 @pytest.mark.parametrize("page", ["guided.html", "improve.html"])

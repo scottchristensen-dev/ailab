@@ -9,16 +9,35 @@
  *     onOpen(row)  open a same-app chat in place
  * One list for Guided + Improve (localStorage "ailab.worktabs", 8 kept, newest first). Shows with 2+ tabs.
  * W1 × closes the tab only (the chat stays in ☰ / 🧵). A dot = it changed, or is "Waiting on you", since you looked.
- * W2 tabs grouped by project with its colour + symbol; long-press / right-click → 🗂 Move to project. */
+ * W2 tabs grouped by project with its colour + symbol; long-press / right-click → 🗂 Move to project.
+ * W3 📚 tab sets (2026-11-30): save the open tabs under a name, reopen them in one tap, forget one. Kept in
+ *    localStorage "ailab.worktabs.sets" (12 sets, this browser; W4 moves them to gandalf with the phone sync). */
 (function () {
   "use strict";
-  var KEY = "ailab.worktabs", MAX = 8, POLL = 20000, HOLD = 550;
+  var KEY = "ailab.worktabs", SETS = "ailab.worktabs.sets", MAX = 8, MAXSETS = 12, POLL = 20000, HOLD = 550;
   var HREF = { lab: "/guided", labchat: "/improve", improve: "/improve" };
   var o = null, strip = null, idx = { chats: [], projects: [], styles: {} }, rows = {}, cur = "", loaded = false, loadedAt = 0;
 
   function now() { return Date.now() / 1000; }
   function list() { try { var a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return x && x.id; }) : []; } catch (e) { return []; } }
   function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, MAX))); } catch (e) {} }
+  function sets() { try { var a = JSON.parse(localStorage.getItem(SETS) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return x && x.name && Array.isArray(x.tabs); }) : []; } catch (e) { return []; } }
+  function saveSets(a) { try { localStorage.setItem(SETS, JSON.stringify(a.slice(0, MAXSETS))); } catch (e) {} }
+  function saveSet(name) {                     /* same name = replace; newest first */
+    name = String(name || "").trim().slice(0, 40); if (!name) return null;
+    var tabs = list().map(function (x) { return { id: x.id, store: x.store, t: x.t || "", p: x.p || "" }; }); if (!tabs.length) return null;
+    var low = name.toLowerCase();
+    saveSets([{ name: name, tabs: tabs, at: now() }].concat(sets().filter(function (x) { return x.name.toLowerCase() !== low; })));
+    return name;
+  }
+  function forgetSet(name) { saveSets(sets().filter(function (x) { return x.name !== name; })); draw(); }
+  function openSet(name) {                     /* the set's tabs become the open tabs (chats that are gone are skipped) */
+    var st = sets().filter(function (x) { return x.name === name; })[0]; if (!st) return false;
+    var t = now(), a = st.tabs.filter(function (x) { return !loaded || rows[x.id]; })
+      .map(function (x) { return { id: x.id, store: x.store, t: x.t, p: x.p, seen: t }; });
+    if (!a.length) return false;
+    save(a); cur = ""; draw(); open(a[0]); return true;
+  }
   function same(store) { return !!o && (store === o.app || (o.app === "labchat" && store === "improve")); }
   function el(t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
@@ -77,6 +96,8 @@
       ".wt-tab .wt-x{min-height:44px;min-width:44px;border:0;background:transparent;color:var(--dim);font-size:1.05rem;cursor:pointer;border-radius:0 8px 8px 0}" +
       ".wt-tab .wt-x:hover{background:var(--line)}" +
       "@media (max-width:700px){.wt-gn{display:none}.wt-g{padding:4px 8px}}" +
+      ".wt-sets{flex:0 0 auto;min-height:44px;min-width:52px;padding:0 10px;border:1px dashed var(--line);border-radius:10px;" +
+      "background:transparent;color:var(--text);cursor:pointer;font-size:max(1rem,17px);margin-left:4px}" +
       ".wt-menu{position:fixed;z-index:62;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;" +
       "flex-direction:column;min-width:200px;max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
       ".wt-menu .wt-mh{padding:8px 14px;color:var(--dim);font-size:.95rem;border-bottom:1px solid var(--line)}" +
@@ -146,13 +167,47 @@
       save(a);
     }
     strip.replaceChildren();
-    strip.hidden = a.length < 2;
+    var ns = sets().length;
+    strip.hidden = a.length < 2 && !ns;
     if (strip.hidden) return;
+    if (a.length < 2) { strip.appendChild(setsBtn(ns)); return; }   /* 📚 alone: reopen a set from a single chat */
     groups(a).forEach(function (g) {
       var st = gstyle(g.key), lab = el("span", "wt-g", st.sym); lab.appendChild(el("span", "wt-gn", " " + gname(g.key))); lab.title = gname(g.key);
       lab.style.background = st.bg; lab.style.color = st.fg; strip.appendChild(lab);
       g.tabs.forEach(function (x) { strip.appendChild(tab(x)); });
     });
+    strip.appendChild(setsBtn(ns));
+  }
+  function setsBtn(ns) {
+    var b = el("button", "wt-sets", "📚" + (ns ? " " + ns : "")); b.type = "button";
+    b.title = "📚 Tab sets — save these tabs, or reopen a saved set"; b.setAttribute("aria-label", "Tab sets");
+    b.onclick = function () { setsMenu(b); };
+    return b;
+  }
+  function setsMenu(anchor) {
+    var old = document.getElementById("wt-menu"); if (old) old.remove();
+    var m = el("div", "wt-menu"); m.id = "wt-menu"; m.setAttribute("role", "menu");
+    function act(label, fn, cls) { var b = el("button", cls || null, label); b.type = "button"; b.onclick = function () { m.remove(); fn(); }; m.appendChild(b); }
+    var a = list(), ss = sets();
+    m.appendChild(el("div", "wt-mh", "📚 Tab sets"));
+    if (a.length) act("💾 Save these " + a.length + " tabs as a set…", function () {
+      var def = (a[0] && a[0].p) ? a[0].p + " " + new Date().toLocaleDateString(undefined, { weekday: "short" }) : "";
+      var n = prompt("Name this set (same name replaces it)", def);
+      if (n != null && saveSet(n)) draw();
+    });
+    ss.forEach(function (x) { act("▶ " + x.name + " · " + x.tabs.length, function () { openSet(x.name); }, "wt-set"); });
+    if (ss.length) act("🗑 Forget a set…", function () {
+      var m2 = el("div", "wt-menu"); m2.id = "wt-menu"; m2.appendChild(el("div", "wt-mh", "🗑 Forget which set?"));
+      ss.forEach(function (x) { var b = el("button", null, "🗑 " + x.name); b.type = "button"; b.onclick = function () { m2.remove(); forgetSet(x.name); }; m2.appendChild(b); });
+      place(m2, anchor);
+    });
+    place(m, anchor);
+  }
+  function place(m, anchor) {
+    document.body.appendChild(m);
+    var b = anchor.getBoundingClientRect(), w = window.innerWidth || 412;
+    m.style.top = Math.round(b.bottom + 4) + "px"; m.style.left = Math.max(8, Math.min(Math.round(b.left), w - 216)) + "px";
+    setTimeout(function () { document.addEventListener("click", function h(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", h); } }); }, 0);
   }
   function markActive() { if (!strip) return; strip.childNodes.forEach && strip.childNodes.forEach(function (n) {
     if (n.dataset && n.dataset.id) { var on = n.dataset.id === cur; n.classList.toggle("on", on); n.setAttribute("aria-selected", on ? "true" : "false"); } }); }
@@ -175,8 +230,8 @@
     var at = o.at; if (at && at.parentNode) at.parentNode.insertBefore(strip, at); else document.body.insertBefore(strip, document.body.firstChild);
     draw(); reload();
     setInterval(function () { if (!document.hidden) reload(); }, POLL);
-    return { reload: reload, close: close, list: list };
+    return { reload: reload, close: close, list: list, sets: sets, saveSet: saveSet, openSet: openSet };
   }
 
-  window.WorkTabs = { mount: mount, touch: touch, _t: { groups: groups, gkey: gkey, dot: dot, list: list, rows: function () { return rows; } } };
+  window.WorkTabs = { mount: mount, touch: touch, _t: { groups: groups, gkey: gkey, dot: dot, list: list, sets: sets, saveSet: saveSet, openSet: openSet, forgetSet: forgetSet, rows: function () { return rows; } } };
 })();
