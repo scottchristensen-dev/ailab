@@ -194,6 +194,7 @@ def test_guided_show_me_pictures():
     # 2026-11-30: the picture is a preview of the finished thing (mockups only), with ✏ / ↩ steering; auto-looks fold to a line
     assert "const isPreview = v => !!v && v.kind === 'mockup';" in h and "function steerRow(" in h and "↩ Wrong direction" in h
     assert "function lookEl(" in h and "m.role === 'term' && m.auto" in h
+    assert "function loopCard(" in h and "Switch model for the next answer?" in h      # 🔁 2026-11-30: his tap, never automatic
     assert "function foldWords(" in h and "📖 More" in h
     assert "f.setAttribute('sandbox', '')" in h and "default-src \\'none\\'" in h and "img-src data:" in h
     assert "allow-scripts" not in h.split("function visEl")[1].split("function drawStage")[0]
