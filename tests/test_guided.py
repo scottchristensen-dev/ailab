@@ -287,3 +287,13 @@ def test_session_sheet_tag_chips_are_touch_size():
     from pathlib import Path
     page = (Path(GD.__file__).parent / "web" / "guided.html").read_text()
     assert ".stag { min-height: 44px; min-width: 44px;" in page
+
+
+def test_guided_header_says_where_you_are():
+    """📍 2026-11-30: project ▸ this chat's name · 🧵 thread in the sticky header; a name that doesn't fit the chat is flagged."""
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert 'id="herechip"' in h and "function drawHere()" in h and "function nameFits(" in h and "drawHere();" in h
+    assert "name doesn\\u2019t match" in h and "📍 This chat " in h
+    js = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "term-mode.js").read_text()
+    assert "Started in another chat" in js and "HT_VER = 18" in js
