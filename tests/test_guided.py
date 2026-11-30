@@ -308,3 +308,10 @@ def test_guided_preview_button_picture_and_resizable_sections():
     assert 'id="hereimg"' in h and "chat.place" in h and "cs-pic" in side and "r.pic" in side
     assert "ailab.guided.sizes" in h and "--w-side" in h and "--w-right" in h and "--h-term" in h and "pvwrap" in h
     assert "double-click to reset" in h
+
+
+def test_guided_goals_strip_and_next_step():
+    """🎯 2026-11-30: goals sit on the build strip; the steer row offers ➡ Next step + 🎯 Set goal (sends '🎯 Goal: …')."""
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert 'id="readygoals"' in h and "chat.goals" in h and "➡ Next step" in h and "'🎯 Goal: '" in h
