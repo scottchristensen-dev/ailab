@@ -5385,7 +5385,10 @@ function render() {
 (async function boot() {
   const r = await api("/api/state");
   if (!r.ok) { $("#main").innerHTML = ""; $("#main").append(h("div", { class: "offcard" }, h("div", { class: "big" }, "🔌"), h("h2", {}, "The Lab server isn't answering."))); return; }
-  S = r; paintBar();
+  S = r;
+  { const qp = new URLSearchParams(location.search).get("p");                     /* 🎨 P1b: /?p=<id> from the project wall */
+    if (qp && (S.projects || []).some(x => x.id === qp)) { store.set("project", qp); history.replaceState(null, "", "/"); } }
+  paintBar();
   /* 2026-11-25 (Scott, pick 2A): every open starts at 🚪 Continue / Pick / New — then a clean slate */
   view = "welcome"; render();
   loadContent().then(() => { if (C.tree) { paintProjects(); if (view === "welcome") render(); } }).catch(() => {});   /* 🎨 P1 */

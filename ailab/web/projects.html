@@ -161,6 +161,10 @@
   <div class="card dbar hide" id="dbar"><span class="big" id="dbarText"></span><a class="btn pri" href="#decide">🧾 Decide</a></div>
   <div class="card hide" id="fin2"></div>
   <div class="grid" id="cards"></div>
+  <details class="card" id="content"><summary>🎨 Content — <span id="ccount">…</span></summary>
+    <p class="note">Things made for their own sake. Folders go type › subject › where it's going; new work files itself. 🧪 Tests and 🔒 Private stay hidden.</p>
+    <div id="ctree"></div>
+  </details>
   <details class="card" id="unsorted"><summary>📥 Unsorted — <span id="uncount">0</span> pieces of work no project claims yet</summary>
     <p class="note">Tap "Put in…" to file one. Your choice always wins over the automatic matching.</p>
     <ul class="plain" id="unlist"></ul>
@@ -341,7 +345,54 @@
     } catch (e) { b.classList.add('hide'); }
   }
 
+  // ── 🎨 Content (MASTER 2026-11-29 Phase 1) — same tree as the Lab's 🚪 screen; the Private unlock is shared (same origin) ──
+  const ctok = () => { try { return sessionStorage.getItem('ctok') || ''; } catch (e) { return ''; } };
+  let CT = null;
+  async function loadContent() {
+    try {
+      const st = localStorage.getItem('showtests') === 'true';
+      CT = await api('GET', 'content?tests=' + (st ? '1' : '0') + '&unlock=' + encodeURIComponent(ctok()));
+      drawContent(st);
+    } catch (e) { $('ccount').textContent = 'needs Hermes'; }
+  }
+  function cItem(k) {
+    const li = el('li', 'row');
+    if (k.startsWith('lab:')) { const a = el('a', 'btn', '📁 ' + k.slice(4)); a.href = '/?p=' + encodeURIComponent(k.slice(4)); li.append(a); }
+    else if (k.startsWith('make:') && CT.info[k]) {
+      const f = CT.info[k], a = el('a'); a.href = '/api/guided/make/file?path=' + encodeURIComponent(f.path); a.target = '_blank';
+      if ((f.kind || 'picture') === 'picture') { const im = el('img'); im.src = a.href; im.alt = f.title || ''; im.loading = 'lazy'; im.style.cssText = 'width:96px;height:96px;object-fit:cover;border-radius:10px'; a.append(im); }
+      else a.textContent = (f.kind === 'video' ? '🎬 ' : '🎵 ') + (f.title || 'clip');
+      li.append(a, el('span', 'note', ' ' + (f.title || '')));
+    } else li.append(el('span', null, k));
+    return li;
+  }
+  function cFolder(f) {
+    const d = el('details'); d.style.cssText = 'border-left:2px solid var(--line,#8884);padding-left:10px;margin:6px 0';
+    const sm = el('summary', null, f.icon + ' ' + f.label + (f.count ? ' · ' + f.count : '') + (f.locked ? ' · 🔒 locked' : ''));
+    sm.style.cssText = 'min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600'; d.append(sm);
+    if (f.locked) {
+      const pw = el('input'); pw.type = 'password'; pw.placeholder = CT.has_password ? 'Private password' : 'New password (4+)'; pw.style.minHeight = '44px';
+      const b = el('button', 'btn pri', CT.has_password ? '🔓 Open' : '🔐 Set + open'); b.type = 'button';
+      b.onclick = async () => { try { if (!CT.has_password) await api('POST', 'content/password', { new: pw.value });
+          const r = await api('POST', 'content/unlock', { password: pw.value }); sessionStorage.setItem('ctok', r.token); loadContent(); } catch (e) { oops(e); } };
+      d.append(pw, b); return d;
+    }
+    f.children.forEach(c => d.append(cFolder(c)));
+    if (f.items.length) { const ul = el('ul', 'plain'); f.items.forEach(k => ul.append(cItem(k))); d.append(ul); }
+    return d;
+  }
+  function drawContent(st) {
+    const box = $('ctree'); box.textContent = '';
+    const n = CT.folders.reduce((a, f) => a + (f.count || 0), 0); $('ccount').textContent = n + ' things';
+    CT.folders.forEach(f => box.append(cFolder(f)));
+    const t = el('button', 'btn', st ? '🧪 Hide tests' : '🧪 ' + (CT.hidden.tests || 0) + ' test items hidden — show'); t.type = 'button';
+    t.onclick = () => { localStorage.setItem('showtests', String(!st)); loadContent(); }; box.append(t);
+    if (CT.unlocked) { const l = el('button', 'btn', '🔒 Lock Private'); l.type = 'button';
+      l.onclick = async () => { try { await api('POST', 'content/lock', { unlock: ctok() }); } catch (e) {} sessionStorage.removeItem('ctok'); loadContent(); }; box.append(l); }
+  }
+
   async function loadHome() {
+    loadContent();
     makeBox($('mkbox'), '', ''); finishStrip();
     try { clear(); HOME = await api('GET', 'projects'); drawHome(); } catch (e) { oops(e); }
     api('GET', 'decide').then(d => { const n = d.waiting || 0; $('dbar').classList.toggle('hide', !n);

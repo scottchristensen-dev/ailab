@@ -21,3 +21,10 @@ def test_picker_groups_projects_and_content():
     s = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "index.html").read_text()
     assert "function contentPicker(" in s and "🗂 Projects" in s and "🎨 Content" in s and "📥 Unsorted" in s
     assert "C.tree ? contentPicker(big, last)" in s           # standalone (no Hermes) keeps the flat list
+
+
+def test_project_wall_has_content_and_p_link():
+    root = Path(__file__).resolve().parents[1] / "ailab" / "web"
+    w = (root / "projects.html").read_text()
+    assert 'id="content"' in w and "function drawContent(" in w and "content/unlock" in w
+    assert 'get("p")' in (root / "index.html").read_text()
