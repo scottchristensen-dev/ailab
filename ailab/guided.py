@@ -15,7 +15,7 @@ from pathlib import Path
 IRIS = os.environ.get("IRIS_URL", "http://127.0.0.1:8788").rstrip("/")
 TOKEN_FILE = Path(os.environ.get("IRIS_INBOX", str(Path.home() / "hermes-forge" / "inbox" / "iris"))).expanduser() / ".iris_token"
 TIMEOUT_S = 20
-SLOW = {"decide": 60, "decide/collect": 60, "find": 60, "projects/live": 45, "projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "survey/begin": 45, "loop": 90, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
+SLOW = {"decide": 60, "decide/collect": 60, "find": 60, "projects/live": 45, "projects": 45, "projects/one": 45, "projects/picture": 45, "session/backfill": 150, "session/suggest": 45, "survey/scope": 45, "survey/begin": 45, "loop": 90, "lifebot": 90, "term/run": 25, "hear": 90, "focus": 45, "focus/areas": 45, "attach": 120, "xattach": 90}   # Whisper / first area scan / 📎 a 45 MB upload take longer
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
@@ -27,7 +27,7 @@ POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/ap
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
-         "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "threads/continue",
+         "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
          "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/remake", "make/send", "projects/finishline/tick", "projects/finishline/off",
          "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 

@@ -315,6 +315,9 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     if SURVEY_ALL.match(text):                                 # 🌐 MASTER P2: the Lab runs the consolidation itself
         threading.Thread(target=_survey_turn, args=(cid, n), daemon=True).start()
         return c
+    if LIFEBOT.match(text):                                    # 🔭 MASTER P6: "research bot: sleep" starts a standing researcher
+        threading.Thread(target=_lifebot_turn, args=(cid, n, LIFEBOT.match(text).group(2)), daemon=True).start()
+        return c
     if LOOP.match(text):                                       # 🔁 MASTER P5: one self-build loop round from the chat
         threading.Thread(target=_loop_turn, args=(cid, n), daemon=True).start()
         return c
@@ -341,6 +344,33 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     else:
         threading.Thread(target=_lab_turn, args=(app, cid, n, shoot), daemon=True).start()
     return c
+
+
+LIFEBOT = re.compile(r"^\s*(🔭\s*)?research bot\s*[:\-–]\s*(.{3,200})$", re.I | re.S)
+
+
+def _lifebot_turn(cid: str, n: int, topic: str, call=None) -> None:
+    """🔭 one standing research bot on Hermes (forge/lifebots) — no model here; the bot drafts its questions locally."""
+    if call is None:
+        from . import guided as GD
+        call = GD.call
+    text, err = "", ""
+    topic = " ".join(topic.split())
+    name = topic.split(".")[0][:60]
+    try:
+        st, d = call("POST", "lifebot", body={"op": "create", "name": name, "brief": topic})
+        if st != 200 or not d.get("ok"):
+            raise ChatError(d.get("error") or f"Hermes answered {st}")
+        text = (f"🔭 **{name}** is researching now — standing, re-checked every night, inside the R&D $1/day cap.\n\n"
+                + "\n".join(f"{i + 1}. {q}" for i, q in enumerate(d.get("questions") or []))
+                + f"\n\nReport: Hermes ▸ 🔬 Study ▸ 🔭 Research bots (/research?bot={d.get('bot')}). It adds 🆕 questions as it learns.")
+    except Exception as e:                                     # noqa: BLE001
+        err = f"🔭 Research bot: {e}"
+    c = load(cid)
+    for t in c["turns"]:
+        if t["n"] == n:
+            t.update(state="failed" if err else "done", text=text, error=err, ended=time.time())
+    save(c)
 
 
 LOOP = re.compile(r"^\s*(🔁\s*)?(run (a |the )?)?(loop|self[- ]build)( round| loop)?\s*[.!]?\s*$", re.I)
