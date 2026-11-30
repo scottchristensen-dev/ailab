@@ -69,3 +69,14 @@ Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
 - **Not live until restarts** (owed). Iris half ships with the next Iris 2 APK (RELEASE_LOCK) — the Lab half works now.
 - Touch test after the restarts: `python3 ~/ailab/tools/worktabs_touch.py` (W1–W3 checks; W4 has no phone check yet).
 
+
+## Phone runs after the restarts (Scott 14:23 / 14:39)
+- Run 7 (Scott's) failed "strip shows": the test seeded tabs in localStorage only, W4 adopted gandalf's list. Test now seeds +
+  restores gandalf (`bc19a05`), first page-area reading at open (`579a3d7`).
+- **Run 8 — 43/43 ✅** incl. W4: × reaches gandalf, 📱 1 on phone chip + list, chip ≥ 44 px.
+- **Improve — 16/16 ✅** (`tools/worktabs_improve_touch.py`, `00412f5`): strip under the header, 23 px text, Improve tab opens
+  in place, Guided tab goes to /guided.
+- Found: the phone's Guided page creates an empty "New chat" on open and, left open, synced it back after the test's restore.
+  gandalf's lab half held only test chats (20261130-c825c2dd, -011f3386, both empty) → **emptied** (rev 22) so Scott's own
+  browser seeds it on its next Lab load; the phone sent to about:blank. Both tests now restore and leave the page.
+- Empty test chats remain in the chat list (as before with every Guided touch test).

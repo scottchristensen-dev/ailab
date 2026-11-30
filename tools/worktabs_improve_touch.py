@@ -63,8 +63,9 @@ def main() -> int:
     saved = ev("[localStorage.getItem('ailab.worktabs'), localStorage.getItem('chat.id')]")
     if isinstance(srv0, dict) and srv0.get("rev") is not None:
         lab0 = [t for t in srv0.get("tabs", []) if t.get("store") != "rchat"]
-        atexit.register(lambda: ev(POST % json.dumps(json.dumps({"app": "lab", "tabs": lab0, "sets": srv0.get("sets", [])}))))
-    if isinstance(saved, list):
+        atexit.register(lambda: ev((POST % json.dumps(json.dumps({"app": "lab", "tabs": lab0, "sets": srv0.get("sets", [])})))
+                                   + ".then(()=>{location.href='about:blank'; return 1})"))   # restore, then leave the Lab page
+    if isinstance(saved, list):                         # (atexit runs last-in first: local list first, gandalf + leave after)
         atexit.register(lambda: ev("localStorage.setItem('ailab.worktabs', " + json.dumps(saved[0] or "[]") + "), 1"))
     tabs = [{"id": imp[0], "store": "labchat"}, {"id": imp[1], "store": "labchat"}, {"id": gid[0], "store": "lab"}]
     ev(POST % json.dumps(json.dumps({"app": "lab", "tabs": tabs})))
