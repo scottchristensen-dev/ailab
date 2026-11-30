@@ -8,6 +8,7 @@ Object.defineProperty(El.prototype, "childNodes", { get() { return this.children
 Object.defineProperty(El.prototype, "offsetHeight", { get() { return 40; } }); Object.defineProperty(El.prototype, "offsetWidth", { get() { return 100; } });
 El.prototype.appendChild = function (c) { c.parent = this; this.children.push(c); return c; };
 El.prototype.append = function (...cs) { cs.forEach(c => this.appendChild(c)); };
+El.prototype.insertBefore = function (c, ref) { c.parent = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); return c; };   // 2026-11-30: the 🔒 privacy fold uses it
 El.prototype.replaceChildren = function () { this.children = []; };
 El.prototype.remove = function () { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); };
 El.prototype.setAttribute = function (k, v) { this.attrs[k] = v; };
@@ -41,7 +42,7 @@ const out = { tabs: side.all("cs-tab").length, cards: side.all("cs-card").length
 const chip = txt => side.all("cs-chip").find(c => c.textContent.includes(txt));
 out.statusChip = !!chip("Waiting 1"); out.noZero = !chip("Parked") && !chip("Done") && !chip("Planning"); out.pills = side.all("cs-pill").map(p => p.textContent.trim());
 chip("Waiting 1").onclick(); out.statusCall = calls[calls.length - 1];
-chip("🧵 Threads").onclick(); out.kindCall = calls[calls.length - 1];
+chip("🤖 Claude").onclick(); out.kindCall = calls[calls.length - 1];
 const cards = side.all("cs-card");
 cards[0].all("cs-btn")[0].onclick(); cards[0].all("cs-btn")[2].onclick();                          // thread: ▶ Continue, 🗺
 side.all("cs-card")[1].all("cs-nm")[0].onclick();                                                    // chat: open the timeline
@@ -54,7 +55,7 @@ menu.children.find(b => b.textContent.includes("Status")).onclick();
 const sm = document.getElementById("cs-menu"); out.statusMenu = sm.children.length;
 sm.children.find(b => b.textContent.includes("Parked")).onclick(); out.metaCall = calls.find(c => c.startsWith("POST meta"));
 out.hiddenWhileFiltered = !side.all("cs-more").some(b => b.textContent.includes("no name"));
-chip("Waiting 1").onclick(); chip("🧵 Threads").onclick();                                      // filters off again
+chip("Waiting 1").onclick(); chip("🤖 Claude").onclick();                                      // filters off again
 side.all("cs-more").find(b => b.textContent.includes("no name")).onclick();
 const tl = side.all("cs-more").find(b => b.textContent.includes("12 test chats hidden")); out.testsLine = !!tl;
 tl.onclick(); out.testsCall = calls[calls.length - 1];
