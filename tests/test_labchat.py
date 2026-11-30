@@ -507,3 +507,34 @@ class ContinueFrom(Consolidate):
             LC.continue_from(c["id"], 1)
         with self.assertRaises(LC.ChatError):
             LC.continue_from(c["id"], 9)
+
+
+class AutoLook(Base):
+    """🔎 2026-11-30: the Lab's own brain gets read-only checks run for it in the same turn; changing commands never run."""
+
+    def test_lab_turn_runs_readonly_checks_then_answers(self):
+        if LC._autolook() is None:
+            self.skipTest("~/hermes not on this machine")
+        lab, said = self.app.lab, []
+
+        def chat(project, prov, model, msgs, max_tokens=1024, task=""):
+            said.append(list(msgs))
+            return ChatResult("Looking.\n```bash\necho lab-look\n```" if len(said) == 1 else "It printed lab-look.", prov, model, 5, 5, 0.01, True)
+        lab.chat = chat
+        c = LC.new(BR.find(lab, "ollama:dolphin3:8b"))
+        with mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            LC.send(self.app, c["id"], "is it there", shooter=lambda *a: None)
+        t = LC.load(c["id"])["turns"][0]
+        self.assertEqual((t["text"], t["state"], len(said)), ("It printed lab-look.", "done", 2))
+        self.assertEqual((t["looks"][0]["cmd"], t["looks"][0]["out"], t["cost"]), ("echo lab-look", "lab-look", 0.02))
+        self.assertIn("lab-look", said[1][-1]["content"])
+        self.assertIn("Fewer questions", LC.RULES)
+
+    def test_changing_command_is_left_as_a_chip(self):
+        lab, said = self.app.lab, []
+        lab.chat = lambda project, prov, model, msgs, max_tokens=1024, task="": (said.append(1), ChatResult("Run:\n```bash\nrm -rf x\n```", prov, model, 5, 5, 0.01, True))[1]
+        c = LC.new(BR.find(lab, "ollama:dolphin3:8b"))
+        with mock.patch("threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            LC.send(self.app, c["id"], "clean up", shooter=lambda *a: None)
+        t = LC.load(c["id"])["turns"][0]
+        self.assertEqual((len(said), t["looks"], t["state"]), (1, [], "done"))

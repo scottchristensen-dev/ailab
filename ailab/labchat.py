@@ -24,6 +24,12 @@ from . import config, improve, mind
 RULES = """You are working on Scott's AI Lab (~/ailab) from the Lab's 💬 chat — he reads on his phone.
 - Icons, symbols and short lines first; words are a bonus. Short paragraphs, bold key terms.
 - When Scott must choose, end the message with a numbered list (1–5, single digits), one marked ⭐ (recommended).
+- Fewer questions (Scott 2026-11-30): a FACT about his machine or code is yours to find, never his to answer — look it
+  up with your tools and say what you found. Never tell him to run or paste a read-only command. Ask only when the
+  choice is really his (what he wants, a trade-off, his OK before spending, sending, deleting or building), and never
+  ask what the chat already answers. Otherwise say what you are doing next and do it.
+- A message starting with ↩ is Scott steering: say in one line what you now understand, drop the old plan without
+  defending it, and go the new way.
 - Brief understanding + outline first for anything bigger than a small fix, then ask:
   "Would you like me to proceed with the final build based on this outline?"
 - Commit each finished change on its own (named paths, never `git add -A`, no `-q`) so Scott can ↩ Undo it from the chat.
@@ -552,6 +558,25 @@ def _wait_cc(app, cid: str, n: int, p) -> None:
         pass
 
 
+LOOK_ROUNDS = 2
+LAB_LOOK = ("\n\nNeed to see something on the machine? Put READ-ONLY commands (ls, cat, head, grep, find, stat, git status / "
+            "log / diff / show / config --get, systemctl status) in ONE ```bash block, one per line, and stop there — the Lab "
+            "runs read-only commands itself at once and hands you the output in this same turn.")
+
+
+def _autolook():
+    """🔎 forge/chat/autolook.py from ~/hermes (one whitelist for every chat) — None when Hermes isn't on this machine."""
+    try:
+        import sys                                             # noqa: PLC0415
+        hp = str(Path.home() / "hermes")
+        if hp not in sys.path:
+            sys.path.insert(0, hp)
+        from forge.chat import autolook as AL                  # noqa: PLC0415, N814
+        return AL
+    except Exception:                                          # noqa: BLE001 — without it the chips simply stay chips
+        return None
+
+
 def _lab_turn(app, cid: str, n: int, shoot) -> None:
     c = load(cid)
     t = c["turns"][n - 1]
@@ -559,8 +584,8 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
     try:
         shoot(app, c, t, "before")
         sys_msg = RULES + "\n\nYou can't edit files yourself. Talk it through; when Scott agrees on a plan, tell him to tap " \
-                          "🔨 Build — a Lab agent run then makes the change and it waits for his ✅ in Review.\n\n" + \
-                  improve.starter("", "chat")
+                          "🔨 Build — a Lab agent run then makes the change and it waits for his ✅ in Review." + \
+                  LAB_LOOK + "\n\n" + improve.starter("", "chat")
         prov0 = getattr(app.lab, "providers", {}).get(b.get("provider"))
         fp = _focus_text(c, "underground" if getattr(prov0, "local", False) else "indie")   # 🎯 G6
         if fp:
@@ -586,8 +611,23 @@ def _lab_turn(app, cid: str, n: int, shoot) -> None:
                      + (("\n\n" + t["attach"]) if t.get("attach") else "")})
         r = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, b["provider"], b["model"], msgs, 2048,
                          task="lab:improve-chat")
+        cost, looks, AL = float(r.usd or 0), [], _autolook()
+        for _ in range(LOOK_ROUNDS):                           # 🔎 2026-11-30: read-only checks run here, the brain goes on
+            cmds = AL.pick(r.text or "") if AL else []
+            if not cmds:
+                break
+            try:
+                recs = AL.run_all(cmds, str(improve.repo()))
+                more = msgs + [{"role": "assistant", "content": r.text}, {"role": "user", "content": AL.as_text(recs)}]
+                r2 = app.lab.chat({"id": "improve", "name": improve.PROJECT_NAME}, b["provider"], b["model"], more, 2048,
+                                  task="lab:improve-chat")
+            except Exception:                                  # noqa: BLE001 — a failed look keeps the first answer (its ▶ chips)
+                break
+            looks += [{"cmd": x["cmd"], "rc": x["rc"], "out": (x.get("out") or "")[-2000:]} for x in recs]
+            msgs, r = more, r2
+            cost += float(r.usd or 0)
         c = load(cid)
-        c["turns"][n - 1].update(text=r.text, cost=round(float(r.usd or 0), 5), state="done")
+        c["turns"][n - 1].update(text=r.text, cost=round(cost, 5), state="done", looks=looks)
     except Exception as e:                                     # noqa: BLE001 — the turn shows the problem
         c = load(cid)
         c["turns"][n - 1].update(state="failed", error=f"{type(e).__name__}: {e}"[:400])
