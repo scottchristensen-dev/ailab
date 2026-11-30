@@ -50,4 +50,10 @@ Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
   to the last good page top for every tap (`ea93238`, `15b6420`).
 - **Run 5 — 22/22 ✅.** Logs `run1..4.log`, `result-run1/2.json`; final `run.log` + `result.json`.
 
-Next (later, Scott's scope): W3 saved tab sets · W4 the same open-tab list shared with Iris.
+## 📚 W3 tab sets (Scott "1", 13:42) — `e81dfaf`
+- 📚 button at the end of the strip (also alone when only 1 chat is open but sets exist) → 💾 Save these tabs as a set (name
+  prompt, same name replaces) · ▶ <set> · N opens it (its tabs become the open tabs, gone chats skipped, first one opens) ·
+  🗑 Forget a set. localStorage `ailab.worktabs.sets`, 12 sets, this browser only — W4 moves them to gandalf.
+- Argus run 6: **36/36 ✅** (save → × a tab → ▶ reopen → 🗑 forget, 📚 52×44). Scott's own sets are restored after the test.
+
+Next: W4 — the open-tab list + sets on gandalf, shared by Iris and the Lab.
