@@ -297,3 +297,14 @@ def test_guided_header_says_where_you_are():
     assert "name doesn\\u2019t match" in h and "📍 This chat " in h
     js = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "term-mode.js").read_text()
     assert "Started in another chat" in js and "HT_VER = 18" in js
+
+
+def test_guided_preview_button_picture_and_resizable_sections():
+    """2026-11-30: 👁 preview on demand · the (sub-)project picture in the header and on sidebar cards · draggable dividers."""
+    from pathlib import Path
+    web = Path(__file__).resolve().parents[1] / "ailab" / "web"
+    h, side = (web / "guided.html").read_text(), (web / "chat-sidebar.js").read_text()
+    assert "👁 Show preview" in h and "👁 Show me the preview of the finished screen." in h and "drawn from your plan" in h
+    assert 'id="hereimg"' in h and "chat.place" in h and "cs-pic" in side and "r.pic" in side
+    assert "ailab.guided.sizes" in h and "--w-side" in h and "--w-right" in h and "--h-term" in h and "pvwrap" in h
+    assert "double-click to reset" in h

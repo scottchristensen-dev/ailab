@@ -78,6 +78,7 @@
       ".cs-tab.on{border-color:var(--accent);background:var(--calm);font-weight:700}" +
       ".cs-card{border:1px solid var(--line);border-left-width:4px;border-radius:12px;background:var(--panel2);padding:10px;display:grid;gap:6px}" +
       ".cs-card .cs-nm{font-weight:700;font-size:1.05rem;cursor:pointer;display:flex;gap:6px;align-items:baseline}" +
+      ".cs-card .cs-pic{width:34px;height:34px;border-radius:8px;object-fit:contain;background:#fff;flex:0 0 auto;align-self:center}" +
       ".cs-card .cs-nm span:first-child{flex:1;min-width:0}" +
       ".cs-card .cs-meta{color:var(--dim);font-size:.95rem}" +
       ".cs-card .cs-wait{font-size:.98rem;line-height:1.35;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}" +
@@ -324,7 +325,9 @@
       if (r.project) c.style.borderLeftColor = projStyle(r.project).bg;
       var open = state.tlOpen === r.id;
       var nm = el("div", "cs-nm"); nm.setAttribute("role", "button"); nm.tabIndex = 0; nm.setAttribute("aria-expanded", open ? "true" : "false");
-      nm.appendChild(el("span", null, (r.pinned ? "📌 " : "") + (r.kind === "thread" ? "🧵 " : (APP_ICON[r.store] || "💬") + " ") + r.name));
+      if (r.pic) { var im = el("img", "cs-pic"); im.src = (o.picBase || "/api/guided/") + r.pic; im.alt = ""; im.loading = "lazy"; im.title = r.place || "";   /* 📍 2026-11-30: its (sub-)project's picture */
+        im.onerror = function () { im.remove(); }; nm.appendChild(im); }
+      nm.appendChild(el("span", null, (r.pinned ? "📌 " : "") + (r.kind === "thread" ? "🧵 " : r.pic ? "" : (APP_ICON[r.store] || "💬") + " ") + r.name));
       nm.appendChild(el("span", "cs-meta", r.kind === "thread" && r.last ? r.last.slice(5).replace("-", "/") : fmtAt(r.at)));
       nm.appendChild(el("span", "cs-caret", open ? "▾" : "▸"));
       nm.onclick = function () { toggleTl(r); };
