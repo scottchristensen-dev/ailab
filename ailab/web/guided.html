@@ -350,6 +350,10 @@
   .svplan { display: grid; gap: 6px; }
   .svplan .btn { text-align: left; width: 100%; white-space: normal; }
   .svwarn { border-color: var(--warn); }
+  .svproj { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+  .svproj summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+  .svmod { margin: 6px 0 10px; } .svmod .note { overflow-wrap: anywhere; }
+  .svstep { display: grid; gap: 4px; } .svstep .row { gap: 6px; } .svstep .btn { min-height: 44px; }
   #svmd { white-space: pre-wrap; font-size: .9rem; max-height: 40dvh; overflow: auto; overscroll-behavior: contain; }
   /* 🗂 Sessions S2 (2026-11-29): every session is named, put in a project, tagged and given a status before it starts */
   .ssheet { position: fixed; inset: 0; z-index: 900; background: color-mix(in srgb, var(--bg) 82%, transparent); display: flex;
@@ -513,6 +517,7 @@
       <label class="note"><input type="checkbox" id="svtests" checked> 🧪 Run the matching tests</label>
       <button class="btn pri" id="svrun" type="button">🗺 Survey it</button>
     </div>
+    <div class="row"><button class="btn" id="svall" type="button" title="Every project at once, grouped Project → Module, with what changed since last time">🌐 Survey everything</button></div>
     <div id="svphase" class="note" role="status" aria-live="polite"></div>
     <div id="svout" hidden></div>
   </div>
@@ -1022,7 +1027,7 @@
 
 
   /* ---------- 🗺 Survey (2026-11-28) ---------- */
-  const sv = { scope: null, add: [], drop: [], job: '', t: 0 };
+  const sv = { scope: null, add: [], drop: [], job: '', t: 0, all: false };
   const svProjects = () => { const p = chat && chat.focus && chat.focus.project, base = ['hermes', 'ailab'];
     return p && !base.includes(p) && p !== 'iris' ? base.concat(p) : base; };
   function svOpen(subject, run) {                                      /* 🧵 thread card → 🗺 Check */
@@ -1060,15 +1065,63 @@
       sv.job = d.job; pollSurvey();
     } catch (e) { $('svrun').disabled = false; $('svphase').textContent = '⚠ ' + e.message; }
   };
+  $('svall').onclick = async () => {                                   /* 🌐 MASTER P2: every project at once */
+    try { $('svall').disabled = true; $('svout').hidden = true; $('svphase').textContent = '🌐 Starting…';
+      const d = await api('POST', 'survey', { everything: true, id: chat ? chat.id : '' });
+      sv.job = d.job; sv.all = true; pollSurvey();
+    } catch (e) { $('svall').disabled = false; $('svphase').textContent = '⚠ ' + e.message; }
+  };
+  window.svEverything = () => { $('survey').showModal(); $('svall').onclick(); };
+  function drawEverything(o) {
+    const b = $('svout'), c = o.counts, ch = o.changes || {};
+    b.innerHTML = ''; b.hidden = false;
+    const cnt = el('div', 'svcount');
+    for (const [k, t] of [['fix', '🐛 Needs fixing'], ['in_progress', '🔧 In progress'], ['left', '📝 Left'], ['decide', '✋ Waiting on you']])
+      cnt.appendChild(el('div', '', `${t}: ${c[k] || 0}`));
+    b.appendChild(cnt);
+    b.appendChild(el('div', 'note', ch.first ? '🔁 First everything-survey — next time it shows what moved.'
+      : `🔁 Since ${ch.since}: 🆕 ${ch.new.length} new · ➡ ${ch.moved.length} moved · ✔ ${ch.gone.length} gone`));
+    if ((o.waiting || []).length) { const w = el('div', 'card svwarn');
+      w.appendChild(el('strong', '', `✋ Waiting on you (${o.waiting.length})` + (o.filed ? ` — ${o.filed} new decision card(s)` : '')));
+      for (const x of o.waiting.slice(0, 8)) w.appendChild(el('div', 'note', `${x.project || '?'} › ${x.module}: ${x.text}`));
+      b.appendChild(w); }
+    b.appendChild(el('strong', '', '➡️ Build plan — ▶ Begin building starts the build prompt → 🔍 review → 🚀 (one module at a time)'));
+    const pl = el('div', 'svplan');
+    for (const s of o.plan || []) { const box = el('div', 'svstep card');
+      box.appendChild(el('div', '', `${s.n}. ${s.text}`)); box.appendChild(el('div', 'note', `${s.why} · ${s.project} › ${s.module_name}`));
+      const row = el('div', 'row'), go = el('button', 'btn pri', '▶ Begin building'), put = el('button', 'btn', '💬 Talk first');
+      go.type = put.type = 'button';
+      go.onclick = async () => { go.disabled = true; go.textContent = '⏳ Writing the build prompt…';
+        try { const r = await api('POST', 'survey/begin', { n: s.n, stamp: o.stamp || '' });
+          $('survey').close(); chat = { id: r.id }; store(KEY, r.id); guide = null; await refresh(); loadPickup();
+          $('status').textContent = r.reused ? '▶ This step already has its build chat — opened it.'
+            : '▶ Build chat opened — the build prompt is being written. Review it, then 🚀.';
+        } catch (e) { go.disabled = false; go.textContent = '▶ Begin building'; oops(e); } };
+      put.onclick = () => { $('survey').close(); $('box').value = `Let's talk about survey step ${s.n} (${s.project} › ${s.module_name}): ${s.text}`; $('box').focus(); meterSoon(); };
+      row.append(go, put); box.appendChild(row); pl.appendChild(box); }
+    if (!(o.plan || []).length) pl.appendChild(el('div', 'note', 'Nothing open to build.'));
+    b.appendChild(pl);
+    for (const p of o.projects || []) { const pc = p.counts, det = el('details', 'svproj');
+      det.appendChild(el('summary', '', `${p.label} — 🐛 ${pc.fix} · 🔧 ${pc.in_progress} · 📝 ${pc.left}`));
+      for (const m of p.modules.filter(m => Object.values(m.counts).some(Boolean))) { const md = el('div', 'svmod');
+        md.appendChild(el('strong', '', `${m.name} · ${m.last}`));
+        for (const k of ['fix', 'in_progress', 'left']) for (const i of m.groups[k].slice(0, 4)) md.appendChild(el('div', 'note', '• ' + i.text));
+        det.appendChild(md); }
+      b.appendChild(det); }
+    if ((o.checks || []).length) b.appendChild(el('div', 'note', `👀 ${o.checks.length} checks for you (taps, installs, phone tests) — in the full status.`));
+    const det = el('details'); det.appendChild(el('summary', '', '📄 Full status'));
+    const pre = el('div', 'note'); pre.id = 'svmd'; pre.textContent = o.md || ''; det.appendChild(pre); b.appendChild(det);
+  }
   async function pollSurvey() {
     clearTimeout(sv.t); if (!sv.job) return;
     try { const d = await api('GET', 'survey/status?job=' + sv.job);
       if (d.state === 'running') { $('svphase').textContent = d.phase; sv.t = setTimeout(pollSurvey, 1500); return; }
-      $('svrun').disabled = false; sv.job = '';
+      $('svrun').disabled = false; $('svall').disabled = false; sv.job = '';
       if (d.state === 'error') { $('svphase').textContent = '⚠ ' + d.error; return; }
       $('svphase').textContent = '✅ Done — it is in this chat too, so the chat works from it.';
-      drawSurvey(d.out); refresh().catch(() => {});
-    } catch (e) { $('svrun').disabled = false; sv.job = ''; $('svphase').textContent = '⚠ ' + e.message; }
+      if (sv.all || d.subject === 'everything') { sv.all = false; drawEverything(d.out); } else drawSurvey(d.out);
+      refresh().catch(() => {});
+    } catch (e) { $('svrun').disabled = false; $('svall').disabled = false; sv.job = ''; $('svphase').textContent = '⚠ ' + e.message; }
   }
   function drawSurvey(o) {
     const b = $('svout'), lab = { built: '✅ Built', in_progress: '🔧 In progress', left: '📝 Left', fix: '🐛 Needs fixing' };
