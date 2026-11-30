@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import (__version__, agent, compare, config, livepage, memory, notify, preview, promptbuilder, repos, review, ship, creation,
+from . import (__version__, agent, compare, config, livemap, livepage, memory, notify, preview, promptbuilder, repos, review, ship, creation,
                robotcheck, roster, store, guardlink)
 from . import looks
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
@@ -79,7 +79,8 @@ PAGE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-i
 
 
 LIVE_POST = {"/api/live/open": "live_open", "/api/live/writes": "live_writes", "/api/live/check": "live_check", "/api/live/robot": "live_robot",
-             "/api/live/keep": "live_keep", "/api/live/discard": "live_discard"}
+             "/api/live/keep": "live_keep", "/api/live/discard": "live_discard",
+             "/api/live/home": "live_home", "/api/live/shots": "live_shots", "/api/live/area": "live_area"}   # 🪟 2026-11-30
 
 
 def _keyring_ok() -> bool:
@@ -1486,6 +1487,56 @@ class App:
         pid, app = self._pid(b.get("project")), livepage.app_of(self.cfg, str(b.get("app") or ""))
         return 200, {"ok": True, **livepage.discard(pid, app)}
 
+    # ---- 🪟 Hermes in the Lab (2026-11-30): the workspace, page map, page pictures, a picture of the picked spot ----
+    @property
+    def shots(self):
+        if getattr(self, "_shots", None) is None:
+            self._shots = livemap.Shots(self.cfg)
+        return self._shots
+
+    def live_home(self, b: dict) -> tuple[int, dict]:
+        """The Lab workspace for an app keeps the app's own id (MASTER P1 rule) — Guided and 🪞 share its changed copies."""
+        if not self.cfg["flags"]["live"]:
+            return _off("live")
+        app = livepage.app_of(self.cfg, str(b.get("app") or "hermes"))
+        row = store.ensure(app["repo"] if re.fullmatch(r"[a-z0-9-]{1,40}", app["repo"]) else "scratch", app["repo"].title())
+        return 200, {"ok": True, "project": row["id"], "app": app["name"]}
+
+    def live_map(self, q: dict) -> tuple[int, dict]:
+        if not self.cfg["flags"]["live"]:
+            return _off("live")
+        app = livepage.app_of(self.cfg, (q.get("app") or ["hermes"])[0])
+        return 200, {"ok": True, "up": livepage.is_up(app), "shots": self.shots.status(), **livemap.page_map(app)}
+
+    def _live_ensure(self, b: dict) -> tuple[str, dict]:
+        app = livepage.app_of(self.cfg, str(b.get("app") or "hermes"))
+        pid = self._pid(b.get("project")) if b.get("project") else self.live_home({"app": app["name"]})[1]["project"]
+        if self.live.target != {"pid": pid, "app": app["name"]}:
+            self.live.open(pid, app["name"])
+        return pid, app
+
+    def live_shots(self, b: dict) -> tuple[int, dict]:
+        """📸 a small picture of every page, taken through NOW. b.get('status') only reads the job."""
+        if not self.cfg["flags"]["live"]:
+            return _off("live")
+        if b.get("status"):
+            return 200, {"ok": True, "shots": self.shots.status()}
+        pid, app = self._live_ensure(b)
+        if not livepage.is_up(app):
+            return 409, {"ok": False, "message": f"{app['name']} is not running.", "code": "down", "icon": "🔌"}
+        return 200, {"ok": True, "shots": self.shots.start(app, f"http://127.0.0.1:{self.live.ports()['now']}")}
+
+    def live_area(self, b: dict) -> tuple[int, dict]:
+        """📍 a picture of the spot Scott pointed at (for the Guided chat)."""
+        if not self.cfg["flags"]["live"]:
+            return _off("live")
+        pid, app = self._live_ensure(b)
+        path = str(b.get("path") or "/")
+        if not path.startswith("/") or len(path) > 500 or any(c in path for c in "\r\n "):
+            path = "/"
+        res = livemap.area_shot(self.cfg, f"http://127.0.0.1:{self.live.ports()['now']}{path}", str(b.get("selector") or ""))
+        return 200, res
+
     # ---- ⚖️ Compare (flag `compare`, M8). Lanes run the agent loop, so 🤖 Agent must be on too. ----
     @property
     def cmps(self):
@@ -1984,6 +2035,15 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.live_apps, q)
             if u.path == "/api/live/changed":
                 return self._run(app.live_changed, q)
+            if u.path == "/api/live/map":                  # 🪟 2026-11-30
+                return self._run(app.live_map, q)
+            if u.path == "/api/live/thumb":
+                fp = livemap.thumb_file((q.get("app") or [""])[0], (q.get("file") or [""])[0])
+                return self._send(200, fp.read_bytes(), "image/jpeg") if fp else self._send(404, b"No picture yet.", "text/plain; charset=utf-8")
+            if u.path in ("/live", "/show"):               # 🪞 Show & change, its own page (2026-11-30: easy to find)
+                return self._send(200, (WEB / "live.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/live-panel.js":                 # 🪟 the shared Hermes screen (🪞 page, Guided, Lab)
+                return self._send(200, (WEB / "live-panel.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/api/review":
                 return self._run(app.review_list, q)
             if u.path == "/api/ship/options":

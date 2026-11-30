@@ -9,7 +9,8 @@ Rules:
   * NEW is look-only: anything but GET/HEAD/OPTIONS is refused unless Scott switches saving on for this session;
   * NEW pages get a CSP that keeps them talking only to the preview itself (changed code is model-written);
   * nothing here writes the real folder. Keep = HELD for Scott's ✅ (same list as the agent's proposals).
-Not covered yet: behind-the-scenes (.py) changes — they are listed, not previewed. WebSockets are not passed.
+Not covered yet: behind-the-scenes (.py) changes — they are listed, not previewed.
+2026-11-30: WebSockets pass through (Iris call, terminal pages); on New only while saving is switched on.
 """
 from __future__ import annotations
 
@@ -17,7 +18,9 @@ import http.client
 import json
 import mimetypes
 import re
+import select
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -437,6 +440,11 @@ def _handler(live: Live, side: str):
             app = apps(live.cfg).get(t["app"]) if t else None
             if not app:
                 return self._plain(503, "🪞 Pick a page in the Lab first (Show & change).")
+            if (self.headers.get("Upgrade") or "").lower() == "websocket":
+                if side == "new" and not live.allow_writes:
+                    live.blocked += 1
+                    return self._plain(403, "👀 The New page is look-only — its live connection waits for 🔓 saving.")
+                return self._tunnel(app)
             if side == "new":
                 if self.command not in ("GET", "HEAD", "OPTIONS") and not live.allow_writes:
                     live.blocked += 1
@@ -453,6 +461,51 @@ def _handler(live: Live, side: str):
                             ctype += "; charset=utf-8"
                         return self._plain(200, data, ctype, NEW_CSP)
             self._forward(app)
+
+        def _tunnel(self, app: dict):
+            """2026-11-30: a WebSocket goes straight through — same request, Host/Origin pointed at the app, then raw bytes
+            both ways until either end closes. The app's own owner rules still decide (headers untouched otherwise)."""
+            mine, up = self.headers.get("Host") or "", f"{app['host']}:{app['port']}"
+            try:
+                u = socket.create_connection((app["host"], app["port"]), timeout=10)
+            except OSError:
+                return self._plain(502, f"🔌 {app['name']} is not answering on {up}.")
+            lines = [f"{self.command} {self.path} HTTP/1.1", f"Host: {up}"]
+            for k, v in self.headers.items():
+                kl = k.lower()
+                if kl == "host":
+                    continue
+                if kl in ("origin", "referer") and mine:
+                    v = re.sub(r"^https?://" + re.escape(mine), "http://" + up, v)
+                lines.append(f"{k}: {v}")
+            c = self.connection
+            try:
+                u.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("latin-1"))
+                u.settimeout(None)
+                c.settimeout(None)
+                # the browser sends nothing until the app answers 101, so rfile holds no frames yet (peek would block)
+                socks = [c, u]
+                while True:
+                    ready, _, bad = select.select(socks, [], socks, 300)
+                    if bad or not ready:
+                        break
+                    done = False
+                    for s_ in ready:
+                        data = s_.recv(65536)
+                        if not data:
+                            done = True
+                            break
+                        (u if s_ is c else c).sendall(data)
+                    if done:
+                        break
+            except OSError:
+                pass
+            finally:
+                try:
+                    u.close()
+                except OSError:
+                    pass
+                self.close_connection = True
 
         def _forward(self, app: dict):
             n = int(self.headers.get("Content-Length") or 0)
