@@ -1,7 +1,7 @@
 ---
 tool: Decompiler
 page: /decompiler
-words: decompiler decompile decompiling reverse engineer reverse-engineer apk dex jar exe dll elf binary firmware wasm pyinstaller unity il2cpp ghidra jadx apktool ilspy binwalk "how does this program work" "look inside" "rebuild it" "port it"
+words: decompiler decompile "my software" "where are my apks" "where is my apk" decompiling reverse engineer reverse-engineer apk dex jar exe dll elf binary firmware wasm pyinstaller unity il2cpp ghidra jadx apktool ilspy binwalk "how does this program work" "look inside" "rebuild it" "port it"
 ---
 # 🔬 Hermes Decompiler — what it is and how to use it (for the AI Lab, 2026-11-30)
 
@@ -19,6 +19,11 @@ finance wall and are never opened here.
 2. `🧭 I need a program that does something` → path 2 "Find a program for a need".
 3. `🪶 Rebuild a program my way` → path 4 "Rebuild it in my style" (port / rewrite plans, `decompiler-port.js`).
 4. `🗂️ What's on my devices?` → path 3 inventory of phone + computer programs.
+5. `📚 My software — apps I built and programs I kept` → one list in four tabs: **🛠 Built by me** (every app Hermes
+   built: `~/hermes-data/apps/<app>/latest`, older versions under "Older versions"), **📚 Kept** (`~/hermes-data/software/
+   <android|windows|linux|apple|any>/` — his own software library), **⬇ Downloads** (`~/Downloads`), **📥 Drop folder**.
+   Search by name; `🔬 Decompile this` (built apps light up "Mine — I made it"); `📚 Keep in My software` copies a program
+   into the library sorted by kind (never moves or deletes). The same list is the first choice in the add wizard.
 `More ways ▾` shows all 5 path cards (5 = "Keep a part for reuse"). `✦ Ask me how` opens Ask with a how-to question.
 
 **Kinds it understands.** Android APK/AAB (jadx Java source + apktool resources/manifest), .NET exe/dll (ilspycmd C#),
