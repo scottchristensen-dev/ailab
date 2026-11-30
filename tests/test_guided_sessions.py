@@ -38,7 +38,7 @@ def test_sidebar_runs_one_list_filters_timeline_status():
     o = json.loads(r.stdout.strip().splitlines()[-1])
     assert o["tabs"] == 0 and o["cards"] == 2 and o["first"].startswith("sessions?days=30")
     assert o["statusChip"] and o["noZero"] and o["pills"] == ["⏳ Waiting on you", "🔨 Building"]
-    assert "status=Waiting%20on%20you" in o["statusCall"] and "kind=thread" in o["kindCall"]
+    assert "status=Waiting%20on%20you" in o["statusCall"] and "kind=claude" in o["kindCall"] and "kind=lab" in o["first"]   # 🤖 2026-11-30: Lab work by default, Claude work behind its chip
     assert o["timelineCall"] == "session/timeline?id=20261129-aaaa" and o["events"] == 3 and o["phrase"]
     assert any("Status" in x for x in o["menu"]) and o["statusMenu"] == 6
     assert json.loads(o["metaCall"].split(" ", 2)[2]) == {"status": "Parked", "id": "20261129-aaaa"}

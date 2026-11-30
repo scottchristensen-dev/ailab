@@ -378,7 +378,9 @@
       var sts = [["", "All"]].concat((d.statuses || []).filter(function (s0) { return (d.counts[s0] || 0) > 0 || state.status === s0; })
         .map(function (s0) { return [s0, (ST_ICON[s0] || "") + " " + (ST_SHORT[s0] || s0) + " " + (d.counts[s0] || 0), s0 + ": " + (d.counts[s0] || 0)]; }));
       var frow = chipRow(sts, state.status, function (v) { state.status = v; load(); });
-      var krow = chipRow([["chat", "💬 Chats", "Chats only"], ["thread", "🧵 Threads", "Threads only"]], state.kind, function (v) { state.kind = v; load(); });
+      /* 🤖 2026-11-30 (Scott: "I don't want current claude builds to cross into my ailab … behind a 'claude' chip"):
+         the list is Lab work only; Claude-session work (🧵 threads + chats that picked one up) shows only when this chip is on */
+      var krow = chipRow([["claude", "🤖 Claude" + (d.claude ? " " + d.claude : ""), "Work from Claude sessions — shown only when picked"]], state.kind, function (v) { state.kind = v; load(); });
       [].slice.call(krow.children).forEach(function (b, i) { if (!i) b.style.marginLeft = "auto"; frow.appendChild(b); });
       scroll.appendChild(frow);
       if ((d.tags || []).length || state.tag) {
@@ -452,7 +454,7 @@
     function load(quiet) {
       if (SESS) {
         var u = "sessions?days=30&project=" + encodeURIComponent(state.project) + "&q=" + encodeURIComponent(state.q) +
-          "&status=" + encodeURIComponent(state.status) + "&kind=" + encodeURIComponent(state.kind) + "&tag=" + encodeURIComponent(state.tag) + (state.tests ? "&tests=1" : "");
+          "&status=" + encodeURIComponent(state.status) + "&kind=" + encodeURIComponent(state.kind || "lab") + "&tag=" + encodeURIComponent(state.tag) + (state.tests ? "&tests=1" : "");
         state.want = u;                                                          // a slower, older answer is dropped
         o.get(u).then(function (r) {
           if (!(r && r.ok) || u !== state.want) return;
