@@ -30,6 +30,8 @@ Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob
 - W3 saved tab sets, W4 shared with Iris — later (Iris has its own strip in `iris-research.js`).
 
 ```owed
+systemctl --user restart iris-receiver
+systemctl --user restart ailab
 systemctl --user restart ailab
 systemctl --user restart iris-receiver
 python3 ~/hermes/scripts/wt.py drop ailab worktabs
@@ -56,4 +58,15 @@ Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
   🗑 Forget a set. localStorage `ailab.worktabs.sets`, 12 sets, this browser only — W4 moves them to gandalf.
 - Argus run 6: **36/36 ✅** (save → × a tab → ▶ reopen → 🗑 forget, 📚 52×44). Scott's own sets are restored after the test.
 
-Next: W4 — the open-tab list + sets on gandalf, shared by Iris and the Lab.
+## 🗂 W4 sync (Scott "1", 14:06 — pick: chip for the other app)
+- **hermes `9ef792e`** — `forge/chat/worktabs.py` (`<HERMES_DATA>/chat/worktabs.json`, rev + tabs + sets; app "lab" owns
+  lab/labchat/improve tabs, "iris" owns rchat; sets replaced whole; caps 8/6/12) · receiver GET/POST `/iris/chat/worktabs` ·
+  Iris `iris-research.js`: pushes its tabs (800 ms debounce), adopts gandalf's, **💻 N in Lab** chip → rows open
+  `https://<ts.net>:8850/guided|improve?chat=…`. Tests: forge 5 · node test_iris_worktabs4 9.
+- **ailab** — `guided.py` proxies `worktabs`; `work-tabs.js` pulls every 20 s, pushes changes (tabs + sets), **📱 N on phone**
+  chip lists Iris's chats (they open in Iris). Rule both sides: nothing is pushed before the first read from gandalf (a
+  stale page must not wipe the other device's list); the chat on screen then moves to the front.
+- Same-app races: last writer wins (desktop Lab vs phone-Chrome Lab within one 20 s poll).
+- **Not live until restarts** (owed). Iris half ships with the next Iris 2 APK (RELEASE_LOCK) — the Lab half works now.
+- Touch test after the restarts: `python3 ~/ailab/tools/worktabs_touch.py` (W1–W3 checks; W4 has no phone check yet).
+

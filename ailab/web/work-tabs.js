@@ -11,18 +11,62 @@
  * W1 × closes the tab only (the chat stays in ☰ / 🧵). A dot = it changed, or is "Waiting on you", since you looked.
  * W2 tabs grouped by project with its colour + symbol; long-press / right-click → 🗂 Move to project.
  * W3 📚 tab sets (2026-11-30): save the open tabs under a name, reopen them in one tap, forget one. Kept in
- *    localStorage "ailab.worktabs.sets" (12 sets, this browser; W4 moves them to gandalf with the phone sync). */
+ *    localStorage "ailab.worktabs.sets" (12 sets).
+ * W4 sync (2026-11-30): tabs + sets also live on gandalf (`worktabs` → forge/chat/worktabs.py), so the Lab on the desktop
+ *    and in phone Chrome share them; Iris's 📱 research-chat tabs show as one "📱 N on phone" chip (they open in Iris). */
 (function () {
   "use strict";
   var KEY = "ailab.worktabs", SETS = "ailab.worktabs.sets", MAX = 8, MAXSETS = 12, POLL = 20000, HOLD = 550;
   var HREF = { lab: "/guided", labchat: "/improve", improve: "/improve" };
+  var srvRev = -1, srvSig = "", dirty = false, pushT = 0, others = [];
   var o = null, strip = null, idx = { chats: [], projects: [], styles: {} }, rows = {}, cur = "", loaded = false, loadedAt = 0;
 
   function now() { return Date.now() / 1000; }
   function list() { try { var a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return x && x.id; }) : []; } catch (e) { return []; } }
-  function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, MAX))); } catch (e) {} }
+  function save(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, MAX))); } catch (e) {} push(); }
+  function sig() { return JSON.stringify([list().map(function (x) { return [x.id, x.store, x.t || "", x.p || ""]; }),
+    sets().map(function (x) { return [x.name, x.tabs.map(function (t) { return t.id; })]; })]); }
+  function push() {                            /* W4: changes go to gandalf (only when something real changed) */
+    if (!o || !o.post || srvRev < 0) return;    /* nothing goes up before the first read — a stale page must not wipe the other device */
+    if (sig() === srvSig) { dirty = false; return; }
+    dirty = true; clearTimeout(pushT);
+    pushT = setTimeout(function () {
+      var s0 = sig();
+      o.post("worktabs", { app: "lab", tabs: list(), sets: sets() }).then(function (d) {
+        if (!d || d.rev == null) return;
+        srvRev = d.rev; srvSig = s0; dirty = sig() !== s0; others = (d.tabs || []).filter(function (t) { return t.store === "rchat"; });
+      }, function () {});
+    }, 800);
+  }
+  function adopt(d) {                          /* gandalf's lab tabs + sets become ours (keeping when we last looked) */
+    var mine = (d.tabs || []).filter(function (t) { return t.store !== "rchat"; }), local = list(), seenBy = {};
+    local.forEach(function (x) { seenBy[x.id] = x.seen; });
+    var a = mine.map(function (t) { var r = rows[t.id];         /* this page's index wins for title/project — no echo push */
+      return { id: t.id, store: r ? r.store : t.store, t: r ? r.title : t.t, p: r ? (r.project || "") : t.p, seen: seenBy[t.id] || t.seen || 0 }; });
+    if (cur && !a.some(function (x) { return x.id === cur; })) { var c = local.filter(function (x) { return x.id === cur; })[0]; if (c) a.unshift(c); }
+    try { localStorage.setItem(KEY, JSON.stringify(a.slice(0, MAX))); localStorage.setItem(SETS, JSON.stringify((d.sets || []).slice(0, MAXSETS))); } catch (e) {}
+    srvSig = sig();
+  }
+  function pull() {
+    if (!o || !o.get) return;
+    o.get("worktabs").then(function (d) {
+      if (!d || d.rev == null) return;
+      others = (d.tabs || []).filter(function (t) { return t.store === "rchat"; });
+      if (d.rev !== srvRev && !dirty) {
+        var srvLab = (d.tabs || []).some(function (t) { return t.store !== "rchat"; }) || (d.sets || []).length;
+        srvRev = d.rev;
+        if (!srvLab && (list().length || sets().length)) { srvSig = ""; push(); }   /* first sync: gandalf learns this browser's tabs */
+        else {
+          adopt(d);
+          var a = list(), i = a.map(function (x) { return x.id; }).indexOf(cur);   /* the chat on screen goes to the front */
+          if (i > 0) { var c = a.splice(i, 1)[0]; c.seen = now(); a.unshift(c); save(a); } else if (i < 0 && !a.length) push();
+        }
+      }
+      draw();
+    }, function () {});
+  }
   function sets() { try { var a = JSON.parse(localStorage.getItem(SETS) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return x && x.name && Array.isArray(x.tabs); }) : []; } catch (e) { return []; } }
-  function saveSets(a) { try { localStorage.setItem(SETS, JSON.stringify(a.slice(0, MAXSETS))); } catch (e) {} }
+  function saveSets(a) { try { localStorage.setItem(SETS, JSON.stringify(a.slice(0, MAXSETS))); } catch (e) {} push(); }
   function saveSet(name) {                     /* same name = replace; newest first */
     name = String(name || "").trim().slice(0, 40); if (!name) return null;
     var tabs = list().map(function (x) { return { id: x.id, store: x.store, t: x.t || "", p: x.p || "" }; }); if (!tabs.length) return null;
@@ -98,6 +142,7 @@
       "@media (max-width:700px){.wt-gn{display:none}.wt-g{padding:4px 8px}}" +
       ".wt-sets{flex:0 0 auto;min-height:44px;min-width:52px;padding:0 10px;border:1px dashed var(--line);border-radius:10px;" +
       "background:transparent;color:var(--text);cursor:pointer;font-size:max(1rem,17px);margin-left:4px}" +
+      ".wt-menu .wt-ph{color:var(--text);min-height:44px;display:flex;align-items:center}" +
       ".wt-menu{position:fixed;z-index:62;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;" +
       "flex-direction:column;min-width:200px;max-height:70vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
       ".wt-menu .wt-mh{padding:8px 14px;color:var(--dim);font-size:.95rem;border-bottom:1px solid var(--line)}" +
@@ -168,15 +213,28 @@
     }
     strip.replaceChildren();
     var ns = sets().length;
-    strip.hidden = a.length < 2 && !ns;
+    strip.hidden = a.length < 2 && !ns && !others.length;
     if (strip.hidden) return;
-    if (a.length < 2) { strip.appendChild(setsBtn(ns)); return; }   /* 📚 alone: reopen a set from a single chat */
+    if (a.length < 2) { if (others.length) strip.appendChild(phoneBtn()); strip.appendChild(setsBtn(ns)); return; }   /* 📚 / 📱 alone */
     groups(a).forEach(function (g) {
       var st = gstyle(g.key), lab = el("span", "wt-g", st.sym); lab.appendChild(el("span", "wt-gn", " " + gname(g.key))); lab.title = gname(g.key);
       lab.style.background = st.bg; lab.style.color = st.fg; strip.appendChild(lab);
       g.tabs.forEach(function (x) { strip.appendChild(tab(x)); });
     });
+    if (others.length) strip.appendChild(phoneBtn());
     strip.appendChild(setsBtn(ns));
+  }
+  function phoneBtn() {                        /* W4: Iris research chats open on the phone — listed, not opened here */
+    var b = el("button", "wt-sets wt-phone", "📱 " + others.length + " on phone"); b.type = "button";
+    b.title = "Chats open in Iris on your phone"; b.setAttribute("aria-label", others.length + " chats open on your phone");
+    b.onclick = function () {
+      var old = document.getElementById("wt-menu"); if (old) old.remove();
+      var m = el("div", "wt-menu"); m.id = "wt-menu";
+      m.appendChild(el("div", "wt-mh", "📱 Open in Iris ▸ 💬 Research chat on your phone"));
+      others.forEach(function (t) { m.appendChild(el("div", "wt-mh wt-ph", "💬 " + (t.t || "Iris chat"))); });
+      place(m, b);
+    };
+    return b;
   }
   function setsBtn(ns) {
     var b = el("button", "wt-sets", "📚" + (ns ? " " + ns : "")); b.type = "button";
@@ -214,6 +272,7 @@
 
   function reload() {
     if (!o || !o.get) return;
+    pull();
     o.get("index").then(function (d) {
       if (!d || !d.chats) return;
       idx = { chats: d.chats, projects: d.projects || [], styles: d.styles || {} };
@@ -233,5 +292,5 @@
     return { reload: reload, close: close, list: list, sets: sets, saveSet: saveSet, openSet: openSet };
   }
 
-  window.WorkTabs = { mount: mount, touch: touch, _t: { groups: groups, gkey: gkey, dot: dot, list: list, sets: sets, saveSet: saveSet, openSet: openSet, forgetSet: forgetSet, rows: function () { return rows; } } };
+  window.WorkTabs = { mount: mount, touch: touch, _t: { others: function () { return others; }, rev: function () { return srvRev; }, groups: groups, gkey: gkey, dot: dot, list: list, sets: sets, saveSet: saveSet, openSet: openSet, forgetSet: forgetSet, rows: function () { return rows; } } };
 })();

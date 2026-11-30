@@ -31,9 +31,18 @@ def test_strip_groups_dots_close_move():
     assert o["single_shows_sets"] and o["open_set"] and o["forgot"] and o["no_sets_single_hidden"]
     assert o["sets_menu"][0] == "📚 Tab sets" and o["sets_menu"][1].startswith("💾 Save these 3 tabs")
     assert any(x.startswith("▶ hermes MORNING · 3") for x in o["sets_menu"]) and o["sets_menu"][-1] == "🗑 Forget a set…"
+    # 🗂 W4 sync with gandalf (forge/chat/worktabs.py via /api/guided/worktabs)
+    assert o["first_sync_pushes"] and o["no_push_without_change"]
+    assert o["adopted"] and o["adopt_no_echo"] and o["set_pushed"]
+    assert o["phone_chip"] and o["phone_menu"] == ["📱 Open in Iris ▸ 💬 Research chat on your phone", "💬 Silver", "💬 Tax"]
 
 
 @pytest.mark.parametrize("page", ["guided.html", "improve.html"])
 def test_pages_load_and_feed_the_strip(page):
     s = (WEB / page).read_text()
     assert "/work-tabs.js" in s and "WorkTabs.mount(" in s and "WorkTabs.touch(" in s
+
+
+def test_lab_proxy_allows_worktabs():
+    from ailab import guided as G
+    assert "worktabs" in G.GETS and "worktabs" in G.POSTS
