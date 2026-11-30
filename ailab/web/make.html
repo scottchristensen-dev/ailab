@@ -46,6 +46,8 @@
   #mic.live { background:#8f3a2e; color:#fff; }
   #kind { font-size:15px; color:var(--dim); margin:0 4px 6px; min-height:20px; }
   dialog { border:none; padding:0; background:transparent; max-width:100vw; } dialog img { max-width:96vw; max-height:90dvh; border-radius:12px; }
+  .pitem { border-top:1px solid var(--line); padding:10px 0 4px; } .pitem.done .ptxt { opacity:.6; } .pk { font-size:20px; }
+  .pitem .row { margin-top:6px; align-items:center; }
   dialog::backdrop { background:rgba(0,0,0,.85); }
 </style>
 </head>
@@ -68,7 +70,7 @@
   <div class="dock">
     <div id="kind"></div>
     <div class="box">
-      <textarea id="box" rows="1" placeholder="Say what you want…" aria-label="Say what you want"></textarea>
+      <textarea id="box" rows="1" placeholder="Say what you want — or paste a plan / drop a .md" aria-label="Say what you want"></textarea>
       <div class="bar">
         <button class="pill" id="mode" aria-label="Fast or Expert">⚡ Fast</button>
         <span class="grow"></span>
@@ -133,8 +135,39 @@
     try { sessionStorage.setItem('guided.prefill', k === 'build' ? 'Build an app: ' + text : text); } catch (e) {}
     location.href = '/guided?new=1&prefill=1';
   }
-  function send() {
+  // ✦ One Box B5 (MASTER P7 M2): a pasted plan / idea list / dropped .md → one card per line, each with one ✅.
+  const KICON = { picture: '🎨', video: '🎬', build: '🛠', ask: '💬' };
+  const KDO = { picture: '✅ Make it', video: '✅ Make it', build: '✅ Approve build', ask: '✅ Ask in Guided' };
+  async function plan(text) {
+    let r; try { r = await api('POST', 'plan/split', { text }); } catch (e) { return false; }
+    if (!r || !r.plan || !(r.items || []).length) return false;
+    $('thread').append(el('div', 'me', text.length > 240 ? text.slice(0, 237) + '…' : text)); $('chips').classList.add('hide');
+    const card = el('div', 'card plan'); card.append(el('p', null, '📋 ' + r.items.length + ' cards from your plan' + (r.more ? ' (first 30 — ' + r.more + ' more left out)' : '') + ' · tap ✅ on the ones to do'));
+    r.items.forEach(it => {
+      const row = el('div', 'pitem'); row.dataset.kind = it.kind;
+      const head = el('div', 'ptxt'); head.append(el('span', 'pk', KICON[it.kind] || '•'), el('span', null, ' ' + it.title));
+      if (it.section) head.append(el('span', 'steps', ' · ' + it.section));
+      const go = el('button', 'btn pgo', KDO[it.kind] || '✅'); const st = el('span', 'steps');
+      go.onclick = async () => {
+        go.disabled = true;
+        if (it.kind === 'picture' || it.kind === 'video') { make(it.text, it.kind); st.textContent = ' ✅ making — card below'; }
+        else if (it.kind === 'ask') { window.open('/guided?project=' + encodeURIComponent(it.project || '') + '&text=' + encodeURIComponent(it.text), '_blank'); st.textContent = ' ✅ opened in Guided'; }
+        else {
+          try { const a = await api('POST', 'plan/approve', { text: it.text, kind: 'build', project: it.project, title: it.title, section: it.section });
+            st.textContent = a.existing ? ' ✅ already approved' : ' ✅ approved — the 🔁 daily round routes it (🤖 night or ✋ you)'; }
+          catch (e) { st.textContent = ' ⚠ ' + e.message; go.disabled = false; return; }
+        }
+        go.textContent = '✔'; row.classList.add('done');
+      };
+      row.append(head, el('div', 'row', null)); row.lastChild.append(go, st); card.append(row);
+    });
+    $('thread').append(card); card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return true;
+  }
+  function multi(text) { return text.split('\n').filter(l => l.trim()).length >= 3; }
+  async function send() {
     const text = $('box').value.trim(); if (!text) return;
+    if (!kind && multi(text)) { $('box').value = ''; grow(); if (await plan(text)) return; $('box').value = text; grow(); }
     const k = kind || guess(text);
     $('thread').append(el('div', 'me', text)); $('chips').classList.add('hide');
     $('box').value = ''; grow(); setKind('');
@@ -159,6 +192,12 @@
     rec.onresult = ev => { $('box').value = (base ? base + ' ' : '') + [...ev.results].map(r => r[0].transcript).join(''); grow(); };
     rec.onend = () => { rec = null; $('mic').classList.remove('live'); };
     $('mic').classList.add('live'); rec.start(); }; }
+  // 📄 drop or paste a .md / .txt plan → straight into the box and split
+  async function takeFile(f) { if (!f || !/\.(md|markdown|txt)$/i.test(f.name) && !/^text\//.test(f.type)) return false;
+    $('box').value = (await f.text()).slice(0, 20000); grow(); send(); return true; }
+  document.addEventListener('dragover', e => { e.preventDefault(); });
+  document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; takeFile(f); });
+  $('box').addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])][0]; if (f) { e.preventDefault(); takeFile(f); } });
   paintMode();
 })();
 </script>
