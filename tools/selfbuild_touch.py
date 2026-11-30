@@ -43,6 +43,7 @@ def main() -> int:
         except OSError:
             if i == 5: raise
             time.sleep(5)
+    shot("00-first-paint")                           # taken before any check, so a stuck page still leaves a picture
     if not check("page loads its status", wait_for("document.querySelectorAll('#lines .line').length>=2", 45),
                  ev("document.getElementById('msg').textContent || document.getElementById('lines').innerText")):
         return GT.report()
