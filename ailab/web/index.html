@@ -550,6 +550,15 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
   .wbig .ws { display: block; font-size: .95rem; opacity: .8; font-weight: 400; }
   .wplist { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .wplist .wbig { min-height: 56px; font-size: 1rem; }
+  .ctree { display: flex; flex-direction: column; gap: 8px; }
+  .ctree details { border-left: 2px solid var(--line); padding-left: 10px; }
+  .ctree summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .ctree .cnt { color: var(--dim); font-weight: 400; }
+  .ctree .wsrow { display: flex; gap: 8px; align-items: center; }
+  .ctree .wsrow .wbig { flex: 1; min-width: 0; min-height: 52px; font-size: 1rem; }
+  .ctree .wsrow select { min-height: 44px; max-width: 42%; }
+  .ctree .lockrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ctree .lockrow input { min-height: 44px; flex: 1; min-width: 140px; }
   .liball { display: flex; flex-direction: column; gap: 10px; }
   .liball .libstrip { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .libtile .lp { position: absolute; right: 4px; bottom: 4px; max-width: calc(100% - 8px); font-size: .7rem; background: var(--panel); border-radius: 6px; padding: 0 4px;
@@ -743,7 +752,22 @@ function projectRow() {            // the switcher lives in the top bar now; vie
 }
 function paintProjects() {
   const sel = $("#projsel"); sel.innerHTML = "";
-  S.projects.forEach(p => sel.append(h("option", { value: p.id, selected: p.id === curProject().id }, (p.sensitive ? "🔒 " : "📁 ") + p.name)));
+  const cur = curProject().id, opt = p => h("option", { value: p.id, selected: p.id === cur }, (p.sensitive ? "🔒 " : "📁 ") + p.name);
+  if (!C.tree) S.projects.forEach(p => sel.append(opt(p)));
+  else {                                   /* 🎨 P1: grouped — big projects, then Content folders; Tests/Private only when shown */
+    const t = C.tree, by = {}, ip = t.in_projects || {};
+    const walk = (fs, pre) => fs.forEach(f => { if (f.locked) return; const lab = (pre ? pre + " › " : "") + f.label;
+      f.items.forEach(k => (by[lab] = by[lab] || []).push(k.slice(4))); walk(f.children, lab); });
+    walk(t.folders, "");
+    const seen = new Set(), add = (label, ids) => { const g = h("optgroup", { label });
+      ids.forEach(id => { const p = S.projects.find(x => x.id === id); if (p && !seen.has(id)) { seen.add(id); g.append(opt(p)); } });
+      if (g.children.length) sel.append(g); };
+    add("🗂 Projects", (t.projects || []).map(pr => projectWs(pr.id)).concat(Object.keys(ip).map(k => k.slice(4))));
+    Object.keys(by).forEach(l => add("🎨 " + l, by[l]));
+    const filed = new Set((t.filed || []).map(k => k.slice(4)));
+    add("📥 Unsorted", S.projects.filter(p => !filed.has(p.id) && p.id !== "scratch").map(p => p.id).filter(id => !seen.has(id)));
+    if (!seen.has(cur)) { const p = S.projects.find(x => x.id === cur); if (p) sel.prepend(opt(p)); }
+  }
   sel.append(h("option", { value: "__new" }, "➕ New project…"));
 }
 $("#projsel").onchange = e => {
@@ -1107,7 +1131,9 @@ function newProject() {
   d.onclose = async () => {
     if (d.returnValue !== "ok" || !$("#pname").value.trim()) return;
     const r = await api("/api/projects", { name: $("#pname").value, sensitive: $("#psens").checked });
-    if (r.ok) { S.projects.push(r.project); store.set("project", r.project.id); render(); }
+    if (r.ok) { S.projects.push(r.project); store.set("project", r.project.id);
+      if (C.tree) { await api("/api/guided/content/auto", { key: "lab:" + r.project.id, name: r.project.name }); await loadContent(); }
+      render(); }
   };
   d.returnValue = "";                                   /* Esc must never reuse an earlier "ok" */
   d.onclick = (e) => { if (e.target === d) d.close("cancel"); };   /* tap outside the box = close */
@@ -5150,6 +5176,101 @@ function freshStart(pid) {
   store.set("wbtab", "agent"); store.set("agrun." + pid, null); store.set("agtask." + pid, ""); store.set("freshgo", 1);
   trail = []; view = "start"; render();
 }
+/* 🎨 Projects = big picture, Content beside them (MASTER 2026-11-29 Phase 1, Scott by voice).
+   The Hermes registry gives the big projects; Content gives folders (type › subject › destination). Lab workspaces
+   are filed into a folder or onto a project. 🧪 Tests hide behind a toggle; 🔒 Private needs his password (30 min).
+   No Hermes (standalone) → C.tree stays null and every picker falls back to the flat list. */
+const C = { tree: null, err: "" };
+const ctok = () => { try { return sessionStorage.getItem("ctok") || ""; } catch (e) { return ""; } };
+async function loadContent() {
+  const q = new URLSearchParams({ tests: store.get("showtests", false) ? "1" : "0", unlock: ctok() });
+  const r = await api("/api/guided/content?" + q.toString());
+  if (!r.ok) { C.tree = null; C.err = r.error || ""; return; }
+  C.tree = r;
+  const placed = new Set(r.filed || []);
+  const tried = store.get("ctried", []);
+  const fresh = (S.projects || []).filter(p => p.id !== "scratch" && !placed.has("lab:" + p.id) && !tried.includes(p.id));
+  if (fresh.length) {                                     /* first sight: test-looking names → Tests, a project's own name → that project */
+    for (const p of fresh) await api("/api/guided/content/auto", { key: "lab:" + p.id, name: p.name });
+    store.set("ctried", tried.concat(fresh.map(p => p.id)).slice(-400));
+    return loadContent();
+  }
+}
+function collectItems(folders, out = []) { (folders || []).forEach(f => { out.push(...f.items); collectItems(f.children, out); }); return out; }
+function folderPaths(folders, pre = "", out = []) {
+  (folders || []).forEach(f => { if (f.locked) return; const lab = (pre ? pre + " › " : "") + f.icon + " " + f.label;
+    out.push([f.path, lab]); folderPaths(f.children, lab, out); }); return out;
+}
+const wsOf = key => (S.projects || []).find(p => "lab:" + p.id === key);
+function projectWs(pid) {                               /* a big project's Lab workspace: one filed onto it, else its own id */
+  const m = Object.entries((C.tree || {}).in_projects || {}).find(([, v]) => v === pid);
+  return m ? m[0].slice(4) : pid;
+}
+async function openBig(pr) {
+  const id = projectWs(pr.id);
+  if (!(S.projects || []).some(p => p.id === id)) {
+    const r = await api("/api/projects", { id, name: pr.label });
+    if (r.ok) S.projects.push(r.project); else return;
+  }
+  freshStart(id);
+}
+function moveSel(key) {
+  const opts = [["", "📂 Move to…"], ...((C.tree || {}).projects || []).map(p => ["@" + p.id, "🗂 " + p.icon + " " + p.label]),
+    ...folderPaths(C.tree.folders)];
+  return h("select", { "aria-label": "Move to", onchange: async e => { if (!e.target.value) return;
+      await api("/api/guided/content/file", { key, path: e.target.value }); await loadContent(); render(); } },
+    opts.map(([v, l]) => h("option", { value: v }, l)));
+}
+function wsRow(key, big) {
+  const p = wsOf(key); if (!p) return null;
+  return h("div", { class: "wsrow" }, big(p.sensitive ? "🔒" : "📁", p.name, null, () => freshStart(p.id)), moveSel(key));
+}
+function lockForm(f, onDone) {
+  const t = C.tree, pw = h("input", { type: "password", placeholder: t.has_password ? "Private password" : "New password (4+)", autocomplete: "current-password" });
+  const note = h("span", { class: "note", role: "status" });
+  const go = async () => {
+    if (!t.has_password) { const r = await api("/api/guided/content/password", { new: pw.value }); if (!r.ok) { note.textContent = r.error || "Couldn't set it"; return; } }
+    const r = await api("/api/guided/content/unlock", { password: pw.value });
+    if (!r.ok) { note.textContent = "❌ " + (r.error || "Wrong password"); return; }
+    try { sessionStorage.setItem("ctok", r.token); } catch (e) {}
+    await loadContent(); onDone();
+  };
+  pw.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  return h("div", { class: "lockrow" }, pw, h("button", { class: "btn pri", type: "button", onclick: go }, t.has_password ? "🔓 Open" : "🔐 Set + open"), note);
+}
+function folderNode(f, big) {
+  if (f.locked) {
+    const d = h("details", {}, h("summary", {}, `${f.icon} ${f.label}`, h("span", { class: "cnt" }, ` · locked${f.count ? " · " + f.count : ""}`)));
+    d.append(lockForm(f, render)); return d;
+  }
+  const kids = [...f.children.map(c => folderNode(c, big)), ...f.items.map(k => wsRow(k, big)).filter(Boolean)];
+  const add = h("button", { class: "btn", type: "button", onclick: async () => {
+    const inp = h("input", { type: "text", placeholder: "Subfolder name (subject or where it's going)", maxlength: 60 });
+    const row = h("div", { class: "lockrow" }, inp, h("button", { class: "btn pri", type: "button", onclick: async () => {
+      if (!inp.value.trim()) return; await api("/api/guided/content/folder", { parent: f.path, label: inp.value }); await loadContent(); render(); } }, "✓ Add"));
+    add.replaceWith(row); inp.focus(); } }, "＋ Subfolder");
+  return h("details", { open: !!store.get("copen." + f.path, false), ontoggle: e => store.set("copen." + f.path, e.target.open) },
+    h("summary", {}, `${f.icon} ${f.label}`, h("span", { class: "cnt" }, f.count ? ` · ${f.count}` : "")), ...kids, add);
+}
+function contentPicker(big, last) {
+  const t = C.tree, prs = (t.projects || []).filter(p => p.status !== "done");
+  const placed = new Set(t.filed || []);
+  const unsorted = (S.projects || []).filter(p => p.id !== "scratch" && p.id !== last.id && !placed.has("lab:" + p.id)
+    && !prs.some(x => x.id === p.id));
+  const hiddenTests = (t.hidden || {}).tests || 0;
+  return [
+    h("details", { class: "optfold", open: true }, h("summary", {}, `🗂 Projects (${prs.length})`),
+      h("div", { class: "wplist" }, prs.map(pr => big(pr.icon || "📦", pr.label, null, () => openBig(pr))))),
+    h("details", { class: "optfold", open: !!store.get("copen.__content", true), ontoggle: e => store.set("copen.__content", e.target.open) },
+      h("summary", {}, "🎨 Content"), h("div", { class: "ctree" }, ...t.folders.map(f => folderNode(f, big)))),
+    unsorted.length ? h("details", { class: "optfold" }, h("summary", {}, `📥 Unsorted (${unsorted.length}) — file each one`),
+      h("div", { class: "ctree" }, ...unsorted.map(p => wsRow("lab:" + p.id, big)).filter(Boolean))) : null,
+    h("button", { class: "btn", type: "button", onclick: async () => { store.set("showtests", !store.get("showtests", false)); await loadContent(); render(); } },
+      store.get("showtests", false) ? "🧪 Hide tests" : `🧪 ${hiddenTests} test item${hiddenTests === 1 ? "" : "s"} hidden — show`),
+    t.unlocked ? h("button", { class: "btn", type: "button", onclick: async () => { await api("/api/guided/content/lock", { unlock: ctok() });
+      try { sessionStorage.removeItem("ctok"); } catch (e) {} await loadContent(); render(); } }, "🔒 Lock Private") : null,
+  ].filter(Boolean);
+}
 function welcomeView() {
   const last = curProject(), others = S.projects.filter(p => p.id !== last.id);
   const big = (icon, title, sub, on, pri) => h("button", { class: "wbig" + (pri ? " pri" : ""), type: "button", onclick: on },
@@ -5158,7 +5279,7 @@ function welcomeView() {
     h("div", { class: "wplist" }, others.map(p => big(p.sensitive ? "🔒" : "📁", p.name, null, () => freshStart(p.id)))));
   return [h("div", { class: "welcome" }, h("h2", {}, "🧪 What are we making?"),
     big("▶", `Continue ${last.name}`, "Clean screen · your files and past work stay", () => freshStart(last.id), true),
-    others.length ? pick : null,
+    ...(C.tree ? contentPicker(big, last) : [others.length ? pick : null]),
     big("➕", "New project", "Its own folder, empty", () => { const d = $("#newproj"); newProject();
       d.addEventListener("close", () => { if (d.returnValue === "ok" && $("#pname").value.trim()) { store.set("freshgo", 1); trail = []; view = "start"; } }, { once: true }); }),
     big("📚", "See everything I've made", "All projects, pictures, videos, writing, pages", () => go("library")))];
@@ -5267,6 +5388,7 @@ function render() {
   S = r; paintBar();
   /* 2026-11-25 (Scott, pick 2A): every open starts at 🚪 Continue / Pick / New — then a clean slate */
   view = "welcome"; render();
+  loadContent().then(() => { if (C.tree) { paintProjects(); if (view === "welcome") render(); } }).catch(() => {});   /* 🎨 P1 */
   if (/^#(memory|reflector)$/.test(location.hash || "")) go("memory");   /* 🧠 direct link: /#memory */
   if (/yours=/.test(location.hash || "")) openYours();   /* 👉 a #yours= link: skip 🚪 and land on the glowing button */
 })();

@@ -65,6 +65,22 @@ def save_project(name: str, sensitive: bool = False) -> dict:
     return row
 
 
+def ensure(pid: str, name: str) -> dict:
+    """🎨 MASTER P1: the Lab workspace for a big project (Hermes, AI Lab …) keeps the project's own id. Made once."""
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", pid or ""):
+        raise ValueError("bad project id")
+    with _lock("projects"):
+        rows = projects()
+        row = next((r for r in rows if r["id"] == pid), None)
+        if row is None:
+            row = {"id": pid, "name": (name or pid).strip()[:60], "sensitive": False, "created": time.time()}
+            rows.append(row)
+            tmp = _dir() / "projects.tmp"
+            tmp.write_text(json.dumps(rows, indent=1))
+            os.replace(tmp, _dir() / "projects.json")
+    return row
+
+
 def project(pid: str) -> dict | None:
     return next((p for p in projects() if p["id"] == pid), None)
 

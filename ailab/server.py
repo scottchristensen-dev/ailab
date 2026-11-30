@@ -2185,6 +2185,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(lambda: (200, store.autosave(str(b.get("project")), str(b.get("field") or "draft"),
                                                               str(b.get("text") or ""))))
             if p == "/api/projects":
+                if b.get("id"):                              # 🎨 MASTER P1: a big project's own workspace
+                    return self._run(lambda: (200, {"ok": True, "project": store.ensure(str(b["id"]), str(b.get("name") or ""))}))
                 return self._run(lambda: (200, {"ok": True, "project": store.save_project(
                     str(b.get("name") or ""), bool(b.get("sensitive")))}))
             return self._send(404, {"ok": False, "code": "not_found"})
