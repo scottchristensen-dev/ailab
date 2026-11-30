@@ -48,3 +48,17 @@ def flip_theme(label: str = "theme") -> bool:
         ev("(()=>{const m=document.getElementById('hn-menu'), b=document.getElementById('hnav-more');"
            " if(m && m.classList.contains('hn-open') && b) b.click(); if(m) m.classList.remove('hn-open'); return 1})()")
     return check(f"{label} flips", wait_for(cond, 5))
+
+def tap_slot(text: str, page_sel: str, label: str) -> None:
+    """Tap a page button that hermes-nav lifted into its bar (2026-11-30): the page's own copy is hidden, the bar copy
+    shows on wide screens, and on a phone it sits in ⋯ More — tap it where a person would find it."""
+    find = "[...document.querySelectorAll('{0}')].findIndex(b=>b.offsetParent&&b.textContent.includes(" + json.dumps(text) + "))"
+    i = ev(find.format("#hnav button,#hnav a"))
+    if isinstance(i, int) and i >= 0:
+        return tap("#hnav button,#hnav a", i, label)
+    if _visible(page_sel):
+        return tap(page_sel, 0, label)
+    tap("#hnav-more", 0, f"⋯ More (for {label})")
+    wait_for("!!document.querySelector('#hn-menu.hn-open')", 5)
+    j = ev(find.format("#hn-menu button,#hn-menu a"))
+    tap("#hn-menu button,#hn-menu a", j if isinstance(j, int) and j >= 0 else 0, f"{label} (in ⋯ More)")

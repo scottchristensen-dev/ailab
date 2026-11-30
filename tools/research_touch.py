@@ -69,7 +69,7 @@ def main() -> int:
     check("add fold opens (nothing typed)", wait_for("document.getElementById('addq').open", 5))
     shot("02-folds")
     layout("folds open")
-    tap("#back", 0, "← All bots")
+    HX.tap_slot("All bots", "#back", "← All bots")              # hermes-nav lifts #back into its bar / ⋯ More
     check("back to the list", wait_for("location.search==='' && !document.getElementById('list-view').hidden", 15))
     HX.flip_theme("theme")
     HX.flip_theme("theme back")
