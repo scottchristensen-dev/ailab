@@ -1,0 +1,35 @@
+# HANDOFF 2026-11-30 — 🗂 AI Lab work tabs W1 + W2
+
+Scott's picks 12:32: **strip at the top of the chat** · **W1 + W2 now, W3 saved sets + W4 phone↔Lab sync later**.
+Outline: `~/hermes/docs/OUTLINE_2026-11-30_ailab-work-tabs.md`.
+
+## Built (worktree cowork/worktabs → master)
+- **`ailab/web/work-tabs.js`** (new, self-contained) — `WorkTabs.touch(id, store)` + `WorkTabs.mount({app,get,post,at,onOpen})`.
+  One open-tab list for 🧭 Guided + 🛠 Improve (localStorage `ailab.worktabs`, 8 kept, newest first). Strip shows at 2+ tabs.
+  - **W1** tap = switch (same app in place, other app by `?chat=`); × closes the tab only; dot = chat changed since you
+    looked or labelled "Waiting on you" (re-reads `index` every 20 s while visible). A just-made chat stays 30 s before
+    the index must list it; tabs whose chat is gone (archived / 🔒 Private) drop out.
+  - **W2** tabs grouped by project, group pill = project colour + symbol (name hidden under 700 px), coloured left stripe;
+    long-press / right-click → 🗂 Move to (big projects · 🎨 Content/other… · ○ None) via `meta`, ✕ Close / Close others.
+- **guided.html** — loads `/work-tabs.js?v=1`, `setChat` touches, mounts at the top of `.chatcol`.
+- **improve.html** — loads it, `paintChat` touches, mounts at the top of `#chatcard`.
+- **server.py** — `/work-tabs.js` route.
+
+## Tests
+`tests/test_worktabs.py` (3, node smoke `tests/worktabs_smoke.js`) · `test_improve.py` allowlist +`/work-tabs.js` ·
+guided/improve/sidebar/lab suite 180 passed. Inline page scripts compile. Rendered at 412 px dark + light (mock data).
+Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob_urls` fails (not touched here).
+
+## UNVERIFIED / not done
+- Lab restart needed for the `/work-tabs.js` route (pages 404 the script until then → no strip, nothing breaks).
+- No Argus touch test yet (long-press on a real phone).
+- W3 saved tab sets, W4 shared with Iris — later (Iris has its own strip in `iris-research.js`).
+
+```owed
+systemctl --user restart ailab
+systemctl --user restart iris-receiver
+python3 ~/hermes/scripts/wt.py drop ailab worktabs
+python3 ~/hermes/scripts/wt.py drop hermes rcprompts
+```
+
+Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`

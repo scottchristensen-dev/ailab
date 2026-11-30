@@ -145,7 +145,7 @@ class Api(Srv):
             self.assertIn(must, html)
         # self-contained except the two shared Lab files (term-mode, chat-sidebar — 2026-11-28)
         srcs = re.findall(r'<script[^>]+src="([^"?]+)', html)
-        self.assertEqual([x for x in srcs if x not in ("/term-mode.js", "/chat-sidebar.js")], [])
+        self.assertEqual([x for x in srcs if x not in ("/term-mode.js", "/chat-sidebar.js", "/work-tabs.js")], [])
         code, j, _ = self.req("/api/improve")
         self.assertTrue(j["ok"])
         self.assertEqual(set(j["who"]), {"lab", "screen", "night", "copy"})
