@@ -1662,9 +1662,19 @@ class App:
         unsure_rule = ("\n\nIf you are not confident you can answer correctly from the context given, reply with the "
                        "single word UNSURE and nothing else.")
         tried = []
+        nope = ("unsure", "couldn't find", "could not find", "can't find", "no relevant", "not in the provided",
+                "no information", "i don't know", "i do not know", "unable to find")
+
+        def first(slot: dict, prefer: str = "") -> dict | None:
+            """2026-11-30: the local Qwen 3.5 follows instructions better than Llama 3 8B — prefer it on gandalf."""
+            c = [x for x in ([slot.get("pick")] + list(slot.get("swaps") or [])) if x and x.get("engine") == "lab"]
+            for x in c:
+                if prefer and prefer in str(x.get("model", "")).lower() and x.get("provider") == "ollama":
+                    return x
+            return c[0] if c else None
         for strength in ("quick", "strong"):
-            pick = (slots.get(strength) or {}).get("pick")
-            if not pick or pick.get("engine") != "lab":
+            pick = first(slots.get(strength) or {}, "qwen" if strength == "quick" else "")
+            if not pick:
                 continue
             msgs = [{"role": "system", "content": system + (unsure_rule if strength == "quick" else "")},
                     {"role": "user", "content": prompt}]
@@ -1674,7 +1684,7 @@ class App:
                 tried.append(f"{pick['name']}: {str(e)[:80]}")
                 continue
             text = (r.text or "").strip()
-            if strength == "quick" and (not text or text.upper().startswith("UNSURE")):
+            if strength == "quick" and (not text or any(n in text.lower()[:240] for n in nope)):
                 tried.append(f"{pick['name']}: unsure")
                 continue
             return 200, {"ok": True, "text": text, "provider": r.provider, "model": r.model, "brain": pick["name"],
