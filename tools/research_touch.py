@@ -50,8 +50,9 @@ def main() -> int:
         return GT.report()
     open_ok = HX.open_private("bots", "bot list")
     layout("list")
-    if not check("at least one bot", open_ok and ev("document.querySelectorAll('#bots a.btn').length>0"),
-                 "none yet — run: python3 -m forge.lifebots seed"):
+    n_bots = ev("document.querySelectorAll('#bots a.btn').length") if open_ok else 0
+    if not check("at least one bot", isinstance(n_bots, int) and n_bots > 0,
+                 f"{n_bots} bots" if isinstance(n_bots, int) and n_bots > 0 else "none yet — run: python3 -m forge.lifebots seed"):
         return GT.report()
     tap("#bots a.btn", 0, "Open report")
     check("report view opens", wait_for("!document.getElementById('bot-view').hidden", 30))
