@@ -98,6 +98,24 @@ def check_path(raw: str, cfg: dict | None = None) -> Path:
     return rp
 
 
+def finance_verdict(p: Path) -> str:
+    """🧱 Hermes finance wall (Hardening B2 P2.1, 2026-11-30): '' · 'allow' · 'warn' (this week) · 'refuse'.
+    Same rule as Hermes' own scanners (hermes_local/exclusions.py + config/finance_wall.json). If Hermes can't be
+    reached, the Lab's older rule stands: ERASMUS / bot folders read-only."""
+    try:
+        import sys                                             # noqa: PLC0415
+        hl = str(Path.home() / "hermes" / "dist" / "hermes-local")
+        if hl not in sys.path:
+            sys.path.insert(0, hl)
+        from hermes_local import exclusions as X               # noqa: PLC0415
+        v = X.finance_wall(p)
+        if v in ("warn", "refuse"):
+            X._fw_log(str(p), v)
+        return v
+    except Exception:                                          # noqa: BLE001
+        return "warn" if FORCE_READ_RX.search(str(p)) else ""
+
+
 def _slug(p: Path, taken: set) -> str:
     base = re.sub(r"[^a-z0-9_-]+", "-", p.name.lower()).strip("-_")[:24] or "folder"
     if not base[0].isalnum():
@@ -117,11 +135,16 @@ def add(raw_path: str, mode: str = "read", cfg: dict | None = None) -> dict:
     if any(Path(r["path"]) == rp for r in rows):
         raise AccessError("That folder is already shared — change its mode instead.")
     taken = {r["name"] for r in rows} | set((cfg.get("repos") or {}).keys())
-    forced = bool(FORCE_READ_RX.search(str(rp)))
+    fw = finance_verdict(rp)
+    if fw == "refuse":
+        raise AccessError("🧱 That folder is behind the finance wall — Hermes and the Lab only see file names there.")
+    forced = bool(FORCE_READ_RX.search(str(rp))) or bool(fw)
     row = {"name": _slug(rp, taken), "path": str(rp), "mode": "read" if forced else mode, "added": int(time.time())}
     _save(rows + [row])
-    log("grant", row["name"], "", mode=row["mode"], path=str(rp))
-    return {**row, **({"note": "ERASMUS / bot folders stay 👁 read only."} if forced and mode != "read" else {})}
+    log("grant", row["name"], "", mode=row["mode"], path=str(rp), **({"finance_wall": fw} if fw else {}))
+    note = ("🧱 Finance wall: reads here are logged this week, then refused." if fw == "warn"
+            else "ERASMUS / bot folders stay 👁 read only." if forced and mode != "read" else "")
+    return {**row, **({"note": note} if note else {})}
 
 
 def set_mode(name: str, mode: str) -> dict:
