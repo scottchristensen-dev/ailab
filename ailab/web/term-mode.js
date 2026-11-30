@@ -35,10 +35,13 @@
  * its value (`git switch -c`). An open tab running older code than the server says 🔄 reload instead of running.
  * v16 (2026-11-30 1040 s hang): a here-doc whose end word never sits on its own line (`cat > f <<'E' … E wc -l f` flattened
  * to one line) is refused before it runs — it would wait forever. A typed run quiet 90 s says so on its badge + how to stop.
+ * v17 (2026-11-30, same job at 1596 s): the SERVER now refuses those here-docs and ^Cs a shell left waiting for more
+ * lines after 60 s (term.py STUCK_S) — no open page needed. A running job shows a ⏹ Stop button and a short command
+ * line; wide screens get larger type.
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 16, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 17, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -80,6 +83,10 @@
     /* v15 compact (2026-11-28, Scott: "the screen gets too full"): one header, chip actions, folded 🔧, capped height */
     '.ht-fold .ht-b{border:none;background:none;padding:0}.ht-fold .ht-b pre{max-height:22vh}.ht-runbox{max-height:34vh;overflow:auto;border-radius:12px}' +
     '.ht-fixd>summary{list-style:none;display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border-radius:10px;border:1px solid #7fb08f;background:#16261d;color:#dcefe0;font-size:15px;cursor:pointer}.ht-fixd>summary::-webkit-details-marker{display:none}.ht-fixd{margin-top:6px}' +
+    '.ht-stop{background:#6b3a34!important;border-color:#c98f84!important;color:#fbeee9!important;font-weight:600;margin-left:auto}' +
+    /* v17 wide screens: larger type, the result box uses the room */
+    '@media(min-width:1000px){.ht-run,.ht-b,.ht-mini,.ht-fixh,.ht-why,.ht-hint,.ht-log summary,.ht-keys button,.ht-act,.ht-all{font-size:17px}.ht-cmd,.ht-chip,.ht-run pre,.ht-b pre,.ht-log pre{font-size:17px}.ht-ok,.ht-bad,.ht-wait{font-size:17px}}' +
+    '@media(min-width:1900px){.ht-run,.ht-b,.ht-mini,.ht-fixh,.ht-why,.ht-hint,.ht-log summary,.ht-keys button,.ht-act,.ht-all,.ht-cmd,.ht-chip,.ht-run pre,.ht-b pre,.ht-log pre,.ht-ok,.ht-bad,.ht-wait{font-size:19px}.ht-boxon{font-size:20px!important}}' +
     '.ht-hint{margin-top:6px;font-size:15px;color:#f1c98a}.ht-term-on [data-ht-tuck]{display:none!important}' +
     '@media(max-width:999px){.ht-fixd>summary{min-height:44px}}' +
     /* 📱 phone keeps 44 px touch targets; the compact 36 px sizes above are for desktop (2026-11-28) */
@@ -161,7 +168,11 @@
     }
     var d = el('div', 'ht-b');
     var top = el('div', 'ht-row'); top.style.marginTop = '0'; top.style.alignItems = 'center';
-    top.appendChild(el('span', 'ht-cmd', '$ ' + (m.cmd || m.content || ''))); top.appendChild(badge(m)); if (!bare) d.appendChild(top);   /* v15: the fold's line is the header */
+    var full = String(m.cmd || m.content || ''), run = m.status === 'running', shown = run && full.length > 160 ? full.slice(0, 160) + ' …' : full;   /* v17 */
+    var cs = el('span', 'ht-cmd', '$ ' + shown); if (shown !== full) cs.title = full;
+    top.appendChild(cs); top.appendChild(badge(m)); if (!bare) d.appendChild(top);
+    if (run && inst && inst.stop) { var sb = el('button', 'ht-act ht-stop', '⏹ Stop it'); sb.type = 'button'; sb.setAttribute('aria-label', 'Stop the running command');
+      sb.onclick = function () { sb.textContent = '⏹ Stopping…'; inst.stop(); }; top.appendChild(sb); }   /* v15: the fold's line is the header */
     var pre = el('pre', 'ht-copyable'); pre.textContent = m.out || '(no output)'; pre.title = 'Tap to copy';
     pre.onclick = function () { if (!String(window.getSelection())) copyText(m.out || ''); }; d.appendChild(pre);
     var row = el('div', 'ht-row');
@@ -319,7 +330,8 @@
       return new Promise(function (res) {
         (function tick() {
           call('GET', 'peek?rid=' + encodeURIComponent(rid)).then(function (m) {
-            if (m.status === 'running') { if (m.out !== lastOut) { lastOut = m.out; lastT = Date.now(); } m.quiet = Math.round((Date.now() - lastT) / 1000); }   /* v16 */
+            if (m.status === 'running') { if (m.out !== lastOut) { lastOut = m.out; lastT = Date.now(); } if (m.quiet == null) m.quiet = Math.round((Date.now() - lastT) / 1000); }   /* v16; v17: the server's count wins */
+            if (m.status !== 'running' && m.stopped && !stopT) toast('⏱ Hermes stopped it — it was never going to finish');
             showRun(m);
             if (m.status !== 'running') { if (stopT) { m.stopped = why; toast('⏱ Stopped: ' + why); } res(m); return; }
             var now = Date.now();
@@ -475,6 +487,7 @@
       }).catch(function () {});
     }
     var api = {
+      stop: function () { call('POST', 'keys', { key: 'ctrl-c' }).then(function () { setTimeout(function () { if (live) call('POST', 'keys', { key: 'ctrl-d' }).catch(function () {}); }, 4000); }).catch(say); },   /* v17 */
       load: load, run: function (c, conf) { return runCmd(c, conf, true); }, runAll: runAll, askInstead: askInstead, aiName: o.aiName || 'the AI',
       paths: function (ps) { return call('POST', 'paths', { paths: ps }).then(function (d) { return d.rows || []; }); },
       on: function () { if (!on) tog.click(); }, off: function () { if (on) tog.click(); }, isOn: function () { return on; },
