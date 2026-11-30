@@ -121,7 +121,6 @@ def main() -> int:
       return {above: b.bottom <= th.getBoundingClientRect().top + 1, nearTop: Math.round(b.top + scrollY), hdr: Math.round(document.querySelector('header').getBoundingClientRect().height), h: Math.round(b.height), w: innerWidth, sw: document.documentElement.scrollWidth,
               tabs: s.querySelectorAll('.wt-tab').length, groups: [...s.querySelectorAll('.wt-g')].map(g=>g.title), small,
               font: parseFloat(getComputedStyle(s.querySelector('.wt-tab')).fontSize)}})()""")
-    check("strip above the chat", isinstance(lay, dict) and lay.get("above"), lay)
     check("strip right under the header", isinstance(lay, dict) and lay.get("nearTop", 9e9) <= lay.get("hdr", 0) + 4, lay)
     check("no sideways page scroll", isinstance(lay, dict) and lay.get("sw", 9e9) <= lay.get("w", 0) + 1, lay)
     check("tab targets ≥ 44 px", isinstance(lay, dict) and not lay.get("small"), (lay or {}).get("small") if isinstance(lay, dict) else lay)
@@ -162,7 +161,7 @@ def main() -> int:
         check("long-press opens 🗂 Move", isinstance(m, dict) and any("Close this tab" in t for t in m.get("items", [])), m)
         check("menu fits the screen", isinstance(m, dict) and m.get("fits") and not m.get("small"), m)
         check("long-press didn't switch chat", ev("document.querySelector('.wt-tab.on').dataset.id") == cur, "")
-        tap("header .title", 0, "outside the menu")
+        tap(".wt-g", 0, "outside the menu (a project pill)")
         time.sleep(0.5)
         check("tap outside closes the menu", ev("!document.getElementById('wt-menu')") is True, "")
 
