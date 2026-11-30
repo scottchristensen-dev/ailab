@@ -128,7 +128,7 @@
   body.chatonly main { grid-template-columns: 1fr !important; }
   body.chatonly footer .in { padding-right: 0 !important; max-width: 760px !important; }
   #chatonly[aria-pressed="true"] { background: var(--calm); outline: 1px solid var(--accent); }
-  .ready.mini #readymiss, .ready.mini #gates, .ready.mini #pfl { display: none !important; }
+  .ready.mini #readygoals, .ready.mini #readymiss, .ready.mini #gates, .ready.mini #pfl { display: none !important; }
   .ready.mini .bar { height: 6px; }
   .ready.mini { flex-wrap: nowrap; }
   .ready.mini .btn.go { min-height: 40px; padding: 6px 10px; }
@@ -554,6 +554,7 @@
     <div class="ready" id="ready" hidden>
       <div class="meter2"><span class="lbl" id="readylbl"></span><div class="bar" id="readybar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         <span class="note" id="readymiss"></span>
+        <span class="note goals" id="readygoals" hidden></span>
         <div class="gates" id="gates" aria-label="Plan gates"></div>
         <details class="pfl" id="pfl" hidden><summary id="pflsum"></summary><div id="pflrows"></div></details></div>
       <button class="btn pri go" id="gobuild" type="button" title="Write the build prompt and start Claude Code on its own branch">🚀 Build it</button>
@@ -842,6 +843,13 @@
       b.onclick = () => open('✏ The preview is wrong — ', 'What should it look like instead?'); row.appendChild(b); }
     const b2 = el('button', 'btn', '↩ Wrong direction'); b2.type = 'button'; b2.title = 'Stop this plan and say where to go instead';
     b2.onclick = () => open('↩ Wrong direction — stop this plan. ', 'What do you want instead?'); row.appendChild(b2);
+    /* 🎯 2026-11-30: goals + one tap toward the next step ("keep me moving toward whichever goals get established") */
+    const goals = (chat && chat.goals) || [];
+    if (goals.length) { const n = el('button', 'btn', '➡ Next step'); n.type = 'button'; n.title = 'One small, concrete step toward: ' + goals[0];
+      n.onclick = () => { w.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send('➡ What is the one next step toward: ' + goals[0] + '? Keep it small and creative — no terminal pasting.'); };
+      row.appendChild(n); }
+    const gb = el('button', 'btn', goals.length ? '🎯 Add goal' : '🎯 Set goal'); gb.type = 'button'; gb.title = 'Pin a goal — it stays on the build strip and steers every answer';
+    gb.onclick = () => open('🎯 Goal: ', 'What are we working toward?'); row.appendChild(gb);
     form.append(inp, go); w.append(row, form); return w;
   }
   function visEl(v, big, key) {
@@ -1529,6 +1537,8 @@
     const bar = $('readybar'); bar.className = 'bar c-' + color;
     bar.querySelector('i').style.width = (g ? Math.max(pct, 20 * g.green) : pct) + '%'; bar.setAttribute('aria-valuenow', pct);
     $('readymiss').textContent = r ? (r.missing ? '⏳ Still missing: ' + r.missing : '✅ Plan complete') : '';
+    const goals = (chat && chat.goals) || [];                         /* 🎯 2026-11-30: his goals stay in sight */
+    $('readygoals').hidden = !goals.length; $('readygoals').textContent = goals.length ? '🎯 ' + goals.join(' · ') : '';
     const gb = $('gates'); gb.innerHTML = '';
     for (const x of (g ? g.rows : [])) { const c = el('span', 'gate ' + x.state, `${GICON[x.state] || '⚪'} ${GSHORT[x.id] || x.label}`);
       c.title = `${x.label} — ${x.state === 'ok' ? 'agreed' : x.state === 'part' ? 'partly agreed' : 'not settled yet'}`;
