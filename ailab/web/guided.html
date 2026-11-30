@@ -302,6 +302,8 @@
   .look summary .ok { color: var(--ok); font-weight: 700; } .look summary .no { color: var(--bad); font-weight: 700; }
   .look pre { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; font-size: .9rem; }
   .msg.looked { border-style: dashed; background: none; }
+  .msg.paste { margin-left: 6%; background: var(--panel2); } .msg.paste summary { cursor: pointer; min-height: 38px; display: flex; align-items: center; overflow-wrap: anywhere; }
+  .msg.paste pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; max-height: 40vh; overflow: auto; margin: 6px 0 0; }
   .loopc { margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; background: var(--panel2); }
   .loopc ul { margin: 0; padding-left: 20px; } .loopc li { overflow-wrap: anywhere; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem; }
   .loopc .lq { font-weight: 600; } .loopc .lk, .loopc .lw { color: var(--dim); }
@@ -762,6 +764,10 @@
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
       if (m.role === 'assistant' && m === lastA && TM && !m.looked) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
+      else if (m.role === 'user' && /^[\w.-]+@[\w.-]+:[^\n]*\$ /m.test(m.content || '')) {       /* ⌨️ 2026-11-30: pasted terminal output = a folded mono block, not a wall of chat text */
+        d.classList.add('paste'); const ls = String(m.content).split('\n').filter(x => x.trim()), dt = el('details'), pre = el('pre');
+        dt.appendChild(el('summary', '', '⌨️ You pasted terminal output · ' + ls.length + ' lines — ' + (ls.filter(x => !/^[\w.-]+@[\w.-]+:/.test(x)).pop() || '').slice(0, 90)));
+        pre.textContent = m.content; dt.appendChild(pre); d.appendChild(dt); }
       else if (m.role !== 'assistant') d.appendChild(document.createTextNode(m.content || ''));   /* replies are already drawn above — no raw repeat */
       if (m.files && m.files.length) { const row = el('div', 'fthumbs'); m.files.forEach(f => row.appendChild(thumbEl(f))); d.appendChild(row);
         d.appendChild(el('span', 'files', m.files.map(f => `${f.state === 'done' ? '📎' : '⚠'} ${f.name}`).join(' · '))); }
