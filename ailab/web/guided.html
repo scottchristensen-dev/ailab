@@ -406,13 +406,42 @@
   .bfrow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
   .bfrow input[type=checkbox] { width: 24px; height: 24px; }
   .bfrow .old { font-size: .8rem; color: var(--dim); }
+  /* 📍 header picture · 👁 preview frame · 📐 resizable sections (Scott 2026-11-30: "give my screen sections the ability to
+     expand and move to the sizing I desire at any given moment") — drag a divider, double-click it to reset; sizes are kept */
+  .hereimg { width: 34px; height: 34px; border-radius: 8px; object-fit: contain; background: #fff; vertical-align: middle; margin-left: 8px; }
+  .hereimg[hidden] { display: none; }
+  .vis .pvwrap { resize: both; overflow: hidden; width: 100%; max-width: 380px; height: 372px; min-width: 240px; min-height: 160px; margin: 0 auto; border: 6px solid #000; border-radius: 22px; background: #0d1520; }
+  .vis .pvwrap.wide { max-width: none; width: min(940px, 100%); height: 472px; border-width: 3px; border-radius: 12px; }
+  .vis .pvwrap iframe, .vis .pvwrap iframe.wide { width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0; margin: 0; }
+  .msg pre, .look pre { resize: vertical; }
+  @media (min-width: 900px) {
+    #cs-side { width: var(--w-side, 260px) !important; } body.cs-push { margin-left: var(--w-side, 260px) !important; }
+    body.cs-push footer { left: var(--w-side, 260px) !important; }
+  }
+  @media (min-width: 1000px) {
+    :root { --w-right: 300px; }
+    main { grid-template-columns: minmax(0, 1fr) var(--w-right); }
+    footer .in { padding-right: calc(var(--w-right) + 40px); }
+    body.chatonly main { max-width: var(--w-chat, 1500px); }
+    body.chatonly footer .in { max-width: var(--w-chat, 1500px) !important; }
+    .ht-runbox { max-height: var(--h-term, 34vh) !important; }
+    .ht-runbox .ht-b pre, .ht-runbox .ht-run pre { max-height: calc(var(--h-term, 34vh) - 70px) !important; }
+    footer .row textarea { min-height: var(--h-box, 40px); max-height: max(30vh, var(--h-box, 0px)); }
+  }
+  @media (min-width: 1700px) { :root { --w-right: 360px; } }
+  .rz { position: fixed; z-index: 7; touch-action: none; display: none; }
+  .rz::after { content: ""; position: absolute; inset: 0; margin: auto; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .12s; }
+  .rz:hover::after, .rz.drag::after { opacity: .9; }
+  .rz.v { top: 56px; bottom: 0; width: 10px; cursor: col-resize; } .rz.v::after { width: 4px; height: 72px; }
+  .rz.h { height: 10px; cursor: row-resize; } .rz.h::after { height: 4px; width: 72px; }
+  @media (min-width: 1000px) { .rz.on { display: block; } }
 </style>
 </head>
 <body>
 <header>
   <a class="ib" href="/" title="Back to the Lab" aria-label="Back to the Lab">←</a>
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
-  <span class="title"><span class="tname">🧭 Guided</span> <span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span><span id="herechip" class="herechip" hidden></span></span>
+  <span class="title"><span class="tname">🧭 Guided</span> <img id="hereimg" class="hereimg" alt="" hidden><span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span><span id="herechip" class="herechip" hidden></span></span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
   <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <a class="ib" href="/projects" title="🗂 Projects — every project, where you stopped, what's left" aria-label="Projects" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🗂</a>
@@ -556,7 +585,7 @@
   </div>
 </dialog>
 <script src="/term-mode.js?v=15"></script>
-<script src="/chat-sidebar.js?v=12"></script>
+<script src="/chat-sidebar.js?v=13"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -790,6 +819,8 @@
     const open = (l, ph) => { lead = l; inp.placeholder = ph; form.hidden = false; inp.focus(); };
     const fire = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } w.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(lead + v); };
     go.onclick = fire; inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fire(); } });
+    const pb = el('button', 'btn', hasPreview ? '👁 Redraw preview' : '👁 Show preview'); pb.type = 'button'; pb.title = 'Draw what the finished screen will look like';
+    pb.onclick = () => { w.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send('👁 Show me the preview of the finished screen.'); }; row.appendChild(pb);
     if (hasPreview) { const b = el('button', 'btn', '✏ Preview is wrong'); b.type = 'button'; b.title = 'Say what should look different — it redraws before anything is built';
       b.onclick = () => open('✏ The preview is wrong — ', 'What should it look like instead?'); row.appendChild(b); }
     const b2 = el('button', 'btn', '↩ Wrong direction'); b2.type = 'button'; b2.title = 'Stop this plan and say where to go instead';
@@ -801,6 +832,7 @@
     if (key != null) { if (visDrawn.has(key)) box.classList.add('still'); else visDrawn.add(key); }
     const h = el('h3', '', (v.kind === 'mockup' ? '👁 When it\u2019s built: ' : '🗺 ') + (v.title || 'The plan'));
     if (v.by === 'gandalf') h.appendChild(el('span', 'by', '✍ drawn on gandalf'));
+    if (v.by === 'hermes') h.appendChild(el('span', 'by', '✍ drawn from your plan'));
     box.appendChild(h);
     if (v.kind === 'mockup') {
       const f = document.createElement('iframe');
@@ -808,7 +840,7 @@
       f.setAttribute('referrerpolicy', 'no-referrer');
       f.title = 'Preview: ' + (v.title || ''); f.srcdoc = MOCK_HEAD + (v.html || '');
       if (/(?:^|[;"\s])(?:min-|max-)?width\s*:\s*(?:[6-9]\d\d|\d{4,})px/i.test(v.html || '')) f.className = 'wide';   /* a desktop page, not a phone */
-      box.appendChild(f);
+      const pw = el('div', 'pvwrap' + (f.className === 'wide' ? ' wide' : '')); pw.title = 'Drag the corner to resize'; pw.appendChild(f); box.appendChild(pw);
     } else {
       let k = 0;
       (v.rows || []).forEach((row, r) => {
@@ -1375,10 +1407,13 @@
   function drawHere() {
     const h = $('herechip'); if (!h) return;
     const k = chat ? chatFacts() : { title: '', thread: '', first: '' };
-    if (!k.title && !k.thread) { h.hidden = true; return; }
+    if (!k.title && !k.thread) { h.hidden = true; if ($('hereimg')) $('hereimg').hidden = true; return; }
     const ok = nameFits(k);
+    const pl = (chat && chat.place) || {}, im = $('hereimg');                       /* 📍 the (sub-)project's picture, e.g. his logo */
+    if (im) { if (pl.pic) { const src = '/api/guided/' + pl.pic; if (im.getAttribute('src') !== src) im.src = src; im.hidden = false; im.title = pl.label || ''; im.onerror = () => { im.hidden = true; }; } else im.hidden = true; }
+    const sub = pl.sid && pl.label ? pl.label.split(' ▸ ').slice(1).join(' ▸ ') : '';
     h.hidden = false; h.className = 'herechip' + (ok ? '' : ' odd');
-    h.textContent = '▸ ' + (k.title || 'unnamed') + (k.thread && k.thread.toLowerCase() !== k.title.toLowerCase() ? ' · 🧵 ' + k.thread : '') + (ok ? '' : '  ⚠ name doesn\u2019t match');
+    h.textContent = '▸ ' + (sub && !(k.title || '').toLowerCase().includes(sub.toLowerCase()) ? sub + ' ▸ ' : '') + (k.title || 'unnamed') + (k.thread && k.thread.toLowerCase() !== k.title.toLowerCase() ? ' · 🧵 ' + k.thread : '') + (ok ? '' : '  ⚠ name doesn\u2019t match');
     h.title = (ok ? '' : 'This chat is named "' + k.title + '" but it ' + (k.thread ? 'continues the "' + k.thread + '" thread' : 'started with: "' + k.first.slice(0, 120) + '"') + '. Tap to rename. ') + 'Tap to edit the name.';
     h.onclick = async () => { if (chat && chat.session && await sessionSheet('', chat.session)) { drawThread(); drawHere(); } };
   }
@@ -1885,6 +1920,53 @@
     mo.observe(el, {childList: true, subtree: true, characterData: true}); setTimeout(function(){ mo.disconnect(); }, 12000); }
   var mo = new MutationObserver(function(){ clearTimeout(t); t = setTimeout(letGo, 400); });
   mo.observe(el, {childList: true, subtree: true, characterData: true}); setTimeout(function(){ letGo(true); }, 20000); }); })();
+</script>
+<script>
+/* 📐 resizable sections (2026-11-30): sessions list · side panel · chat width (💬 chat-only) · message box / ⌨️ results.
+   Drag the divider; double-click = back to normal. Kept in localStorage per browser. Desktop (≥1000 px) only. */
+(function () {
+  var K = 'ailab.guided.sizes', S = {}, R = document.documentElement;
+  try { S = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) {}
+  var VARS = { side: '--w-side', right: '--w-right', chat: '--w-chat', term: '--h-term', box: '--h-box' };
+  function apply() { Object.keys(VARS).forEach(function (n) { if (S[n]) R.style.setProperty(VARS[n], S[n] + 'px'); else R.style.removeProperty(VARS[n]); }); }
+  function save() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+  function mk(cls, what) { var d = document.createElement('div'); d.className = 'rz ' + cls; d.title = what + ' — drag to resize · double-click to reset'; d.setAttribute('role', 'separator'); document.body.appendChild(d); return d; }
+  var H = { side: mk('v', 'Sessions list'), right: mk('v', 'Side panel'), chat: mk('v', 'Chat width'), foot: mk('h', 'Message box / terminal results') };
+  function q(s) { return document.querySelector(s); }
+  function termOn() { return R.classList.contains('ht-term-on'); }
+  function place() {
+    var co = document.body.classList.contains('chatonly');
+    var sd = document.getElementById('cs-side'), sr = sd && document.body.classList.contains('cs-push') ? sd.getBoundingClientRect() : null;
+    H.side.classList.toggle('on', !!sr && sr.width > 0); if (sr) H.side.style.left = (sr.right - 5) + 'px';
+    var sp = q('main .side'), pr = sp && !co && sp.offsetParent ? sp.getBoundingClientRect() : null;
+    H.right.classList.toggle('on', !!pr && pr.width > 0); if (pr) H.right.style.left = (pr.left - 15) + 'px';
+    var mn = q('main'), mr = mn ? mn.getBoundingClientRect() : null;
+    H.chat.classList.toggle('on', co && !!mr); if (mr) H.chat.style.left = (mr.right - 5) + 'px';
+    var ft = q('footer'), fr = ft ? ft.getBoundingClientRect() : null;
+    H.foot.classList.toggle('on', !!fr); if (fr) { H.foot.style.top = (fr.top - 5) + 'px'; H.foot.style.left = fr.left + 'px'; H.foot.style.width = fr.width + 'px'; }
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function drag(h, name, start, calc) {
+    h.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); try { h.setPointerCapture(e.pointerId); } catch (x) {} h.classList.add('drag');
+      var n = typeof name === 'function' ? name() : name, x0 = e.clientX, y0 = e.clientY, s0 = start(n);
+      function mv(ev) { S[n] = Math.round(calc(s0, ev.clientX - x0, ev.clientY - y0)); apply(); place(); }
+      function up() { h.classList.remove('drag'); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); save(); place(); }
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('dblclick', function () { var n = typeof name === 'function' ? name() : name; delete S[n]; apply(); save(); place(); });
+  }
+  drag(H.side, 'side', function () { return document.getElementById('cs-side').getBoundingClientRect().width; }, function (s, dx) { return clamp(s + dx, 180, Math.min(700, innerWidth * 0.45)); });
+  drag(H.right, 'right', function () { return q('main .side').getBoundingClientRect().width; }, function (s, dx) { return clamp(s - dx, 220, Math.min(1000, innerWidth * 0.55)); });
+  drag(H.chat, 'chat', function () { return q('main').getBoundingClientRect().width; }, function (s, dx) { return clamp(s + 2 * dx, 600, 5000); });
+  drag(H.foot, function () { return termOn() ? 'term' : 'box'; },
+    function (n) { var e = n === 'term' ? q('.ht-runbox') : document.getElementById('box'); var hgt = e ? e.getBoundingClientRect().height : 0; return hgt || (n === 'term' ? innerHeight * 0.34 : 40); },
+    function (s, dx, dy) { return clamp(s - dy, 40, innerHeight * 0.8); });
+  apply(); place();
+  addEventListener('resize', place);
+  try { var ro = new ResizeObserver(place); ['footer', 'main', 'header'].forEach(function (s) { var e = q(s); if (e) ro.observe(e); }); } catch (e) {}
+  setInterval(place, 1500);                                   /* the sidebar / 💬 chat-only / ⌨️ mode change the layout without a resize */
+})();
 </script>
 </body>
 </html>
