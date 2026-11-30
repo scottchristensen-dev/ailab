@@ -41,7 +41,7 @@ def wait_for_phone() -> bool:
 
 def xy(sel: str, i: int = 0):
     q = f"document.querySelectorAll({json.dumps(sel)})[{i}]"
-    ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'nearest',inline:'nearest',behavior:'instant'}}); return 1}})()")
+    ev(f"(()=>{{const e={q}; if(e) e.scrollIntoView({{block:'center',inline:'nearest',behavior:'instant'}}); return 1}})()")
     time.sleep(0.6)
     r = ev(f"(()=>{{const e={q}; if(!e) return null; const b=e.getBoundingClientRect(); return [b.x,b.y,b.width,b.height,devicePixelRatio]}})()")
     if not isinstance(r, list):
@@ -85,8 +85,8 @@ def main() -> int:
     time.sleep(3)
     if not check("Guided open", wait_for("location.pathname==='/guided' && !!document.getElementById('box')", 30), ev("location.href")):
         return GT.report()
-    if not check("work-tabs.js loaded (Lab restarted)", wait_for("!!window.WorkTabs && !!window.WTABS", 15),
-                 "no — run: systemctl --user restart ailab"):
+    if not check("work-tabs.js loaded", wait_for("!!window.WorkTabs && !!window.WTABS", 15) or (print("   → systemctl --user restart ailab"), False)[1],
+                 ""):
         return GT.report()
 
     # 3 real Lab chats as open tabs (two projects if there are), the strip needs 2+
@@ -118,10 +118,11 @@ def main() -> int:
 
     lay = ev("""(()=>{const s=document.getElementById('wt-strip'), th=document.getElementById('thread'), b=s.getBoundingClientRect();
       const small=[...s.querySelectorAll('.wt-tab,.wt-x')].filter(e=>{const r=e.getBoundingClientRect();return r.height<44||r.width<44}).map(e=>e.className+':'+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height));
-      return {above: b.bottom <= th.getBoundingClientRect().top + 1, h: Math.round(b.height), w: innerWidth, sw: document.documentElement.scrollWidth,
+      return {above: b.bottom <= th.getBoundingClientRect().top + 1, nearTop: Math.round(b.top + scrollY), hdr: Math.round(document.querySelector('header').getBoundingClientRect().height), h: Math.round(b.height), w: innerWidth, sw: document.documentElement.scrollWidth,
               tabs: s.querySelectorAll('.wt-tab').length, groups: [...s.querySelectorAll('.wt-g')].map(g=>g.title), small,
               font: parseFloat(getComputedStyle(s.querySelector('.wt-tab')).fontSize)}})()""")
     check("strip above the chat", isinstance(lay, dict) and lay.get("above"), lay)
+    check("strip right under the header", isinstance(lay, dict) and lay.get("nearTop", 9e9) <= lay.get("hdr", 0) + 4, lay)
     check("no sideways page scroll", isinstance(lay, dict) and lay.get("sw", 9e9) <= lay.get("w", 0) + 1, lay)
     check("tab targets ≥ 44 px", isinstance(lay, dict) and not lay.get("small"), (lay or {}).get("small") if isinstance(lay, dict) else lay)
     check("tab text ≥ 17 px", isinstance(lay, dict) and lay.get("font", 0) >= 17, (lay or {}).get("font") if isinstance(lay, dict) else lay)

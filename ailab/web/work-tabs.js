@@ -5,7 +5,7 @@
  *   WorkTabs.mount({ app, get, post, at, onOpen }) → { reload, close, list }
  *     app   "lab" (🧭 Guided) | "labchat" (🛠 Improve) — its own chats open in place, others by href
  *     get/post  same as ChatSidebar (→ /api/guided/<sub>); "index" gives titles, projects, last change
- *     at    element the strip goes in front of (top of the chat column)
+ *     at    element the strip goes in front of (the page's <main>, right under the header — touch test 2026-11-30)
  *     onOpen(row)  open a same-app chat in place
  * One list for Guided + Improve (localStorage "ailab.worktabs", 8 kept, newest first). Shows with 2+ tabs.
  * W1 × closes the tab only (the chat stays in ☰ / 🧵). A dot = it changed, or is "Waiting on you", since you looked.
@@ -63,12 +63,12 @@
     var s = el("style"); s.id = "wt-css";
     s.textContent =
       "#wt-strip{display:flex;gap:6px;align-items:center;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;" +
-      "padding:4px 2px 6px;margin:0 0 4px;border-bottom:1px solid var(--line);-webkit-overflow-scrolling:touch}" +
+      "padding:6px 10px;margin:0;border-bottom:1px solid var(--line);background:var(--bg);scroll-margin-top:140px;-webkit-overflow-scrolling:touch}" +
       "#wt-strip[hidden]{display:none}" +
       ".wt-g{flex:0 0 auto;font-size:.9rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;border-radius:999px;" +
       "padding:4px 10px;white-space:nowrap;margin-left:4px}" +
       ".wt-g:first-child{margin-left:0}" +
-      ".wt-tab{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:44px;max-width:min(220px,46vw);padding:0 0 0 10px;font-size:.9rem;" +
+      ".wt-tab{flex:0 0 auto;display:flex;align-items:center;gap:4px;min-height:44px;max-width:min(220px,46vw);padding:0 0 0 10px;font-size:max(1rem,17px);" +
       "border:1px solid var(--line);border-left-width:4px;border-radius:10px;background:var(--panel);color:var(--text);" +
       "cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}" +
       ".wt-tab.on{background:var(--panel2);border-top-color:var(--accent);border-right-color:var(--accent);border-bottom-color:var(--accent);font-weight:700}" +
