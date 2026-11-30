@@ -7,6 +7,7 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=13"></script>
+<script src="/work-tabs.js?v=1"></script>
 <script>
   try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -624,6 +625,7 @@ function turnView(c, t, last) {
 }
 function paintChat(c) {
   C.last = c; C.id = c.id; store.set("chat.id", c.id);
+  try { window.WorkTabs && WorkTabs.touch(c.id, "labchat"); } catch (e) {}   /* 🗂 work tabs */
   const fk = s => s ? `${s.project}|${s.area}|${s.mode}` : "";
   if (FB && c.focus && fk(c.focus) !== fk(FB.state)) FB.set(c.focus); if (FB) paintPill(FB.state);     /* 🎯 an opened chat shows its own focus */
   $("picker").hidden = true; $("chatview").hidden = false;
@@ -799,6 +801,10 @@ try {
     onOpen: c => { openChat(c.id); },
     projectHead: proj => ({ onConsolidate: () => $("consolidate") && $("consolidate").click() }),
   });
+} catch (e) {}
+try {                                                /* 🗂 work tabs W1+W2 (2026-11-30): open work at the top of the chat */
+  window.WTABS = WorkTabs.mount({ app: "labchat", get: sub => api("/api/guided/" + sub), post: (sub, body) => api("/api/guided/" + sub, body),
+    at: $("chatcard").firstElementChild, onOpen: c => { openChat(c.id); } });
 } catch (e) {}
 api("/api/brains").then(r => { if (r.ok) { C.cat = r; paintPicker(); } else say("⚠️ " + (r.message || "brains")); if (C.id) openChat(C.id, true); else if (ASK) { showPicker(); $("msgin").value = ASK; } else loadChats(); });
 
