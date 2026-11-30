@@ -243,6 +243,18 @@
     main { grid-template-columns: minmax(0, 1fr) 360px; }
     footer .in { padding-right: 400px; }
   }
+  /* 🔎 2026-11-30 (Scott, 2544 px screen: "words easier to read, the space made more use of") — type grows with the screen;
+     chat-only mode gets one readable centred column and the composer / ⌨️ results line up with it instead of a 760 px strip */
+  @media (min-width: 1000px) { :root { font-size: 19px; } }
+  @media (min-width: 1900px) { :root { font-size: 21px; } }
+  @media (min-width: 1000px) {
+    body.chatonly main { max-width: 1500px; margin: 0 auto; }
+    body.chatonly footer .in { max-width: 1500px !important; padding: 0 20px !important; }
+    .msg, .askc { line-height: 1.55; }
+    .msg.assistant, .askc { margin-right: 0; }
+    .note, .askc .by, .askc .opt .why, .msg .who { font-size: .95rem; }
+    .msg pre { font-size: .95rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  }
 
   /* 📱 phone (< 1000 px): touch-first — 44 px targets, project pill beats the page name, chat closer to the top */
   @media (max-width: 999px) {
