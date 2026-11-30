@@ -298,6 +298,10 @@
   .look summary .ok { color: var(--ok); font-weight: 700; } .look summary .no { color: var(--bad); font-weight: 700; }
   .look pre { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; font-size: .9rem; }
   .msg.looked { border-style: dashed; background: none; }
+  .loopc { margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; background: var(--panel2); }
+  .loopc ul { margin: 0; padding-left: 20px; } .loopc li { overflow-wrap: anywhere; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem; }
+  .loopc .lq { font-weight: 600; } .loopc .lk, .loopc .lw { color: var(--dim); }
+  .loopc .lrow { display: flex; gap: 8px; flex-wrap: wrap; } .loopc .lrow .btn { min-height: 44px; }
   .steer { margin-top: 8px; display: grid; gap: 6px; }
   .steer .srow, .steer .sform { display: flex; gap: 6px; flex-wrap: wrap; }
   .steer .srow .btn { background: transparent; border-style: dashed; color: var(--dim); }
@@ -720,6 +724,7 @@
         if (pv) d.appendChild(visEl(m.visual, false, m.ts));
         if (m.looked) d.classList.add('looked');
         foldWords(d, m.content || '', pv);
+        if (m.loop) d.appendChild(loopCard(m, m === lastA && !(chat && chat.busy)));        /* 🔁 it circled → you pick */
         if (m === lastA && !(chat && chat.busy)) d.appendChild(steerRow(pv));                                     /* 📖 short words, the rest folded */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
       if (m.role === 'assistant' && m === lastA && TM && !m.looked) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
@@ -745,6 +750,28 @@
   let stagePick = -1, stageSeen = 0, stageSig = '';
   const visDrawn = new Set();
   const isPreview = v => !!v && v.kind === 'mockup';
+  /* 🔁 loop breaker (Scott 2026-11-30, choice 3): the AI circled twice → it stops; nothing switches or spends until he taps */
+  function loopCard(m, live) {
+    const c = el('div', 'loopc'), L = m.loop || {};
+    c.appendChild(el('div', 'lw', 'Why: ' + (L.why || 'it repeated itself') + '.'));
+    if ((L.known || []).length) { c.appendChild(el('div', 'lk', 'What it already knows:'));
+      const ul = el('ul'); L.known.forEach(x => ul.appendChild(el('li', '', x))); c.appendChild(ul); }
+    if (!live) return c;
+    c.appendChild(el('div', 'lq', 'Switch model for the next answer?'));
+    const row = el('div', 'lrow'), GO = '🔁 Decide from what you already know and take the next step.';
+    for (const t of tiers) {
+      if (!t.model || t.tier === (chat && chat.tier)) continue;
+      const b = el('button', 'btn pri', `${t.icon} ${t.label}`); b.type = 'button'; b.title = (t.say || '') + (t.model ? ' — ' + t.model : '');
+      b.onclick = async () => { c.querySelectorAll('button').forEach(x => { x.disabled = true; });
+        try { setChat(await api('POST', 'tier', { id: chat.id, tier: t.tier })); drawTiers(); await send(GO); } catch (e) { oops(e); } };
+      row.appendChild(b);
+    }
+    const same = el('button', 'btn', '↻ Same model, try once more'); same.type = 'button';
+    same.onclick = () => { c.querySelectorAll('button').forEach(x => { x.disabled = true; }); send(GO); };
+    row.appendChild(same); c.appendChild(row);
+    c.appendChild(el('div', 'note', 'A stronger model costs more per answer; it stays inside that tier\u2019s monthly cap.'));
+    return c;
+  }
   /* 🔎 a read-only check Hermes ran on its own (forge/chat/autolook.py) — one line, tap to see what it printed */
   function lookEl(m) {
     const d = el('details', 'look'), s = el('summary');
