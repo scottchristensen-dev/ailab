@@ -71,4 +71,27 @@ out.menu_items = m.all("x").length === 0 && m.children.map(c => c.textContent).s
 m.children.find(c => /hermes/.test(c.textContent)).onclick();
 out.move_post = calls.filter(c => c.startsWith("POST")).join(" | ");
 out.cap8 = (() => { for (let i = 0; i < 12; i++) W.touch("x" + i, "lab"); return W._t.list().length; })();
+// 📚 W3 tab sets
+LS["ailab.worktabs"] = JSON.stringify([{ id: "a", store: "lab", seen: T }, { id: "b", store: "lab", seen: T }, { id: "c", store: "labchat", seen: T }]);
+api.reload();
+out.sets_btn = strip.all("wt-sets").length === 1 && strip.children[strip.children.length - 1]._cls.has("wt-sets");
+out.saved = W._t.saveSet("Hermes morning") === "Hermes morning" && W._t.sets().length === 1 && W._t.sets()[0].tabs.length === 3;
+W._t.saveSet("hermes MORNING");                                  // same name (any case) replaces
+out.replace_same_name = W._t.sets().length === 1 && W._t.sets()[0].name === "hermes MORNING";
+W._t.saveSet("   ");
+out.blank_ignored = W._t.sets().length === 1;
+LS["ailab.worktabs"] = JSON.stringify([{ id: "d", store: "lab", seen: T }]);    // one chat open → strip = 📚 only
+api.reload();
+out.single_shows_sets = strip.hidden === false && strip.children.length === 1 && strip.children[0]._cls.has("wt-sets");
+log.length = 0;
+out.open_set = W._t.openSet("hermes MORNING") && W._t.list().map(x => x.id).join("") === "abc" && log[0] === "open a";
+// menu: save + open + forget entries
+strip.all("wt-sets")[0].onclick();
+const sm = document.getElementById("wt-menu");
+out.sets_menu = sm.children.map(c => c.textContent);
+sm.remove();
+W._t.forgetSet("hermes MORNING");
+out.forgot = W._t.sets().length === 0;
+LS["ailab.worktabs"] = JSON.stringify([{ id: "d", store: "lab", seen: T }]); api.reload();
+out.no_sets_single_hidden = strip.hidden === true;
 console.log(JSON.stringify(out));
