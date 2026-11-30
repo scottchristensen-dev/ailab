@@ -230,10 +230,14 @@ def _safe_target(t: Path) -> Path:
     return t
 
 
+DELETE_WORD = "delete"                                             # 🗑 delete cards ask for the word that says what happens
+
+
 def apply(aid: str, sha: str, confirm: str) -> dict:
-    if str(confirm or "").strip().lower() != APPLY_WORD:
-        raise ReviewError(f'Type "{APPLY_WORD}" to write the file.', "confirm", "✋")
     item = next((r for r in agent.approvals("waiting") if r["id"] == aid), None)
+    word = DELETE_WORD if (item or {}).get("kind") == "delete" else APPLY_WORD
+    if str(confirm or "").strip().lower() != word:
+        raise ReviewError(f'Type "{word}" to ' + ("move it to the trash." if word == DELETE_WORD else "write the file."), "confirm", "✋")
     if not item:
         raise ReviewError("That item isn't waiting any more.", "state", "📋")
     text = _content(aid).read_text()

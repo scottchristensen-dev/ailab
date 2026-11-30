@@ -2644,7 +2644,8 @@ function startView() {
   function paintChanges() {
     const kept = store.get(keptKey, []), rows = [], codeRows = [];
     held.forEach(x => {
-      const cf = h("input", { type: "text", "aria-label": "Type apply", placeholder: "type apply" }), note = h("span", { class: "note" });
+      const word = x.kind === "delete" ? "delete" : "apply";     /* 🗑 delete cards: type "delete" (2026-11-29) */
+      const cf = h("input", { type: "text", "aria-label": "Type " + word, placeholder: "type " + word }), note = h("span", { class: "note" });
       const want = yoursWanted(), mine = want && want.id === x.id;
       let okB, noB;
       const card = heldCard(x, cf,
@@ -2658,7 +2659,7 @@ function startView() {
         } }, "✗ Reject"), note);
       /* 👉 the glow walks him through it: a link to Reject → ✗ glows; otherwise the box glows, then ✅ once it says apply */
       if (mine && want.what === "reject") yours(true, noB);
-      else if (!want || mine) { yours(true, cf); cf.addEventListener("input", () => { const ok = cf.value.trim().toLowerCase() === "apply"; yours(!ok, cf); yours(ok, okB); }); }
+      else if (!want || mine) { yours(true, cf); cf.addEventListener("input", () => { const ok = cf.value.trim().toLowerCase() === word; yours(!ok, cf); yours(ok, okB); }); }
       if (mine && !window.__yoursScrolled) { window.__yoursScrolled = 1;      /* once per open; again as the pictures load */
         [300, 1500, 4000].forEach(ms => setTimeout(() => { const e = document.querySelector(".yours"); if (e) e.scrollIntoView({ block: "center", behavior: "smooth" }); }, ms)); }
       rows.push(card);
@@ -4184,7 +4185,23 @@ function sourcePicker(p, onAdd) {
   const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true });
   const note = h("span", { class: "note", role: "status" });
   const strip = h("div", { class: "srcstrip", id: "agsrc", hidden: true });
-  const btn = h("button", { class: "btn", type: "button", id: "agsrcbtn", onclick: () => file.click() }, "📥 Source");
+  const btn = h("button", { class: "btn", type: "button", id: "agsrcbtn", onclick: () => file.click(),
+    title: "Pick a picture — or drop pictures and files (PDF, docs, text, sheets) here for this project" }, "📥 Source");
+  /* 📂 A5 drag-in file grants (MASTER P7 M5): drop on 📥 Source — a picture becomes a source as before; any other file is
+     copied into this project's sources/files/, so the Lab reads it here only (one-off, logged). */
+  const takeDrop = async fl => {
+    for (const f of fl) {
+      if (/^image\/(png|jpeg|webp)$/.test(f.type)) { const dt = new DataTransfer(); dt.items.add(f); file.files = dt.files; await file.onchange(); continue; }
+      note.textContent = `📄 Adding ${f.name}…`;
+      const data = await new Promise((ok, bad) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = bad; rd.readAsDataURL(f); }).catch(() => "");
+      let x; try { x = await api("/api/refs/file", { project: p.id, name: f.name, data }); } catch (e) { x = { status: 0 }; }
+      note.textContent = x.ok ? `📄 ${x.name} is in this project (sources/files/) — the Lab can read it here.`
+        : x.status === 404 || x.status === 0 ? "🔄 The Lab needs a restart to take files — then drop it again." : `${x.icon || "⚠️"} ${x.message || "Couldn't add it."}`;
+    }
+  };
+  btn.addEventListener("dragover", e => { e.preventDefault(); btn.classList.add("drop"); });
+  btn.addEventListener("dragleave", () => btn.classList.remove("drop"));
+  btn.addEventListener("drop", e => { e.preventDefault(); btn.classList.remove("drop"); takeDrop([...(e.dataTransfer && e.dataTransfer.files || [])]); });
   let refs = [], pool = [];
   const pic = r => `/preview/${p.id}/${encodeURI(r)}`;
   const ROLE_OPTS = [["start", "🖼 Start from"], ["who", "👤 Who"], ["style", "🎨 Style"], ["scene", "🧱 Scene"], ["auto", "❔ Lab decides"], ["pose", "🦴 Pose"]];

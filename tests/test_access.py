@@ -100,7 +100,9 @@ class Access(unittest.TestCase):
         item = agent.hold_for_approval("scratch", "run1", str(t), "", plain={"what": "d", "where": "n"},
                                        base=__import__("hashlib").sha256(t.read_bytes()).hexdigest(), kind="delete")
         with self._guard(), mock.patch.object(review.config, "load", return_value=self.cfg):
-            r = review.apply(item["id"], __import__("hashlib").sha256(b"").hexdigest(), review.APPLY_WORD)
+            with self.assertRaises(review.ReviewError):            # 2026-11-29: delete cards take "delete", not "apply"
+                review.apply(item["id"], __import__("hashlib").sha256(b"").hexdigest(), review.APPLY_WORD)
+            r = review.apply(item["id"], __import__("hashlib").sha256(b"").hexdigest(), review.DELETE_WORD)
         self.assertTrue(r["deleted"])
         self.assertFalse(t.exists())
         self.assertEqual(Path(r["backup"]).read_text(), "old\n")
