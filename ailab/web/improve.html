@@ -140,6 +140,12 @@
   .md pre { margin: 0; white-space: pre-wrap; background: var(--panel2); border-radius: 8px; padding: 8px; font-size: .75rem; overflow: auto; max-height: 40vh; }
   .md h3 { margin: 0; font-size: 1rem; }
   .choices { display: grid; gap: 6px; }
+  /* 🔎 checks the Lab ran itself + ↩ steer (2026-11-30) */
+  .look { border: 1px dashed var(--line, #3a4656); border-radius: 10px; padding: 4px 10px; margin: 6px 0; }
+  .look summary { min-height: 40px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; cursor: pointer; }
+  .look summary code { overflow-wrap: anywhere; } .look pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; margin: 4px 0 6px; }
+  .steer { margin-top: 8px; display: grid; gap: 6px; } .steer .steerb { background: transparent; border-style: dashed; opacity: .85; justify-self: start; }
+  .steerf { display: flex; gap: 6px; flex-wrap: wrap; } .steerin { flex: 1 1 220px; min-height: 44px; font: inherit; border-radius: 10px; padding: 6px 10px; }
   .choices .btn { text-align: left; }
   .toolstrip { display: flex; gap: 4px; flex-wrap: wrap; }
   .toolstrip span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .75rem; animation: pop .3s ease-out; max-width: 100%; overflow-wrap: anywhere; }
@@ -573,10 +579,19 @@ function turnView(c, t, last) {
     if (tl.length) lab.append(h("div", { class: "toolstrip" }, ...tl.map(x => h("span", { title: x.name }, x.icon + " " + (x.what || "")))));
     if (t.text) lab.append(md(t.text)); lab.append(h("div", { class: "dots", "aria-label": "working" }, h("span"), h("span"), h("span"))); }
   else {
+    (t.looks || []).forEach(x => lab.append(h("details", { class: "look" }, h("summary", {}, h("span", { class: "dim" }, "🔎 Lab checked "),   // 2026-11-30: checks it ran itself
+      h("code", {}, String(x.cmd || "").slice(0, 140)), h("b", {}, x.rc ? " ✗" : " ✓")), h("pre", {}, x.out || "(nothing printed)"))));
     if (t.text) lab.append(md(t.text));
     if (last && t.text && HT && window.HermesTerm) { const tc = HermesTerm.chips(t.text, HT); if (tc) lab.append(tc); }   // ⌨️ T4: tap = into the box · ⚠ path check
     if (t.error) lab.append(h("p", {}, (t.state === "stopped" ? "🛑 " : "⚠️ ") + t.error));
     if (t.state === "stopped" && !t.error) lab.append(h("p", {}, "🛑"));
+    if (last && t.text) {                                   // ↩ 2026-11-30: steer when it is going the wrong way
+      const inp = h("input", { type: "text", placeholder: "What do you want instead?", "aria-label": "What do you want instead", class: "steerin" });
+      const fire = () => { const v = inp.value.trim(); if (!v) return inp.focus(); sendMsg("↩ Wrong direction — stop this plan. " + v); };
+      inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); fire(); } });
+      const form = h("div", { class: "steerf", hidden: "" }, inp, h("button", { type: "button", class: "btn pri", onclick: fire }, "Send"));
+      lab.append(h("div", { class: "steer" }, h("button", { type: "button", class: "btn steerb", title: "Stop this plan and say where to go instead",
+        onclick: () => { form.hidden = false; inp.focus(); } }, "↩ Wrong direction"), form)); }
     const ch = last ? choicesOf(t.text) : [];
     if (ch.length) lab.append(h("div", { class: "choices" }, ...ch.map(([n, label]) => h("button", { type: "button",
       class: "btn" + (/recommended|⭐/i.test(label) ? " pri" : ""), onclick: () => sendMsg(n) }, n + " · " + label.replace(/\*\*/g, "")))));
