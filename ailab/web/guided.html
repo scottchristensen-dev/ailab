@@ -30,7 +30,7 @@
   .ib:hover { background: var(--panel2); }
   /* 2026-11-28: 8 header items overflowed a 393 px phone (☀ at 419 px) and pushed Send off-screen — fit them */
   header { max-width: 100vw; overflow: hidden; }
-  @media (max-width: 480px) { header a.ib[title="Home"] { display: none; }   /* 🗂 b3 M1: ⌂ = same place as ←; room for 🗂 on a 393 px phone */
+  @media (max-width: 480px) { header a.ib[title="Home"] { display: none; } }   /* 2026-11-30 closing } restored — its loss put every rule below inside this phone-only query (desktop showed unstyled) · 🗂 b3 M1: ⌂ = same place as ←; room for 🗂 on a 393 px phone */
   @media (max-width: 480px) { header .ib { min-width: 44px; flex: 0 0 auto; } header .title { display: none !important; } header .title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   main { max-width: 760px; margin: 0 auto; padding: 10px 12px 160px; display: grid; gap: 12px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -1676,13 +1676,19 @@
     document.documentElement.style.scrollPaddingBottom = (h + 12) + 'px';
     document.documentElement.style.scrollPaddingTop = '64px'; }).observe(document.querySelector('footer')); } catch (e) {}
 
+  /* 🧵 2026-11-30 (Scott: "Back in Hardening. Tap Send to pick up" was confusing) — say what Send will do, and warn in ⌨️ mode */
+  function threadHint(name, fresh) {
+    const where = fresh ? 'Opened your “' + name + '” work.' : 'This chat is your “' + name + '” work.';
+    if (TM && TM.isOn && TM.isOn()) return '🧵 ' + where + ' The box is in ⌨️ terminal mode — tap ⌨️ to switch back to chat, then Send asks where things stand.';
+    return '🧵 ' + where + ' A starter question is in the box — tap Send and the AI tells you where things stand and the next step.';
+  }
   async function threadContinue(t) {          /* 🧵 ▶ Continue — sidebar card or a ?thread= link (Hermes home) */
   try { clear(); $('status').textContent = '🧵 Opening ' + t.name + ' — the chat reads its newest handoff first…';
     const r = await api('POST', 'threads/continue', { key: t.key, face: 'lab' });
     store(KEY, r.id); setChat(r.chat); guide = null; drawGuide();
     $('box').value = r.phrase + ' — where are we, and what is the next step?'; meterSoon();
     $('thread').scrollIntoView({ block: 'start' });
-    $('status').textContent = '🧵 ' + t.name + ' is loaded. Tap Send to pick up.';
+    $('status').textContent = threadHint(t.name, true);
     if (window.SIDEBAR) window.SIDEBAR.reload();
   } catch (e) { oops(e); }
   }
@@ -1733,7 +1739,7 @@
             onContinue: threadContinue,
             onReopen: t => {                                 /* 🧵 the chat that already picked this thread up was reopened */
               if (!$('box').value.trim()) { $('box').value = t.phrase + ' — where are we, and what is the next step?'; meterSoon(); }
-              $('status').textContent = '🧵 Back in ' + t.name + '. Tap Send to pick up.';
+              $('status').textContent = threadHint(t.name, false);
             },
             onCheck: t => svOpen(t.name, true),
           },
