@@ -5036,6 +5036,10 @@ function moveSel(key) {
     opts.map(([v, l]) => h("option", { value: v }, l)));
 }
 function wsRow(key, big) {
+  if (key.startsWith("creator:")) {                       /* 🔞 a person's project (Hermes Web Harvest 🗂 People, 2026-11-30) */
+    const id = key.slice(8), hq = (homeUrl() || reachable("http://127.0.0.1:8780/")).replace(/\/+$/, "");
+    return h("div", { class: "wsrow" }, big("👤", id, "Their pages · grab new", () => window.open(`${hq}/harvest?person=${encodeURIComponent(id)}`, "_blank", "noopener")), moveSel(key));
+  }
   const p = wsOf(key); if (!p) return null;
   return h("div", { class: "wsrow" }, big(p.sensitive ? "🔒" : "📁", p.name, null, () => freshStart(p.id)), moveSel(key));
 }
