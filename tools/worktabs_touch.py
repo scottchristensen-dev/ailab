@@ -21,6 +21,25 @@ import guided_touch as GT                            # noqa: E402
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-worktabs"
 ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GT.tap
 WAIT_S = 2 * 3600
+_TOP = [None]
+_raw_top = GT.webview_top
+
+
+def _top() -> int:
+    """The screen dump misses Chrome's WebView now and then (runs 3 + 4, 2026-11-30): retry, then the last good value."""
+    for n in range(4):
+        try:
+            _TOP[0] = _raw_top()
+            return _TOP[0]
+        except RuntimeError:
+            time.sleep(1.5)
+    if _TOP[0] is None:
+        raise RuntimeError("Can't find Chrome's page area on the phone screen")
+    print(f"   (screen dump missed the page — using the last top {_TOP[0]})")
+    return _TOP[0]
+
+
+GT.webview_top = _top                                   # GT.tap uses it too
 
 
 def wait_for_phone() -> bool:
@@ -47,13 +66,7 @@ def xy(sel: str, i: int = 0):
     if not isinstance(r, list):
         return None
     x, y, w, h, dpr = r
-    for n in range(4):                                  # the screen dump misses the WebView now and then (run 3, 2026-11-30)
-        try:
-            top = GT.webview_top(); break
-        except RuntimeError:
-            if n == 3:
-                return None
-            time.sleep(1.5)
+    top = GT.webview_top()
     return round((x + w / 2) * dpr), round(top + (y + h / 2) * dpr), dpr, top
 
 
