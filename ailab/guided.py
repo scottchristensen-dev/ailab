@@ -29,7 +29,7 @@ POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/ap
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
          "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/remake", "make/send", "projects/finishline/tick", "projects/finishline/off",
-         "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
+         "plan/split", "plan/approve", "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
