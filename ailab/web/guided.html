@@ -291,6 +291,19 @@
   .vis .node.hot .n { color: var(--accent-ink); }
   .vis .arr { color: var(--accent); font-size: 1.2rem; }
   .vis .vnote { margin-top: 6px; font-size: .85rem; color: var(--dim); }
+  .vis iframe.wide { max-width: 940px; height: 460px; border-width: 3px; border-radius: 12px; }
+  .look { border: 1px dashed var(--line); border-radius: 10px; padding: 4px 10px; margin-right: 6%; }
+  .look summary { display: flex; gap: 8px; align-items: center; min-height: 38px; cursor: pointer; flex-wrap: wrap; font-size: .95rem; }
+  .look summary .lk { color: var(--dim); } .look summary code { font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .look summary .ok { color: var(--ok); font-weight: 700; } .look summary .no { color: var(--bad); font-weight: 700; }
+  .look pre { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; font-size: .9rem; }
+  .msg.looked { border-style: dashed; background: none; }
+  .steer { margin-top: 8px; display: grid; gap: 6px; }
+  .steer .srow, .steer .sform { display: flex; gap: 6px; flex-wrap: wrap; }
+  .steer .srow .btn { background: transparent; border-style: dashed; color: var(--dim); }
+  .steer .sform[hidden] { display: none; }
+  .steer .sform input { flex: 1 1 220px; min-height: 40px; background: var(--panel2); color: var(--text); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px; font: inherit; }
+  @media (max-width: 999px) { .steer .btn, .steer .sform input, .look summary { min-height: 44px; } }
   .vis iframe { display: block; width: 100%; max-width: 380px; height: 360px; margin: 0 auto; border: 6px solid #000; border-radius: 22px; background: #0d1520; pointer-events: none; }
   details.more { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
   details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; }
@@ -669,6 +682,7 @@
     const name = chat && chat.card ? chat.card.name : 'Lab';
     for (const m of (chat ? chat.messages : [])) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
+      if (m.role === 'term' && m.auto) { th.appendChild(lookEl(m)); continue; }   /* 🔎 2026-11-30: a check Hermes ran itself */
       if (m.role === 'term') { if (window.HermesTerm) th.appendChild(HermesTerm.bubble(m, t => send(t), TM)); continue; }   /* ⌨️ */
       if (m.role === 'context' && m.thread) {                            /* 🧵 2026-11-29: picked up from a thread */
         const d = el('div', 'msg context');
@@ -702,10 +716,13 @@
         if (!tf) d.appendChild(saveRow(tp.length ? tp : ['~/hermes-forge/tasks/' + base]));   /* old prompts only */
         const pre = el('pre'); pre.textContent = m.content; d.appendChild(pre);
       } else if (m.role === 'assistant') {
-        if (m.visual) d.appendChild(visEl(m.visual, false, m.ts));                    /* 🖼 picture FIRST (Scott reads pictures before words) */
-        foldWords(d, m.content || '', !!m.visual);                                     /* 📖 short words, the rest folded */
+        const pv = isPreview(m.visual);                                               /* 👁 2026-11-30: the finished thing, never the timeline */
+        if (pv) d.appendChild(visEl(m.visual, false, m.ts));
+        if (m.looked) d.classList.add('looked');
+        foldWords(d, m.content || '', pv);
+        if (m === lastA && !(chat && chat.busy)) d.appendChild(steerRow(pv));                                     /* 📖 short words, the rest folded */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
-      if (m.role === 'assistant' && m === lastA && TM) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
+      if (m.role === 'assistant' && m === lastA && TM && !m.looked) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
       else if (m.role !== 'assistant') d.appendChild(document.createTextNode(m.content || ''));   /* replies are already drawn above — no raw repeat */
       if (m.files && m.files.length) { const row = el('div', 'fthumbs'); m.files.forEach(f => row.appendChild(thumbEl(f))); d.appendChild(row);
@@ -727,17 +744,39 @@
     + '<style>html,body{margin:0;background:#0d1520;color:#e8dfc8;font:15px system-ui,sans-serif}*{box-sizing:border-box}</style>';
   let stagePick = -1, stageSeen = 0, stageSig = '';
   const visDrawn = new Set();
+  const isPreview = v => !!v && v.kind === 'mockup';
+  /* 🔎 a read-only check Hermes ran on its own (forge/chat/autolook.py) — one line, tap to see what it printed */
+  function lookEl(m) {
+    const d = el('details', 'look'), s = el('summary');
+    s.append(el('span', 'lk', '🔎 Hermes checked'), el('code', '', String(m.cmd || '').slice(0, 140)), el('span', m.rc ? 'no' : 'ok', m.rc ? '✗ exit ' + m.rc : '✓'));
+    const pre = el('pre'); pre.textContent = m.out || '(nothing printed)'; d.append(s, pre); return d;
+  }
+  /* ✏ / ↩ steer (Scott 2026-11-30: "the ability to correct the system when it looks like we're going down the wrong path") */
+  function steerRow(hasPreview) {
+    const w = el('div', 'steer'), row = el('div', 'srow'), form = el('div', 'sform'); form.hidden = true;
+    const inp = el('input'); inp.type = 'text'; inp.setAttribute('aria-label', 'What should change');
+    const go = el('button', 'btn pri', 'Send'); go.type = 'button'; let lead = '';
+    const open = (l, ph) => { lead = l; inp.placeholder = ph; form.hidden = false; inp.focus(); };
+    const fire = () => { const v = inp.value.trim(); if (!v) { inp.focus(); return; } w.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(lead + v); };
+    go.onclick = fire; inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fire(); } });
+    if (hasPreview) { const b = el('button', 'btn', '✏ Preview is wrong'); b.type = 'button'; b.title = 'Say what should look different — it redraws before anything is built';
+      b.onclick = () => open('✏ The preview is wrong — ', 'What should it look like instead?'); row.appendChild(b); }
+    const b2 = el('button', 'btn', '↩ Wrong direction'); b2.type = 'button'; b2.title = 'Stop this plan and say where to go instead';
+    b2.onclick = () => open('↩ Wrong direction — stop this plan. ', 'What do you want instead?'); row.appendChild(b2);
+    form.append(inp, go); w.append(row, form); return w;
+  }
   function visEl(v, big, key) {
     const box = el('div', 'vis' + (big ? ' big' : ''));
     if (key != null) { if (visDrawn.has(key)) box.classList.add('still'); else visDrawn.add(key); }
-    const h = el('h3', '', (v.kind === 'mockup' ? '📱 ' : '🗺 ') + (v.title || 'The plan'));
+    const h = el('h3', '', (v.kind === 'mockup' ? '👁 When it\u2019s built: ' : '🗺 ') + (v.title || 'The plan'));
     if (v.by === 'gandalf') h.appendChild(el('span', 'by', '✍ drawn on gandalf'));
     box.appendChild(h);
     if (v.kind === 'mockup') {
       const f = document.createElement('iframe');
       f.setAttribute('sandbox', '');                      /* no scripts, no forms, no top navigation, no same-origin */
       f.setAttribute('referrerpolicy', 'no-referrer');
-      f.title = 'Mockup: ' + (v.title || ''); f.srcdoc = MOCK_HEAD + (v.html || '');
+      f.title = 'Preview: ' + (v.title || ''); f.srcdoc = MOCK_HEAD + (v.html || '');
+      if (/(?:^|[;"\s])(?:min-|max-)?width\s*:\s*(?:[6-9]\d\d|\d{4,})px/i.test(v.html || '')) f.className = 'wide';   /* a desktop page, not a phone */
       box.appendChild(f);
     } else {
       let k = 0;
@@ -783,7 +822,7 @@
   function drawStage() {
     const st = $('stage'); st.hidden = !chat;
     if (!chat) return;
-    const vs = chat.messages.filter(m => m.role === 'assistant' && m.visual).map(m => m.visual);
+    const vs = chat.messages.filter(m => m.role === 'assistant' && isPreview(m.visual)).map(m => m.visual);
     if (vs.length !== stageSeen) { stagePick = -1; stageSeen = vs.length; }     /* a new picture → back to the newest */
     const i = stagePick >= 0 && stagePick < vs.length ? stagePick : vs.length - 1;
     const sig = `${chat.id}|${vs.length}|${i}|${!!chat.busy}`;
@@ -791,9 +830,9 @@
     stageSig = sig;
     const body = $('stagebody'); body.innerHTML = '';
     $('stagecount').textContent = vs.length ? `${i + 1} of ${vs.length}` : '';
-    if (chat.busy) body.appendChild(el('div', 'wait busy', 'Drawing the next picture'));
+    if (chat.busy && vs.length) body.appendChild(el('div', 'wait busy', 'Checking the preview'));
     if (vs.length) body.appendChild(visEl(vs[i], false, 'stage' + i));
-    else if (!chat.busy) body.appendChild(el('div', 'wait', '🗺 Each reply draws the plan here — boxes for how it works, a phone sketch for screen ideas.'));
+    else if (!chat.busy) body.appendChild(el('div', 'wait', '👁 A preview of the finished screen shows here when the work is something you will see.'));
     const strip = $('stagestrip'); strip.innerHTML = '';
     vs.forEach((v, j) => { const b = el('button', j === i ? 'on' : '', `${j + 1}. ${v.kind === 'mockup' ? '📱' : '🗺'} ${v.title || ''}`);
       b.type = 'button'; b.title = v.title || ''; b.onclick = () => { stagePick = j; drawStage(); }; strip.appendChild(b); });
