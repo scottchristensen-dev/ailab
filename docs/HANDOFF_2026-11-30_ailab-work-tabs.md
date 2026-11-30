@@ -22,7 +22,7 @@ Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob
 
 ## UNVERIFIED / not done
 - Lab restart needed for the `/work-tabs.js` route (pages 404 the script until then → no strip, nothing breaks).
-- **Argus touch test written, not run yet** — `tools/worktabs_touch.py` (Scott 12:45: "you test when vm argus is free").
+- **Argus touch test: 22/22 (run 5, 13:40)** — `tools/worktabs_touch.py` (Scott 12:45: "you test when vm argus is free").
   It waits up to 2 h for the Argus lease (`forge/broker/phone.py`), then: strip shows with 3 real Lab chats, above the chat,
   ≥ 44 px, ≥ 17 px text, no sideways scroll, no late shift → tap switches → strip swipe scrolls/opens nothing → long-press
   🗂 menu fits, tap outside closes (nothing moved) → × closes a tab only → no console errors. Restores Scott's own tabs.
@@ -31,7 +31,6 @@ Pre-existing on master: `test_now.py::LabChat::test_page_thumbnails_need_no_blob
 
 ```owed
 systemctl --user restart ailab
-python3 ~/ailab/tools/worktabs_touch.py
 systemctl --user restart iris-receiver
 python3 ~/hermes/scripts/wt.py drop ailab worktabs
 python3 ~/hermes/scripts/wt.py drop hermes rcprompts
@@ -47,3 +46,8 @@ Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
   fits (0 small), × closes the tab only, no console errors, no late shift. The 2 ❌ were the test: `#thread` is behind the
   🔒 privacy fold (rect 0) and "tap outside" hit a 0×0 header title. Test fixed (taps a project pill instead).
 - Pictures + `result.json`: `~/hermes-data/_tmp/touch-worktabs/` (run 1 kept as `result-run1.json`, `run1.log`).
+- **Runs 3 + 4** stopped on a rig flake (uiautomator dump missed Chrome's WebView). The test now retries the dump and falls back
+  to the last good page top for every tap (`ea93238`, `15b6420`).
+- **Run 5 — 22/22 ✅.** Logs `run1..4.log`, `result-run1/2.json`; final `run.log` + `result.json`.
+
+Next (later, Scott's scope): W3 saved tab sets · W4 the same open-tab list shared with Iris.
