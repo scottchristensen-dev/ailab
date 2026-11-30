@@ -33,10 +33,12 @@
  * 90 s with no new output → ^C (then ^D for a shell that ignores ^C), marked ⏱; in-order stops, keep-going moves on.
  * No chips for a bare program (`sh`, `python3`, `aider`…), a stdin reader with no file (`wc -l`), or a flag missing
  * its value (`git switch -c`). An open tab running older code than the server says 🔄 reload instead of running.
+ * v16 (2026-11-30 1040 s hang): a here-doc whose end word never sits on its own line (`cat > f <<'E' … E wc -l f` flattened
+ * to one line) is refused before it runs — it would wait forever. A typed run quiet 90 s says so on its badge + how to stop.
  * Copies must stay byte-identical — forge/chat/tests/test_chat_term.py fails if they drift. */
 (function () {
   if (window.HermesTerm) return;
-  var HT_VER = 15, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
+  var HT_VER = 16, HT_SRC = ((document.currentScript && document.currentScript.src) || '/term-mode.js').split('?')[0];
   var HT_SILENT_MS = 90000;                                   /* v12: a watched run quiet this long gets ^C */
   /* v12: true when the server now serves newer term-mode.js than this tab runs (a tab left open across an update). */
   function stale() {
@@ -87,6 +89,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function badge(m) {
     if (m.status === 'running' && m.waiting) return el('span', 'ht-bad', '⌨️ waiting for your answer — type it + Enter (empty = Enter) · or ^C · ' + (m.secs || 0) + 's');  // Gate 2
+    if (m.status === 'running' && m.quiet >= HT_SILENT_MS / 1000) return el('span', 'ht-bad', '⚠ running ' + (m.secs || 0) + 's · nothing printed for ' + m.quiet + 's — probably stuck waiting for input · tap ^C to stop');  /* v16 */
     if (m.status === 'running') return el('span', 'ht-wait', '⏳ running ' + (m.secs || 0) + 's');
     if (m.status === 'left') return el('span', 'ht-wait', '… still in the chat tab');
     return m.rc === 0 ? el('span', 'ht-ok', '✅ ok · ' + (m.secs || 0) + 's') : el('span', 'ht-bad', '❌ exit ' + m.rc + ' · ' + (m.secs || 0) + 's');
@@ -196,6 +199,16 @@
     '<li><b>⋯</b> — y · n · q · 📜 log · 👀 screen · ❓ this</li></ul>' +
     '<p>⚠️ Typing <code>c</code> or <code>d</code> in the box sends the <b>letter</b>. For Ctrl+C / Ctrl+D tap the keys.</p>' +
     '<p>Started a ▶ chip and then typed to it? The 90 s auto-stop is off for that run — it\'s yours.</p>';
+  /* v16: a here-doc (<<E / <<'E' / <<-"E") needs its end word alone on a later line, or the shell waits for it forever. */
+  function openHeredoc(c) {
+    var s = String(c || ''), re = /<<(-?)\s*(['"]?)([A-Za-z_][\w]*)\2/g, m, lines;
+    while ((m = re.exec(s))) {
+      if (s.charAt(m.index + 2) === '<' || (m.index && s.charAt(m.index - 1) === '<')) continue;      /* <<< here-string */
+      lines = s.slice(m.index).split('\n').slice(1);
+      if (!lines.some(function (l) { return (m[1] ? l.replace(/^\t+/, '') : l).replace(/\s+$/, '') === m[3]; })) return m[3];
+    }
+    return '';
+  }
   function progName(c) {
     var seg = String(c || '').split('\n')[0].split(/&&|;|\|\|/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^(cd|export|source|\.)\s/.test(s); });
     var toks = (seg[seg.length - 1] || String(c || '')).split(/\s+/).filter(function (w) { return w && !/^\w+=/.test(w) && !/^(sudo|env|nohup|time|exec)$/.test(w); });
@@ -306,6 +319,7 @@
       return new Promise(function (res) {
         (function tick() {
           call('GET', 'peek?rid=' + encodeURIComponent(rid)).then(function (m) {
+            if (m.status === 'running') { if (m.out !== lastOut) { lastOut = m.out; lastT = Date.now(); } m.quiet = Math.round((Date.now() - lastT) / 1000); }   /* v16 */
             showRun(m);
             if (m.status !== 'running') { if (stopT) { m.stopped = why; toast('⏱ Stopped: ' + why); } res(m); return; }
             var now = Date.now();
@@ -331,6 +345,8 @@
         var rl = el('button', 'ht-act', '🔄 Reload now'); rl.type = 'button'; rl.onclick = function () { location.reload(); };
         say(new Error('🔄 This page is older than the Lab — reload it before running buttons.'), [rl]); return null;
       }
+      var hd = openHeredoc(cmd);                                 /* v16 */
+      if (hd) { say(new Error('⛔ Not run — this has a here-doc (<<' + hd + ') but no line that is just ' + hd + '. The command got squashed onto one line, so it would sit waiting forever. Ask the AI to send it again as a file write, or put ' + hd + ' on its own line.')); return null; }
       if (live || foreign) { say(new Error('Still running: ' + progName((live && live.cmd) || foreign) + ' — type your answer in the box + Enter, or tap ^C to stop it.')); return null; }
       if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
       o.send.disabled = true;
