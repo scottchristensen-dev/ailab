@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guided_touch as GT                            # noqa: E402
 import guided_focus_touch as GF                      # noqa: E402
+import hx_touch as HX                                # noqa: E402
 
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-selfbuild"
 URL = "http://10.0.2.2:8780/selfbuild"
@@ -71,12 +72,9 @@ def main() -> int:
     shot("02-stores")
     layout("stores open")
 
-    was = ev("document.documentElement.getAttribute('data-theme')")
-    tap("#theme", 0, "theme")
-    check("theme flips", wait_for(f"document.documentElement.getAttribute('data-theme')!=={'null' if was is None else repr(was)}", 5))
+    HX.flip_theme("theme")
     shot("03-theme")
-    tap("#theme", 0, "theme back")
-    check("theme back", wait_for(f"document.documentElement.getAttribute('data-theme')==={'null' if was is None else repr(was)}", 5))
+    HX.flip_theme("theme back")
     return GT.report()
 
 

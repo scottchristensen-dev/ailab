@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guided_touch as GT                            # noqa: E402
 import guided_focus_touch as GF                      # noqa: E402
+import hx_touch as HX                                # noqa: E402
 
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-research"
 URL = "http://10.0.2.2:8780/research"
@@ -46,12 +47,16 @@ def main() -> int:
     if not check("list draws", wait_for("!document.getElementById('bots').textContent.includes('Loading')", 45),
                  ev("document.getElementById('msg').textContent")):
         return GT.report()
+    open_ok = HX.open_private("bots", "bot list")
     layout("list")
-    if not check("at least one bot", ev("document.querySelectorAll('#bots a.btn').length>0"),
+    if not check("at least one bot", open_ok and ev("document.querySelectorAll('#bots a.btn').length>0"),
                  "none yet — run: python3 -m forge.lifebots seed"):
         return GT.report()
     tap("#bots a.btn", 0, "Open report")
-    check("report opens", wait_for("!document.getElementById('bot-view').hidden && document.querySelectorAll('#qs .row').length>0", 30))
+    check("report view opens", wait_for("!document.getElementById('bot-view').hidden", 30))
+    for el, name in (("top", "summary"), ("qs", "questions"), ("extra", "extra")):
+        HX.open_private(el, name)
+    check("report opens", wait_for("document.querySelectorAll('#qs .row').length>0", 30))
     check("donut + legend", ev("!!document.querySelector('#top svg') && !!document.querySelector('#top .legend')"))
     check("every active question has a confidence line", ev("[...document.querySelectorAll('#qs .row')].filter(r=>!r.style.opacity).every(r=>r.innerText.includes('confidence'))"))
     shot("01-report")
@@ -65,10 +70,8 @@ def main() -> int:
     layout("folds open")
     tap("#back", 0, "← All bots")
     check("back to the list", wait_for("location.search==='' && !document.getElementById('list-view').hidden", 15))
-    was = ev("document.documentElement.getAttribute('data-theme')")
-    tap("#theme", 0, "theme")
-    check("theme flips", wait_for(f"document.documentElement.getAttribute('data-theme')!=={'null' if was is None else repr(was)}", 5))
-    tap("#theme", 0, "theme back")
+    HX.flip_theme("theme")
+    HX.flip_theme("theme back")
     return GT.report()
 
 
