@@ -312,6 +312,9 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     if not c["title"]:
         c["title"] = text[:80]
     save(c)
+    if SURVEY_ALL.match(text):                                 # 🌐 MASTER P2: the Lab runs the consolidation itself
+        threading.Thread(target=_survey_turn, args=(cid, n), daemon=True).start()
+        return c
     d = _dir(cid)
     shoot = shooter or _shoot
     if b["engine"] == "cc":
@@ -335,6 +338,58 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     else:
         threading.Thread(target=_lab_turn, args=(app, cid, n, shoot), daemon=True).start()
     return c
+
+
+SURVEY_ALL = re.compile(r"^\s*(🌐\s*)?(survey|consolidate) (everything|all( projects)?)\b", re.I)
+
+
+def survey_text(out: dict) -> str:
+    """🌐 everything-survey → the chat reply (markdown). ▶ Begin building lives on the Guided 🗺 screen."""
+    c, ch = out.get("counts") or {}, out.get("changes") or {}
+    L = [f"🌐 **Survey of everything** ({out.get('at', '')}, last {out.get('days', 7)} days)",
+         f"🐛 {c.get('fix', 0)} · 🔧 {c.get('in_progress', 0)} · 📝 {c.get('left', 0)} · ✋ {c.get('decide', 0)} waiting on you"]
+    if ch and not ch.get("first"):
+        L.append(f"🔁 Since {ch.get('since')}: 🆕 {len(ch.get('new', []))} · ➡ {len(ch.get('moved', []))} · ✔ {len(ch.get('gone', []))}")
+    for p in out.get("projects", []):
+        pc = p.get("counts") or {}
+        mods = [m["name"] for m in p.get("modules", []) if any((m.get("counts") or {}).values())][:6]
+        if mods:
+            L.append(f"- **{p['label']}** (🐛{pc.get('fix', 0)} 🔧{pc.get('in_progress', 0)} 📝{pc.get('left', 0)}): " + ", ".join(mods))
+    if out.get("waiting"):
+        L += ["", "**✋ Waiting on you**"] + [f"- {w['project'] or '?'} › {w['module']}: {w['text'][:140]}" for w in out["waiting"][:6]]
+    L += ["", "**➡️ Build plan**"] + [f"{s['n']}. {s['text'][:140]} — {s['project']} › {s['module_name']}"
+                                      for s in out.get("plan", [])[:10]]
+    L += ["", "▶ Begin building on a step: Guided → 🗺 → 🌐 Survey everything (opens the build prompt → 🔍 review → 🚀 flow)."]
+    return "\n".join(L)
+
+
+def _survey_turn(cid: str, n: int, call=None, wait_s: float = 30.0) -> None:
+    if call is None:
+        from . import guided as GD
+        call = GD.call
+    text, err = "", ""
+    try:
+        st, d = call("POST", "survey", body={"everything": True})
+        if st != 200 or not d.get("ok"):
+            raise ChatError(d.get("error") or f"Hermes answered {st}")
+        end = time.time() + wait_s
+        while time.time() < end:
+            st, j = call("GET", "survey/status", query={"job": d["job"]})
+            if j.get("state") == "done":
+                text = survey_text(j.get("out") or {})
+                break
+            if j.get("state") == "error" or st != 200:
+                raise ChatError(j.get("error") or "the survey failed")
+            time.sleep(0.5)
+        else:
+            raise ChatError("the survey is still running — ask again in a minute")
+    except Exception as e:                                     # noqa: BLE001
+        err = f"🌐 Survey: {e}"
+    c = load(cid)
+    for t in c["turns"]:
+        if t["n"] == n:
+            t.update(state="failed" if err else "done", text=text, error=err, ended=time.time(), survey=not err)
+    save(c)
 
 
 def _wait_cc(app, cid: str, n: int, p) -> None:
