@@ -121,6 +121,19 @@ def main() -> int:
       for(const c of r){ if(out.length>=3) break; if(!out.includes(c.id)) out.push(c.id); }
       localStorage.setItem('ailab.worktabs', JSON.stringify(out.map(id=>({id, store:'lab', seen:Date.now()/1000}))));
       localStorage.setItem('ailab.guided.chat', out[0]); return out})()""")
+    # 🗂 W4: the open tabs live on gandalf now — seed them there too, and put Scott's list back at the end
+    srv0 = ev("fetch('/api/guided/worktabs').then(r=>r.json())")
+    if isinstance(srv0, dict) and srv0.get("rev") is not None:
+        def _restore_srv():
+            lab = [t for t in srv0.get("tabs", []) if t.get("store") != "rchat"]
+            ph = [t for t in srv0.get("tabs", []) if t.get("store") == "rchat"]
+            ev("Promise.all([" + ",".join(
+                "fetch('/api/guided/worktabs',{method:'POST',headers:{'Content-Type':'application/json'},body:" + json.dumps(json.dumps(b)) + "})"
+                for b in ({"app": "lab", "tabs": lab, "sets": srv0.get("sets", [])}, {"app": "iris", "tabs": ph})) + "]).then(()=>1)")
+        atexit.register(_restore_srv)
+        if isinstance(ids, list):
+            ev("fetch('/api/guided/worktabs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:'lab',tabs:"
+               + json.dumps([{"id": i, "store": "lab"} for i in ids]) + "})}).then(r=>r.json()).then(d=>d.rev)")
     if not check("3 Lab chats to open", isinstance(ids, list) and len(ids) >= 2, ids):
         return GT.report()
     ev("location.reload(), 1")
@@ -230,6 +243,22 @@ def main() -> int:
         check("set forgotten", not any(x[0] == "touch test set" for x in (ev("WorkTabs._t.sets().map(s=>[s.name])") or [])), "")
         sm = ev("[...document.querySelectorAll('.wt-sets')].map(b=>{const r=b.getBoundingClientRect();return [r.width,r.height]})")
         check("📚 button ≥ 44 px", isinstance(sm, list) and sm and sm[0][0] >= 44 and sm[0][1] >= 44, sm)
+
+    # 🗂 W4 sync: a phone (Iris) tab shows as 📱 N on phone; the × above reached gandalf
+    srv = ev("fetch('/api/guided/worktabs').then(r=>r.json())")
+    lab_now = sorted(t["id"] for t in (srv or {}).get("tabs", []) if t.get("store") != "rchat") if isinstance(srv, dict) else None
+    check("tab changes reach gandalf", lab_now == sorted(ev("WorkTabs._t.list().map(x=>x.id)") or []), lab_now)
+    ph = [t for t in (srv or {}).get("tabs", []) if t.get("store") == "rchat"] if isinstance(srv, dict) else []
+    ev("fetch('/api/guided/worktabs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({app:'iris',tabs:"
+       + json.dumps([{"id": "touch-test-phone", "store": "rchat", "t": "touch test phone chat"}] + ph) + "})}).then(()=>WTABS.reload()).then(()=>1)")
+    if check("📱 on-phone chip shows", wait_for("!!document.querySelector('.wt-phone')", 25), ev("(document.querySelector('.wt-phone')||{}).textContent")):
+        tap(".wt-phone", 0, "📱 on phone")
+        m = ev("document.getElementById('wt-menu') ? document.getElementById('wt-menu').textContent : ''")
+        check("📱 lists the phone chat", isinstance(m, str) and "touch test phone chat" in m, m)
+        shot("06-phone-chip")
+        tap(".wt-g", 0, "outside the menu")
+        sz = ev("(()=>{const r=document.querySelector('.wt-phone').getBoundingClientRect();return [r.width,r.height]})()")
+        check("📱 chip ≥ 44 px", isinstance(sz, list) and sz[0] >= 44 and sz[1] >= 44, sz)
 
     errs = ev("window.__errs || []")
     check("no console errors", errs == [], errs)
