@@ -120,6 +120,82 @@ def busy(c: dict) -> bool:
     return bool(c["turns"]) and c["turns"][-1].get("state") == "running"
 
 
+# 🌳 Session lock, next gate (MASTER v2 Phase 7 M4, Scott 2026-11-28): each Lab chat works in its own git worktree
+# (wt.py kind "lab", name chat-<id>) for ~/ailab AND ~/hermes, so two chats never edit the shared folders at once.
+# Before a turn: open (once) + fast-forward to master. After it: one --no-ff merge per repo (wt.merge, the same merge lane
+# Cowork uses) so the Lab, ↩ Undo and 🔄 restart see the work exactly as before. Off when flags.chat_worktree is False, or
+# when the Lab's repo isn't ~/ailab (tests). Any worktree trouble → the old shared-folder behaviour, said in the turn.
+CHAT_WT_KIND = "lab"
+
+
+def _W():
+    import sys                                                 # noqa: PLC0415
+    hp = str(Path.home() / "hermes")
+    if hp not in sys.path:
+        sys.path.insert(0, hp)
+    from forge.common import worktree as W                     # noqa: PLC0415, N812
+    return W
+
+
+def wt_name(cid: str) -> str:
+    return "chat-" + re.sub(r"[^a-z0-9-]+", "-", str(cid).lower()).strip("-")[:40]
+
+
+def trees_on(app) -> bool:
+    if ((getattr(app, "cfg", None) or {}).get("flags") or {}).get("chat_worktree") is False:
+        return False
+    try:
+        return Path(improve.repo()).resolve() == _W().repo_path("ailab").resolve()
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
+def chat_trees(app, c: dict, W=None) -> dict:
+    """→ {"ailab": path, "hermes": path, "errors": [...]} — {} when off. Opens once, then catches up with master."""
+    if W is None:
+        if not trees_on(app):
+            return {}
+        W = _W()
+    out: dict = {}
+    for repo in ("ailab", "hermes"):
+        try:
+            p = W.open_(repo, wt_name(c["id"]), CHAT_WT_KIND)
+            W.git(repo, wt_name(c["id"]), ["merge", "--ff-only", "--quiet", W.MAIN_BRANCH], CHAT_WT_KIND, timeout=60)
+            out[repo] = str(p)
+        except Exception as e:                                 # noqa: BLE001
+            out.setdefault("errors", []).append(f"{repo}: {str(e)[:200]}")
+    if "ailab" not in out:                                     # no own ailab folder → the old way for this turn
+        return {"errors": out.get("errors", [])}
+    return out
+
+
+def merge_trees(c: dict, trees: dict, W=None) -> list[str]:
+    """After a turn: merge each repo's chat branch into master. → short notes for the turn ('' when nothing changed)."""
+    W = W or _W()
+    notes = []
+    for repo in ("ailab", "hermes"):
+        if repo not in trees:
+            continue
+        try:
+            r = W.merge(repo, wt_name(c["id"]), CHAT_WT_KIND)
+            notes.append(f"🔀 {repo}: {r.get('files', '?')} file(s) merged into master")
+        except Exception as e:                                 # noqa: BLE001
+            m = str(e)
+            if "Nothing to merge" in m:
+                continue
+            notes.append(f"⚠ {repo}: not merged — {m[:300]} (the work is safe on {W.branch_of(wt_name(c['id']), CHAT_WT_KIND)})")
+    return notes
+
+
+def trees_rule(trees: dict) -> str:
+    if "ailab" not in trees:
+        return ""
+    h = f"; Hermes = {trees['hermes']}" if trees.get("hermes") else ""
+    return ("\n- 🌳 You work in this chat's own git worktree: AI Lab = " + trees["ailab"] + " (your cwd)" + h +
+            ". Edit and commit there, never in ~/ailab or ~/hermes (shared folders, they stay on master). "
+            "After your reply the Lab merges your commits into master — don't merge yourself.")
+
+
 # ── reading a Claude Code stream ─────────────────────────────────────────────────────────────────────────────────────
 def parse_stream(raw: str) -> dict:
     out = {"session": "", "text": "", "tools": [], "todos": [], "cost": 0.0, "denials": [], "done": False, "error": ""}
@@ -234,11 +310,16 @@ def cc_prompt(c: dict, text: str) -> str:
     return starter + "\n\n## Conversation so far (another brain)\n" + _transcript(c, len(c["turns"]) - 1) + f"\n\n## Scott now\n{text}"
 
 
-def cc_cmd(c: dict, prompt: str, claude: str) -> list[str]:
+def cc_cmd(c: dict, prompt: str, claude: str, trees: dict | None = None) -> list[str]:
+    trees = trees or {}
     cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
-           "--allowedTools", ",".join(ALLOW + [a for a in c.get("allow_extra", []) if a]), "--append-system-prompt", RULES]
+           "--allowedTools", ",".join(ALLOW + [a for a in c.get("allow_extra", []) if a]), "--append-system-prompt",
+           RULES + trees_rule(trees)]
     from . import now                                    # noqa: PLC0415 — 🕒 M3: so it can Read an attached picture
-    for d in (Path.home() / "hermes", Path.home() / "hermes-forge", now.pics()):
+    hermes = Path(trees["hermes"]) if trees.get("hermes") else (None if "ailab" in trees else Path.home() / "hermes")
+    for d in (hermes, Path.home() / "hermes-forge", now.pics()):
+        if d is None:
+            continue
         if d.is_dir():
             cmd += ["--add-dir", str(d)]
     if c.get("cc_session"):
@@ -332,11 +413,19 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
         out, err = d / f"turn-{n}.jsonl", d / f"turn-{n}.err"
         env = {**os.environ, "PATH": os.pathsep.join([str(Path.home() / ".npm-global/bin"), str(Path.home() / ".local/bin"),
                                                        "/usr/local/bin", "/usr/bin", "/bin"])}
+        trees = chat_trees(app, c)                              # 🌳 M4: this chat's own worktrees (or {} = shared folders)
+        cwd = trees.get("ailab") or str(improve.repo())
+        if c.get("cc_session") and c.get("cc_cwd", str(improve.repo())) != cwd:
+            c["cc_session"] = ""                                # Claude Code sessions belong to a folder — start fresh, with the transcript
+        c["cc_cwd"] = cwd
+        t["trees"] = {k: v for k, v in trees.items() if k in ("ailab", "hermes")}
+        if trees.get("errors"):
+            t["tree_note"] = "🌳 own worktree not ready — shared folder this turn: " + "; ".join(trees["errors"])[:400]
         prompt = cc_prompt(c, text) + _pics_note(t["pics"], True) + (("\n\n" + block) if block else "")
         save(c)                                                 # keeps focus_sent
         with open(out, "w") as fo, open(err, "w") as fe:
-            p = launcher(_scoped(cc_cmd(c, prompt, claude), f"ailab-chat-{cid}-{n}"),
-                         cwd=str(improve.repo()),
+            p = launcher(_scoped(cc_cmd(c, prompt, claude, trees), f"ailab-chat-{cid}-{n}"),
+                         cwd=cwd,
                          stdout=fo, stderr=fe, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
         t["pid"] = p.pid
         save(c)
@@ -611,6 +700,13 @@ def finish(app, c: dict, n: int, shooter=None) -> dict:
         c = load(c["id"])
         if c["turns"][n - 1]["state"] != "running":
             return c
+        t = c["turns"][n - 1]
+        if (t.get("trees") or {}).get("ailab") and "merge_notes" not in t:   # 🌳 M4: merge first, so the commits are found
+            try:
+                t["merge_notes"] = merge_trees(c, t["trees"])
+            except Exception as e:                             # noqa: BLE001
+                t["merge_notes"] = [f"⚠ merge skipped: {str(e)[:200]}"]
+            save(c)
         return _finish(app, c, n, shooter)
 
 

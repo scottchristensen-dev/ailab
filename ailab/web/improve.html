@@ -591,6 +591,8 @@ function turnView(c, t, last) {
     if (!t.undone && t.state !== "running") cm.append(h("button", { type: "button", class: "btn", title: "Undo this message's changes",
       onclick: async () => { const r = await api("/api/lchat/undo", { id: c.id, n: t.n }); say(r.ok ? "↩ ✔" : "⚠️ " + (r.message || "")); if (r.chat) paintChat(r.chat); } }, "↩ Undo"));
     lab.append(cm); }
+  const tn = [t.tree_note, ...(t.merge_notes || [])].filter(Boolean);   /* 🌳 M4: own worktree → merged into master (or why not) */
+  if (tn.length) lab.append(h("div", { class: "commit" }, ...tn.map(x => h("span", { class: "chip " + (/^⚠|not ready/.test(x) ? "left" : "done") }, x))));
   if (t.shots && (t.shots.after || (t.state === "running" && t.shots.before))) lab.append(h("div", { class: "shots" }, ...["before", "after"].map(sd => t.shots[sd]
     ? h("a", { href: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, target: "_blank", rel: "noopener" },
         h("img", { src: `/api/lchat/shot?id=${c.id}&name=${t.shots[sd]}`, alt: sd, loading: "lazy" }), sd === "before" ? "⬅ before" : "after ➡")
