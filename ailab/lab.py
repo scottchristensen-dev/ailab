@@ -51,11 +51,16 @@ class Lab:
         return self.models.get(p, self.keys.get(p.key_name) if p.key_name else None, refresh)
 
     def _chat_via_hermes(self, project: dict, p, model, messages, max_tokens, task) -> ChatResult:
+        args = {"provider": p.name, "model": model, "messages": messages, "max_tokens": max_tokens,
+                "category": self.cfg["category"], "task": task or project.get("name", ""),
+                "sensitive": bool(project.get("sensitive"))}
         try:
-            r = self.mcp.call("llm_call", {"provider": p.name, "model": model, "messages": messages,
-                                           "max_tokens": max_tokens, "category": self.cfg["category"],
-                                           "task": task or project.get("name", ""),
-                                           "sensitive": bool(project.get("sensitive"))})
+            try:
+                r = self.mcp.call("llm_call", args)
+            except HermesRefused as e:                              # 2026-11-29: a slow model passed Hermes's 40 s sync call
+                if e.code != "provider_error" or "timed out" not in (e.message or "").lower():   # (gemini-3.8-flash as agent)
+                    raise
+                r = self.mcp.call("llm_call", {**args, "long": True})   # once more as a job: 300 s per call, job_wait collects it
             if r.get("key") and "text" not in r:                    # 2026-11-24: long reply → Hermes job; collect it
                 r = self._collect(r["key"])
         except HermesRefused as e:

@@ -100,6 +100,39 @@ def pin(root, rel: str, role: str = "", frm: str = "") -> dict:
     return {"ok": True, "refs": _save(root, xs, pool), "pool": pool_view(root)}
 
 
+MAX_DROP_FILE = 30_000_000
+DROP_EXT = {".pdf", ".txt", ".md", ".markdown", ".csv", ".json", ".docx", ".doc", ".odt", ".rtf", ".xlsx", ".xls", ".ods",
+            ".pptx", ".html", ".htm", ".xml", ".yaml", ".yml", ".srt", ".vtt", ".py", ".js", ".css", ".mp3", ".wav", ".m4a", ".mp4"}
+
+
+def add_file(root, name: str, data_url: str) -> dict:
+    """📂 A5 drag-in file grant (MASTER P7 M5): a single file dropped next to 📥 Source → <project>/sources/files/ — inside
+    this project only, so the Lab (and its agent) may read it here and nowhere else. Never overwrites: name-2.ext …"""
+    import base64
+    nm = re.sub(r"[^A-Za-z0-9._ -]+", "_", Path(str(name or "")).name).strip(" .")[:120] or "file"
+    ext = Path(nm).suffix.lower()
+    if ext not in DROP_EXT:
+        return {"ok": False, "icon": "📄", "message": f"The Lab doesn't take {ext or 'that kind of'} files here (documents, text, sheets, audio, video)."}
+    m = re.fullmatch(r"data:[^;,]*(?:;[^;,]*)*;base64,([A-Za-z0-9+/=]*)", str(data_url or ""))
+    if not m:
+        return {"ok": False, "icon": "📄", "message": "That file didn't come through — drop it again."}
+    raw = base64.b64decode(m.group(1))
+    if not raw or len(raw) > MAX_DROP_FILE:
+        return {"ok": False, "icon": "📄", "message": f"Empty, or over {MAX_DROP_FILE // 1_000_000} MB."}
+    d = Path(root) / "sources" / "files"
+    d.mkdir(parents=True, exist_ok=True)
+    f, n = d / nm, 2
+    while f.exists():
+        f, n = d / f"{Path(nm).stem}-{n}{ext}", n + 1
+    f.write_bytes(raw)
+    try:
+        from . import access                                   # noqa: PLC0415
+        access.log("file-grant", Path(root).name, f"sources/files/{f.name}", bytes=len(raw))
+    except Exception:                                          # noqa: BLE001 — the log never blocks the drop
+        pass
+    return {"ok": True, "path": f"sources/files/{f.name}", "name": f.name, "bytes": len(raw)}
+
+
 def unpin(root, rel: str) -> dict:
     """✕ Off: no longer used by new pictures. It stays in the 🗂 pool (with its ★ record) to switch back on."""
     return {"ok": True, "refs": _save(root, [x for x in get(root) if x != str(rel or "")]), "pool": pool_view(root)}

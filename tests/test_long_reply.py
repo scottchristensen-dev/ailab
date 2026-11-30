@@ -39,6 +39,25 @@ class LongReply(test_lab.Connected):
         self.assertEqual((r.text, r.tokens_out, r.usd), ("a long file", 9000, 0.13))
         self.assertEqual(self.hermes["tools"], ["llm_call", "job_wait", "job_wait", "job_wait"])
 
+    def test_sync_timeout_retries_once_as_a_job(self):      # 2026-11-29: gemini-3.8-flash passed the 40 s sync call
+        base, seen = self.mcp_route, []
+
+        def r(body):
+            name, args = body["params"]["name"], body["params"]["arguments"]
+            if name == "llm_call":
+                seen.append(bool(args.get("long")))
+                sc = ({"ok": True, "key": "llm:t", "state": "running"} if args.get("long") else
+                      {"ok": False, "code": "provider_error", "message": "gemini call failed: The read operation timed out"})
+            elif name == "job_wait":
+                sc = {"ok": True, "key": "llm:t", "finished": True, "state": "done",
+                      "result": {"ok": True, "text": "slow but fine", "model": "gemini-3.8-flash", "usd": 0.001}}
+            else:
+                return base(body)
+            return {"jsonrpc": "2.0", "id": body["id"], "result": {"structuredContent": sc, "isError": not sc["ok"]}}
+        lab = self.lab({"/mcp": r}, mode="connected", hermes_token_file=str(self.tok))[0]
+        out = lab.chat({}, "claude", "claude-x", MSG, 1024)
+        self.assertEqual((out.text, seen), ("slow but fine", [False, True]))
+
     def test_failed_long_reply_raises_plain(self):
         lab = self.clab_with([], {"ok": True, "finished": True, "state": "failed",
                                   "error": {"code": "provider_error", "message": "max_tokens too large for this model"}})
