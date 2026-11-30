@@ -27,12 +27,12 @@ _raw_top = GT.webview_top
 
 def _top() -> int:
     """The screen dump misses Chrome's WebView now and then (runs 3 + 4, 2026-11-30): retry, then the last good value."""
-    for n in range(4):
+    for n in range(8):
         try:
             _TOP[0] = _raw_top()
             return _TOP[0]
         except RuntimeError:
-            time.sleep(1.5)
+            time.sleep(2)
     if _TOP[0] is None:
         raise RuntimeError("Can't find Chrome's page area on the phone screen")
     print(f"   (screen dump missed the page — using the last top {_TOP[0]})")
@@ -103,6 +103,11 @@ def main() -> int:
             time.sleep(5)
     time.sleep(3)
     if not check("Guided open", wait_for("location.pathname==='/guided' && !!document.getElementById('box')", 30), ev("location.href")):
+        return GT.report()
+    try:
+        check("page area found on screen", _top() > 0, _TOP[0])          # a first good reading for the fallback
+    except RuntimeError as e:
+        check("page area found on screen", False, str(e))
         return GT.report()
     if not check("work-tabs.js loaded", wait_for("!!window.WorkTabs && !!window.WTABS", 15) or (print("   → systemctl --user restart ailab"), False)[1],
                  ""):
