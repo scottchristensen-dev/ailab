@@ -190,7 +190,7 @@
     function act(label, fn, cls) { var b = el("button", cls || null, label); b.type = "button"; b.onclick = function () { m.remove(); fn(); }; m.appendChild(b); }
     var a = list(), ss = sets();
     m.appendChild(el("div", "wt-mh", "📚 Tab sets"));
-    if (a.length) act("💾 Save these " + a.length + " tabs as a set…", function () {
+    if (a.length) act("💾 Save " + (a.length === 1 ? "this tab" : "these " + a.length + " tabs") + " as a set…", function () {
       var def = (a[0] && a[0].p) ? a[0].p + " " + new Date().toLocaleDateString(undefined, { weekday: "short" }) : "";
       var n = prompt("Name this set (same name replaces it)", def);
       if (n != null && saveSet(n)) draw();
