@@ -20,6 +20,7 @@ import hx_touch as HX                                # noqa: E402
 
 GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-selfbuild"
 URL = "http://10.0.2.2:8780/selfbuild"
+GT.HINT = "8780"                                     # Hermes page, not the Lab — ev/shot must find this tab
 ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
 
 
@@ -51,11 +52,19 @@ def main() -> int:
     check("📚 lessons line", ev("document.getElementById('lines').innerText.includes('lessons')"))
     check("🪜 ladder line", ev("document.getElementById('lines').innerText.includes('Rung 12')"))
     check("✋ Waiting on you drawn", wait_for("!document.getElementById('asked').textContent.includes('Loading')", 15))
-    check("teach cards say what they become", ev("[...document.querySelectorAll('#asked .row.ask')].every(r=>/skill|Craft Book|bundle|Merge/.test(r.innerText))"))
+    check("teach cards say what they become", ev("[...document.querySelectorAll('#asked .row.ask')].every(r=>/skill|Craft Book|bundle|Merge/.test(r.textContent))"))
     shot("00-top")
     layout("top")
 
-    tap("#round", 0, "🔁 Run a round")
+    # hermes-nav lifts the page's top buttons into its bar (#hnav .hn-sl) and hides the originals — tap the bar copy
+    i = ev("[...document.querySelectorAll('#hnav button')].findIndex(b=>b.offsetParent&&b.textContent.includes('Run a round'))")
+    if isinstance(i, int) and i >= 0:
+        tap("#hnav button", i, "🔁 Run a round")
+    else:                                            # phone width: it sits in ⋯ More — open it like a person would
+        tap("#hnav-more", 0, "⋯ More (for 🔁 Run a round)")
+        wait_for("!!document.querySelector('#hn-menu.hn-open')", 5)
+        j = ev("[...document.querySelectorAll('#hn-menu button')].findIndex(b=>b.offsetParent&&b.textContent.includes('Run a round'))")
+        tap("#hn-menu button", j if isinstance(j, int) and j >= 0 else 0, "🔁 Run a round (in ⋯ More)")
     check("round finishes ($0, builds nothing)", wait_for("document.getElementById('msg').textContent.includes('Round done')", 90),
           ev("document.getElementById('msg').textContent"))
     check("round steps drawn", wait_for("document.querySelectorAll('#steps .row').length>0", 20))

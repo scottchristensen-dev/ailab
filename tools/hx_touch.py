@@ -43,5 +43,8 @@ def flip_theme(label: str = "theme") -> bool:
             return False
         ev("(()=>{const s=document.getElementById('hn-th'); s.value=(document.documentElement.getAttribute('data-theme')==='dark')?'light':'dark';"
            " s.dispatchEvent(new Event('change',{bubbles:true})); return 1})()")
-        ev("(()=>{const m=document.getElementById('hn-menu'); if(m) m.classList.remove('hn-open'); return 1})()")
+        # close it the way the bar does (its own toggle) — pulling the class off left the bar thinking it was open,
+        # so the next ⋯ More tap closed it instead (selfbuild touch test 2026-11-30)
+        ev("(()=>{const m=document.getElementById('hn-menu'), b=document.getElementById('hnav-more');"
+           " if(m && m.classList.contains('hn-open') && b) b.click(); if(m) m.classList.remove('hn-open'); return 1})()")
     return check(f"{label} flips", wait_for(cond, 5))
