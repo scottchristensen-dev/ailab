@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>🪞 Show & change — AI Lab</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("ailab.theme") || "light"; } catch (e) {}</script>
+<style>
+  [data-theme="dark"] { --bg: #0d1520; --panel: #142133; --panel2: #1b2b40; --line: #2a3d57; --text: #e8dfc8; --dim: #a9a08c;
+    --accent: #c9a54a; --accent-ink: #1a1408; --calm: #26394f; --ok: #6f9c7a; --warn: #b89558; --bad: #b97a6c; }
+  [data-theme="light"] { --bg: #f5f2ec; --panel: #fbf9f4; --panel2: #ece6da; --line: #d6cdbb; --text: #1d2a3a; --dim: #5d6672;
+    --accent: #8a6a1f; --accent-ink: #fff8e6; --calm: #e3ebf2; --ok: #4f7a5a; --warn: #8a6a2c; --bad: #8f5446; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header .t { flex: 1; font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ib { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--line);
+        background: var(--panel2); color: inherit; text-decoration: none; font-size: 18px; cursor: pointer; padding: 0 10px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main { padding: 10px 12px 24px; max-width: 1800px; margin: 0 auto; display: grid; gap: 10px; }
+  details.how { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); }
+</style>
+</head>
+<body>
+<header>
+  <a class="ib" href="javascript:history.length>1?history.back():location.assign('/')" title="Back" aria-label="Back">←</a>
+  <a class="ib" href="/" title="Lab home" aria-label="Lab home">⌂</a>
+  <span class="t">🪞 Show & change</span>
+  <a class="ib" href="/guided" title="🧭 Guided — the same Hermes screen beside the coach chat" aria-label="Guided">🧭</a>
+  <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">🌙</button>
+</header>
+<main>
+  <div id="panel"></div>
+  <details class="how">
+    <summary>ℹ️ How this works</summary>
+    <p>⬅ Now is the real running app — click around it like normal. ▦ Pages shows every page as a picture; tap one to go there.</p>
+    <p>👆 Point at a spot, say what to change, ✨ Make it. The Lab's agent edits a copy, and ➡ New shows the real app with only that page swapped in.
+       🚦 says if it works (the code reads cleanly, no new errors, and the 🤖 robot tested the spot in a real browser).</p>
+    <p>✅ Keep sends it to ✋ Waiting for your OK. 🗑 throws it away. Nothing touches the real code before your OK. Bigger work (new studios, Python) goes through 🧭 Guided.</p>
+  </details>
+</main>
+<script src="/live-panel.js?v=1"></script>
+<script>
+  (function () {
+    const t = document.getElementById("theme");
+    const paint = () => { t.textContent = document.documentElement.dataset.theme === "dark" ? "☀️" : "🌙"; };
+    t.onclick = () => { const v = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = v; try { localStorage.setItem("ailab.theme", v); } catch (e) {} paint(); };
+    paint();
+    const q = new URLSearchParams(location.search);
+    const lp = LivePanel.mount(document.getElementById("panel"), { app: q.get("app") || "hermes", project: q.get("p") || "", key: "lp.page" });
+    if (q.get("path")) lp.open(q.get("path"));
+  })();
+</script>
+</body>
+</html>

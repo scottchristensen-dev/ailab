@@ -437,6 +437,9 @@
   .rz.v { top: 56px; bottom: 0; width: 10px; cursor: col-resize; } .rz.v::after { width: 4px; height: 72px; }
   .rz.h { height: 10px; cursor: row-resize; } .rz.h::after { height: 4px; width: 72px; }
   @media (min-width: 1000px) { .rz.on { display: block; } }
+  /* 🪟 Hermes live screen (2026-11-30): the real app beside the chat — ▦ pages, click around, 👆 a spot → 📍 into the chat */
+  #hxcard h2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #hxcard h2 .note { font-weight: 400; flex: 1 1 200px; }
 </style>
 </head>
 <body>
@@ -447,6 +450,8 @@
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
   <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
   <a class="ib" href="/projects" title="🗂 Projects — every project, where you stopped, what's left" aria-label="Projects" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🗂</a>
+  <button class="ib" id="hxbtn" type="button" title="🪟 Hermes live — see the real app here, pick a page, point at a spot to work on" aria-label="Hermes live screen" aria-pressed="false">🪟</button>
+  <a class="ib" href="/live" title="🪞 Show & change — the live screen on its own page" aria-label="Show and change" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🪞</a>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
@@ -505,6 +510,11 @@
 </aside>
 <div class="chatcol">
   <div id="err" class="err" hidden></div>
+  <section class="card" id="hxcard" hidden aria-label="Hermes live screen">
+    <h2>🪟 Hermes — live <span class="note">click around · ▦ Pages to choose · 👆 point at a spot to work on it</span>
+      <button class="btn" id="hxclose" type="button" title="Hide the Hermes screen (🪟 brings it back)" aria-label="Hide the Hermes screen">✕</button></h2>
+    <div id="hxpanel"></div>
+  </section>
   <section class="card" id="guide" hidden>
     <h2 id="gname"></h2>
     <div class="rail" id="rail" aria-label="Steps"></div>
@@ -588,6 +598,7 @@
 </dialog>
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=13"></script>
+<script src="/live-panel.js?v=1"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -1900,6 +1911,43 @@
     } catch (e) { oops(e); drawThread(); }
   }
   boot();
+
+  /* ---------- 🪟 Hermes live screen (2026-11-30, OUTLINE_2026-11-30_hermes-in-lab) ----------
+     The real Hermes in a panel above the chat (shared live-panel.js). 👆 a spot → ✏ Change / ➕ Add to / 🛠 Fix / 🧱 Build on →
+     a picture of the spot is attached and the box is filled with where it is (page, file, CSS path), ready for Scott's words. */
+  (function () {
+    const HX = 'ailab.guided.hx'; let lp = null;
+    const LEAD = { change: '✏ Change', add: '➕ Add to', fix: '🛠 Fix', build: '🧱 Build on' };
+    const ASK = { change: 'what should change here: ', add: 'what to add here: ', fix: "what's wrong here: ", build: 'what to build from this: ' };
+    async function onArea(a) {
+      if (!chat) { oops(new Error('Start or pick a chat first.')); return; }
+      $('status').textContent = '📍 Taking a picture of the spot…';
+      try {
+        const r = await fetch('/api/live/area', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ app: a.app, project: a.project, path: a.path, selector: a.selector }) }).then(x => x.json()).catch(() => ({}));
+        if (r && r.ok && r.b64) {
+          const bin = atob(r.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          await attach([new File([u], `spot-${a.file.replace(/\.html$/, '')}-${Date.now() % 100000}.png`, { type: 'image/png' })]);
+        } else $('status').textContent = '📍 No picture of the spot (' + ((r && r.why) || 'the robot could not take it') + ') — the words still say where it is.';
+      } catch (e) {}
+      const file = 'dist/hermes-local/hermes_local/web/' + a.file;
+      const where = `📍 ${LEAD[a.kind]} — ${a.app} › ${a.icon || ''} ${a.page} (${a.path.split('?')[0]}, file ${file})\n` +
+        `Spot: <${a.tag}>${a.text ? ` “${a.text.slice(0, 100)}”` : ''} · CSS path: ${a.selector}\n`;
+      const box = $('box'); box.value = where + (box.value.trim() ? box.value.trim() + '\n' : '') + ASK[a.kind];
+      box.focus(); box.setSelectionRange(box.value.length, box.value.length); box.dispatchEvent(new Event('input'));
+      setTimeout(() => { if (/Taking a picture/.test($('status').textContent)) $('status').textContent = ''; }, 400);
+    }
+    function show(on) {
+      $('hxcard').hidden = !on; $('hxbtn').setAttribute('aria-pressed', String(!!on)); store(HX, on ? '1' : '0');
+      if (on && !lp && window.LivePanel) lp = LivePanel.mount($('hxpanel'), { app: 'hermes', key: 'lp.guided', onArea });
+    }
+    $('hxbtn').onclick = () => show($('hxcard').hidden);
+    $('hxclose').onclick = () => show(false);
+    const saved = read(HX);
+    /* first time: open it when this chat is about Hermes (or has no project yet) — the deciding moment */
+    setTimeout(() => { const proj = chat && chat.focus && chat.focus.project;
+      show(saved === '1' || (saved == null && (!proj || proj === 'hermes'))); }, 600);
+  })();
 })();
 </script>
 <script>
