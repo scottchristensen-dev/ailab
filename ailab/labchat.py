@@ -315,6 +315,9 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     if SURVEY_ALL.match(text):                                 # 🌐 MASTER P2: the Lab runs the consolidation itself
         threading.Thread(target=_survey_turn, args=(cid, n), daemon=True).start()
         return c
+    if LOOP.match(text):                                       # 🔁 MASTER P5: one self-build loop round from the chat
+        threading.Thread(target=_loop_turn, args=(cid, n), daemon=True).start()
+        return c
     d = _dir(cid)
     shoot = shooter or _shoot
     if b["engine"] == "cc":
@@ -338,6 +341,32 @@ def send(app, cid: str, text: str, shooter=None, launcher=subprocess.Popen, pics
     else:
         threading.Thread(target=_lab_turn, args=(app, cid, n, shoot), daemon=True).start()
     return c
+
+
+LOOP = re.compile(r"^\s*(🔁\s*)?(run (a |the )?)?(loop|self[- ]build)( round| loop)?\s*[.!]?\s*$", re.I)
+
+
+def _loop_turn(cid: str, n: int, call=None) -> None:
+    """🔁 one round (spine → teach scan → routed Survey plan). Taps (▶ Begin building, ✅ teach, 🧩 merge) live on
+    Hermes ▸ 🔁 Self-build loop; the chat only reports."""
+    if call is None:
+        from . import guided as GD
+        call = GD.call
+    text, err = "", ""
+    try:
+        st, d = call("POST", "loop", body={"op": "round"})
+        if st != 200 or not d.get("ok"):
+            raise ChatError(d.get("error") or f"Hermes answered {st}")
+        st, s = call("POST", "loop", body={"op": "summary"})
+        text = (d.get("text") or "🔁 Round done.") + ("\n\n" + s["line"] if st == 200 and s.get("ok") else "") + \
+            "\n\nTaps (▶ Begin building · ✅ make reusable · 🧩 merge): Hermes ▸ 🔁 Self-build loop."
+    except Exception as e:                                     # noqa: BLE001
+        err = f"🔁 Loop: {e}"
+    c = load(cid)
+    for t in c["turns"]:
+        if t["n"] == n:
+            t.update(state="failed" if err else "done", text=text, error=err, ended=time.time())
+    save(c)
 
 
 SURVEY_ALL = re.compile(r"^\s*(🌐\s*)?(survey|consolidate) (everything|all( projects)?)\b", re.I)
