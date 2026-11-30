@@ -47,7 +47,13 @@ def xy(sel: str, i: int = 0):
     if not isinstance(r, list):
         return None
     x, y, w, h, dpr = r
-    top = GT.webview_top()
+    for n in range(4):                                  # the screen dump misses the WebView now and then (run 3, 2026-11-30)
+        try:
+            top = GT.webview_top(); break
+        except RuntimeError:
+            if n == 3:
+                return None
+            time.sleep(1.5)
     return round((x + w / 2) * dpr), round(top + (y + h / 2) * dpr), dpr, top
 
 
