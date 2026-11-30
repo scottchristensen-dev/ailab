@@ -142,8 +142,16 @@
       side.appendChild(tabs);
     }
     side.appendChild(scroll);
+    /* 🔒 privacy fold (Scott 2026-11-29): personal lists start one tap away. The desktop column shows on load, so
+       its chat list sits behind a face; on a phone the ☰ drawer already is that tap. */
+    var priv = el("button", "cs-btn cs-priv", "🔒 🗂 Your chats — tap to show"); priv.type = "button";
+    priv.style.cssText = "width:100%;min-height:52px;margin:8px 0;font-weight:700";
+    var hideB = el("button", "cs-btn", "🔒 Hide"); hideB.type = "button"; hideB.style.cssText = "min-height:44px;margin:6px 0";
+    function veil(v) { [q, tabs, scroll, hideB].forEach(function (x) { if (x) x.style.display = v ? "none" : ""; }); priv.style.display = v ? "" : "none"; }
+    priv.onclick = function () { veil(false); }; hideB.onclick = function () { veil(true); };
+    side.insertBefore(priv, tabs || scroll); side.appendChild(hideB);
     document.body.appendChild(tog); document.body.appendChild(back); document.body.appendChild(side);
-    if (window.matchMedia("(min-width:900px)").matches) document.body.classList.add("cs-push");
+    if (window.matchMedia("(min-width:900px)").matches) { document.body.classList.add("cs-push"); veil(true); } else veil(false);
 
     function openDrawer(v) { side.classList.toggle("cs-show", v); back.classList.toggle("cs-show", v); }
     tog.onclick = function () { openDrawer(!side.classList.contains("cs-show")); };
