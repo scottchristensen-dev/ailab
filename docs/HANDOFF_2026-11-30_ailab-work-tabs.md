@@ -38,3 +38,12 @@ python3 ~/hermes/scripts/wt.py drop hermes rcprompts
 ```
 
 Continue: `continue AI Lab work tabs from the 2026-11-30 handoff`
+
+## Argus touch test (Scott 12:45 "you test when vm argus is free")
+- **Run 1 — 17/22.** Strip sat below the side cards on the phone (`.chatcol` stacks under the aside), long-press + swipe landed
+  under the 2-row sticky header, tab text 15.3 px. Fixed `c4dca9f`: strip mounts before `<main>` (right under the header),
+  17 px text, `scroll-margin-top`.
+- **Run 2 — 21/23.** Strip at 57 px = header height, 17 px, swipe scrolls the strip 241 px and opens nothing, long-press 🗂 menu
+  fits (0 small), × closes the tab only, no console errors, no late shift. The 2 ❌ were the test: `#thread` is behind the
+  🔒 privacy fold (rect 0) and "tap outside" hit a 0×0 header title. Test fixed (taps a project pill instead).
+- Pictures + `result.json`: `~/hermes-data/_tmp/touch-worktabs/` (run 1 kept as `result-run1.json`, `run1.log`).
