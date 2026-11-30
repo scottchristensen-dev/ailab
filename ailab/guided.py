@@ -21,12 +21,12 @@ GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
-        "sessions", "session/timeline",
+        "sessions", "session/timeline", "worktabs",
         "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
-         "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "session/backfill",
+         "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "worktabs", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
          "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/remake", "make/send", "projects/finishline/tick", "projects/finishline/off",
          "plan/split", "plan/approve", "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf

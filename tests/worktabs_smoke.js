@@ -32,8 +32,11 @@ const INDEX = { chats: [
   { id: "d", store: "lab", title: "Woodland page", project: "woodland", at: T - 50, label: "" }],
   projects: ["erasmus", "hermes", "content"], styles: { hermes: { dark_bg: "#3B5A44", dark_tx: "#E8DFC8", symbol: "●" },
     erasmus: { dark_bg: "#34506B", dark_tx: "#E8DFC8", symbol: "■" }, content: { dark_bg: "#5B4A33", dark_tx: "#E8DFC8", symbol: "🎨" } } };
-const get = sub => { calls.push(sub); return { then(f) { f(INDEX); } }; };
-const post = (s, b) => { calls.push("POST " + s + " " + JSON.stringify(b)); return { then(f) { f({ ok: true }); } }; };
+let SRV = null;                                                  // W4: gandalf's worktabs (null = route missing → ignored)
+const get = sub => { calls.push(sub); return { then(f) { f(sub === "worktabs" ? (SRV || {}) : INDEX); } }; };
+const post = (s, b) => { if (s === "worktabs") { SRV.rev++; SRV.tabs = (b.tabs || []).concat(SRV.tabs.filter(t => t.store === "rchat")); SRV.sets = b.sets || []; pushes.push(b); return { then(f) { f(SRV); } }; }
+  calls.push("POST " + s + " " + JSON.stringify(b)); return { then(f) { f({ ok: true }); } }; };
+const pushes = [];
 
 LS["ailab.worktabs"] = JSON.stringify([{ id: "gone", store: "lab", seen: T - 3600 }]);   // an old tab whose chat is gone
 W.touch("fresh", "lab");                                        // a just-made chat the index doesn't list yet — kept
@@ -94,4 +97,25 @@ W._t.forgetSet("hermes MORNING");
 out.forgot = W._t.sets().length === 0;
 LS["ailab.worktabs"] = JSON.stringify([{ id: "d", store: "lab", seen: T }]); api.reload();
 out.no_sets_single_hidden = strip.hidden === true;
+// 🗂 W4 sync with gandalf
+global.setTimeout = fn => { fn(); return 0; };
+SRV = { rev: 0, tabs: [], sets: [] };
+LS["ailab.worktabs"] = JSON.stringify([{ id: "a", store: "lab", seen: T }, { id: "b", store: "lab", seen: T }]);
+api.reload();
+out.first_sync_pushes = pushes.length >= 1 && pushes[0].app === "lab" && pushes[0].tabs.map(x => x.id).join("") === "ab";
+const np = pushes.length; api.reload(); api.reload();
+out.no_push_without_change = pushes.length === np;
+SRV.rev++; SRV.tabs = [{ id: "c", store: "labchat", t: "Lab sidebar" }, { id: "b", store: "lab" }, { id: "r1", store: "rchat", t: "Silver" }, { id: "r2", store: "rchat", t: "Tax" }];
+SRV.sets = [{ name: "Desk", tabs: [{ id: "c", store: "labchat" }], at: T }];
+const np2 = pushes.length;
+api.reload();
+out.adopted = ["c", "b"].every(id => W._t.list().some(x => x.id === id)) && !W._t.list().some(x => x.id === "a") && W._t.sets().length === 1 && W._t.sets()[0].name === "Desk";
+out.adopt_no_echo = pushes.length === np2;
+out.phone_chip = strip.all("wt-phone").length === 1 && strip.all("wt-phone")[0].textContent === "📱 2 on phone";
+strip.all("wt-phone")[0].onclick();
+out.phone_menu = document.getElementById("wt-menu").children.map(c => c.textContent);
+document.getElementById("wt-menu").remove();
+W._t.saveSet("Morning");
+out.set_pushed = pushes.length > np2 && pushes[pushes.length - 1].sets.some(x => x.name === "Morning");
+
 console.log(JSON.stringify(out));
