@@ -20,8 +20,13 @@ Workbench loads the 4 files, 0 console errors; all 11 views (start, chat, prompt
 render with no error. Top bar at 412 / 1129 / 1299 / 1300 / 1600 / 1899 / 2264 px: no overlap, no clipped words, no sideways scroll.
 Door pill shows "hermes" like the workbench.
 
-## UNVERIFIED
-- Argus phone touch test of the workbench (phone width was measured in a frame, not tapped).
+## Argus touch test — PASS (13:00, Pixel 5 AVD, 393×722, real taps via /api/argus)
+Front door: loads, 6 chips, no sideways scroll, only the reserved kind line < 44 px · ☰ opens full height + ✕ closes · results fold
+opens (3 tiles) + closes · 🎨 chip sets the kind · typed + Send → picture ✅ 25 s 👁 100/100 · ★★★★ saved · ✅ Kept · ⋯ More opens
+(🎬 Bring to life · ⬇ Full size) · ✋ Next → 3 Not now removes it · no "Not saved" line.
+Workbench: loads wb-core/bench/agent/library.js, no sideways scroll, top bar 48 px, every control 44×44 (back, door, home, ⋯, ⚙, theme)
+· ⋯ opens 8 entries at 48 px · 📚 Library opens from it · ← Back returns. Touch test for U1 + U1b + U2 = done.
+Rig note: with the keyboard up, taps must subtract `visualViewport.offsetTop` (added to TOUCH_TEST_STANDARD.md as `tapVV`, hermes `704aa2b`).
 
 ## Rule for anyone editing the workbench now
 Edit the part that holds the code (`grep -n "function name(" ailab/web/wb-*.js`). A new top-level call that runs at load goes in the
@@ -37,6 +42,8 @@ python3 ~/hermes/scripts/wt.py drop ailab u2hand
 python3 ~/hermes/scripts/wt.py drop ailab livepass
 python3 ~/hermes/scripts/wt.py drop ailab doornits
 python3 ~/hermes/scripts/wt.py drop ailab doornits2
+python3 ~/hermes/scripts/wt.py drop ailab touchrec
+python3 ~/hermes/scripts/wt.py drop hermes touchvv
 ```
 
 ## Left
