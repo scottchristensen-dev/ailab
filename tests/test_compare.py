@@ -38,7 +38,7 @@ class Brains:
     def provider(self, name):
         return self.providers[name]
 
-    def chat(self, project, prov, model, msgs, max_tokens=1024, cap_usd=None, task=""):
+    def chat(self, project, prov, model, msgs, max_tokens=1024, cap_usd=None, task="", tool=None):   # 🛠 U3.4: the real lab.chat takes a tool now
         self.calls.append((prov, model))
         if self.gate:
             self.gate.wait(5)
