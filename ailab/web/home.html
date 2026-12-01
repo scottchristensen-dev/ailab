@@ -223,7 +223,7 @@
         const B = (label, fn, pri, where) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.onclick = fn; (where || row).append(b); return b; };
         const toChange = () => { change = { path: o.path, text }; kind = ''; paintKind(); $('box').focus(); };
         const animate = secs => run(text, 'video', () => api('POST', 'make/op', { tier, op: 'animate', prompt: text, path: o.path, ...(secs ? { seconds: secs } : {}) }));
-        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); im.addEventListener('load', () => reveal(card), { once: true }); card.append(im); }
+        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); im.addEventListener('load', () => { const nx = card.nextElementSibling; reveal(nx && nx.classList.contains('next') ? nx : card); }, { once: true }); card.append(im); }
         else { const v = el('video'); v.controls = true; v.src = file(o.path); card.append(v); }
         card.append(rateRow(o.path, extra));
         const keepB = B('✅ Keep', async () => { const on = !keepB.classList.contains('kept');
@@ -273,7 +273,7 @@
     const c = el('div', 'card next'); c.append(el('b', null, '✋ Next: bring it to life?'));
     const N = (label, fn, best) => { const b = el('button', best ? 'best' : null, label); b.type = 'button'; b.onclick = () => { c.remove(); fn(); }; c.append(b); };
     N('1 · 🎬 5 s clip from this', toClip, true); N('2 · ✏️ Change it', toChange); N('3 · Not now', () => {});
-    after.after(c);
+    after.after(c); reveal(c);
   }
   // ＋ attach: photos the next picture or clip should follow (faces, a place, a style)
   function paintRefs() { $('refs').textContent = '';
@@ -348,7 +348,8 @@
     } catch (e) {}
   }
   (async () => { try { const d = await api('GET', 'projects'); (d.projects || d.cards || []).forEach(p => { const o = el('option', null, (p.icon || '📁') + ' ' + (p.label || p.id)); o.value = p.id; $('proj').append(o); });
-      $('proj').value = store.get('door.project', ''); if ($('proj').selectedIndex < 0) $('proj').value = ''; } catch (e) {} latest(); })();
+      let wb = ''; try { wb = JSON.parse(store.get('ailab.project', '""')) || ''; } catch (e) {}   // 📁 no pick on the door → follow the workbench's project
+      $('proj').value = store.get('door.project', '') || wb; if ($('proj').selectedIndex < 0) $('proj').value = ''; } catch (e) {} latest(); })();
   $('proj').onchange = () => { store.set('door.project', proj()); latest(); };
   (async () => { try { const d = await api('GET', 'decide?status=waiting'); const n = d.waiting || 0;
       if (n) { $('needs').textContent = '✋ ' + n + ' need' + (n === 1 ? 's' : '') + ' you ›'; $('needs').setAttribute('aria-label', n + (n === 1 ? ' thing needs' : ' things need') + ' you — open the decision cards'); $('needs').classList.add('show'); } } catch (e) {} })();
