@@ -579,3 +579,6 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
     header .ib[data-lb]:not(#projnew) { display: none !important; }
     #more { display: inline-flex; align-items: center; justify-content: center; }
   }
+
+  /* 🔍 U3.3 second look */
+  .look ul { margin: 6px 0 8px 20px; padding: 0; } .look li { margin: 2px 0; }

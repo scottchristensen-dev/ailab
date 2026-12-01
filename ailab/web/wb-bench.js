@@ -953,6 +953,20 @@ function startView() {
       h("div", { class: "shots" }, (rb.shots || []).map(n => h("figure", {}, h("figcaption", {}, n === "opened.png" ? "📸 When it opened" : n === "phone.png" ? "📱 On a phone (390×844)" : "📸 After the robot pressed start and some keys"),
         h("img", { src: `/api/agent/shot?id=${encodeURIComponent(run.id)}&name=${encodeURIComponent(n)}`, alt: "Robot screenshot", loading: "lazy" })))));
     if (running) return;
+    /* 🔍 U3.3 second look: a different model read the plan + the changes */
+    const rv = run.review;
+    if (rv && rv.state === "checking") resRobot.append(h("div", { class: "note" }, "🔍 Second look — another model is reading the changes against the plan…"));
+    else if (rv && rv.state === "clear") resRobot.append(h("div", {}, h("b", {}, "🔍 Second look: "), `no gaps found (${rv.model || "local model"}).`));
+    else if (rv && rv.state === "accepted") resRobot.append(h("div", { class: "note" }, `🔍 Second look found ${rv.gaps.length} — you accepted it as is.`));
+    else if (rv && rv.state === "gaps") {
+      const rn = h("span", { class: "note" });
+      resRobot.append(h("div", { class: "look" }, h("b", {}, `🔍 Second look found ${rv.gaps.length}:`), h("ul", {}, ...rv.gaps.map(g => h("li", {}, g))),
+        h("div", { class: "row" },
+          h("button", { class: "btn pri", type: "button", title: "The builder gets these and more steps, then checks again",
+            onclick: async () => { const a = await api("/api/agent/lookfix", { id: run.id }); if (!a.ok) { rn.textContent = `${a.icon || "⚠️"} ${a.message || "Not started."}`; return; }
+              store.set("agrun." + p.id, a.run.id); if (ag && ag.paint) ag.paint(a.run); else onRun(a.run); } }, "⭐ Fix these"),
+          h("button", { class: "btn", type: "button", onclick: async () => { const a = await api("/api/agent/lookok", { id: run.id }); if (a.ok) onRun(a.run); else rn.textContent = `⚠️ ${a.message || ""}`; } }, "✓ Accept anyway"), rn)));
+    }
     const kept = store.get(keptKey, []), open = chg.filter(s => !kept.includes(run.id + ":" + s.n));
     if (run.can_continue && ag) resBtns.append(h("button", { class: "btn pri", type: "button", title: "Give it more steps and carry on from where it stopped", onclick: () => ag.more(run) }, "▶ Continue ⭐"));
     if (run.can_resume && ag) resBtns.append(h("button", { class: "btn pri", type: "button", title: "The Lab restarted mid-run — carry on from the last step", onclick: () => ag.more(run, "resume") }, "▶ Resume ⭐"));
