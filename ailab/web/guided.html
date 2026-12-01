@@ -489,6 +489,17 @@
   .steer .srow .btn { min-height: 48px; border-radius: 12px; border-style: solid; background: var(--panel2); color: var(--text); }
   footer .row.comp textarea { border-radius: 22px; padding: 10px 14px; }
   #send { border-radius: 22px; font-weight: 700; }
+  /* M5 slim phone footer (2026-11-30, live: 284 px): plan line + 🚀 share one row, a clear pre-flight hides,
+     Park / Build prompt move into the ＋ tray (JS), the cost line goes (the tier chip already shows spend) */
+  @media (max-width: 640px) {
+    footer .ready, footer .ready.c-green { flex-wrap: nowrap; gap: 8px; }
+    footer .ready .meter2 { gap: 4px; }
+    footer .ready .bar { height: 6px; }
+    footer .ready .btn.go { flex: 0 0 auto; min-height: 44px; padding: 6px 12px; }
+    footer #pfl.clear { display: none !important; }
+    footer .meter { display: none !important; }
+    footer .in { gap: 6px; }
+  }
   /* M5 one-row phone header (2026-11-30, live: two rows = 105 px): under 641 px the worded icons fold into ⋯ More with words,
      and the chat's name gets the room back. Same pattern as the Lab home (index.html ⋯ More, 2026-11-28). */
   #more { display: none; }
@@ -1440,6 +1451,9 @@
     sweep(); new MutationObserver(sweep).observe(row, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
     new MutationObserver(sweep).observe(tray, { attributes: true, subtree: true, attributeFilter: ['aria-pressed'] });
     $('attfile').addEventListener('change', () => { tray.hidden = true; });
+    if (matchMedia('(max-width: 640px)').matches) {                  /* M5 slim footer: 💡 Park + 🧾 Build prompt live in the ＋ tray on a phone */
+      [$('parkbtn'), $('bpbtn')].forEach(b => { if (b) { tray.appendChild(b); b.addEventListener('click', () => { tray.hidden = true; }); } });
+      plus.setAttribute('aria-label', 'Attach, recipe, park an idea or build prompt'); }
     $('recipebtn').addEventListener('click', () => { tray.hidden = true; });
     const typing = () => document.body.classList.toggle('gtyping', !!$('box').value.trim());
     $('box').addEventListener('input', typing); setInterval(typing, 700);
@@ -1683,6 +1697,7 @@
   }
   function drawPreflight() {
     const box = $('pfl'); box.hidden = !pf; if (!pf) return;
+    box.classList.toggle('clear', !!pf.all);                         /* M5: a clear pre-flight needs no line on a phone */
     const n = pf.rows.filter(x => x.ok).length;
     $('pflsum').textContent = `✈ Pre-flight ${n}/${pf.rows.length}${pf.all ? ' — clear' : ' — ' + (pf.rows.find(x => !x.ok) || {}).label + ' not ready'}`;
     const rb = $('pflrows'); rb.innerHTML = '';
