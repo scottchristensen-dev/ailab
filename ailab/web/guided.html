@@ -489,7 +489,25 @@
   .steer .srow .btn { min-height: 48px; border-radius: 12px; border-style: solid; background: var(--panel2); color: var(--text); }
   footer .row.comp textarea { border-radius: 22px; padding: 10px 14px; }
   #send { border-radius: 22px; font-weight: 700; }
+  /* M5 one-row phone header (2026-11-30, live: two rows = 105 px): under 641 px the worded icons fold into ⋯ More with words,
+     and the chat's name gets the room back. Same pattern as the Lab home (index.html ⋯ More, 2026-11-28). */
+  #more { display: none; }
+  #moremenu { position: fixed; z-index: 30; right: 8px; top: var(--hh, 52px); min-width: 230px; max-width: calc(100vw - 16px);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    display: flex; flex-direction: column; }
+  #moremenu[hidden] { display: none; }
+  #moremenu button { display: flex; align-items: center; gap: 12px; min-height: 48px; width: 100%; text-align: left; background: none; border: 0;
+    border-radius: 12px; padding: 0 12px; font-size: 17px; color: inherit; cursor: pointer; }
+  #moremenu button:hover, #moremenu button:focus-visible { background: var(--panel2); }
+  @media (max-width: 640px) {
+    header { flex-wrap: nowrap; }
+    header .ib[data-lb] { display: none !important; }
+    #more { display: inline-flex; align-items: center; justify-content: center; }
+    header > span.title { display: flex !important; flex: 1 1 0; min-width: 0; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; font-size: .95rem; }
+    header > span.title > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
 </style>
+<link rel="stylesheet" href="/lab-look.css?v=1">
 </head>
 <body>
 <header>
@@ -497,14 +515,16 @@
   <a class="ib" href="/" title="Home" aria-label="Home">⌂</a>
   <span class="title"><span class="tname">🧭 Guided</span> <img id="hereimg" class="hereimg" alt="" hidden><span id="projpill" class="projpill" hidden title="This chat's project — tap 🎯 Change to switch"></span><span id="herechip" class="herechip" hidden></span></span>
   <button class="ib" id="chatonly" type="button" title="💬 Chat only — hide the side cards (tap again to bring them back)" aria-label="Chat only" aria-pressed="false">💬</button>
-  <button class="ib" id="consolidate" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
-  <a class="ib" href="/projects" title="🗂 Projects — every project, where you stopped, what's left" aria-label="Projects" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🗂</a>
-  <button class="ib" id="hxbtn" type="button" title="🪟 Hermes live — see the real app here, pick a page, point at a spot to work on" aria-label="Hermes live screen" aria-pressed="false">🪟</button>
-  <a class="ib" href="/live" title="🪞 Show & change — the live screen on its own page" aria-label="Show and change" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🪞</a>
+  <button class="ib" id="consolidate" data-lb="Consolidate chats" type="button" title="🔄 Consolidate — pull this project's chats into one source-of-truth chat" aria-label="Consolidate chats">🔄</button>
+  <a class="ib" data-lb="Projects" href="/projects" title="🗂 Projects — every project, where you stopped, what's left" aria-label="Projects" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🗂</a>
+  <button class="ib" id="hxbtn" data-lb="Hermes live" type="button" title="🪟 Hermes live — see the real app here, pick a page, point at a spot to work on" aria-label="Hermes live screen" aria-pressed="false">🪟</button>
+  <a class="ib" data-lb="Show &amp; change" href="/live" title="🪞 Show & change — the live screen on its own page" aria-label="Show and change" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🪞</a>
   <button class="ib" id="newchat" type="button" title="New chat" aria-label="New chat">＋</button>
-  <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
+  <a class="ib" data-lb="Memory" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
+  <button class="ib" id="more" type="button" title="More — Consolidate, Projects, Hermes live, Show &amp; change, Memory" aria-label="More" aria-haspopup="true" aria-expanded="false" aria-controls="moremenu">⋯</button>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
+<div id="moremenu" role="menu" aria-label="More" hidden></div>
 <section class="brail" id="brail" hidden aria-label="Plan steps — what is agreed and what is still open">
   <div class="gates" id="gates"></div>
   <button class="note missbtn" id="readymiss" type="button" hidden title="Open the decision this plan is waiting on"></button>
@@ -648,6 +668,22 @@
     <div id="svout" hidden></div>
   </div>
 </dialog>
+<script>
+/* ⋯ More (M5 2026-11-30): one entry per worded header icon; tapping an entry taps the real icon (pattern from index.html) */
+(function(){
+  const more=document.getElementById('more'), menu=document.getElementById('moremenu'); if(!more||!menu) return;
+  [...document.querySelectorAll('header .ib[data-lb]')].forEach(e=>{ const b=document.createElement('button'); b.type='button'; b.setAttribute('role','menuitem');
+    const ic=document.createElement('span'), lb=document.createElement('span'); ic.setAttribute('aria-hidden','true'); ic.textContent=e.textContent.trim(); lb.textContent=e.dataset.lb;
+    b.append(ic, lb); b.title=e.title||''; b.addEventListener('click',()=>{ close(); e.click(); }); menu.appendChild(b); });
+  function place(){ const h=document.querySelector('header'); if(h) menu.style.top=Math.round(h.getBoundingClientRect().bottom)+'px'; }
+  function open(){ place(); menu.hidden=false; more.setAttribute('aria-expanded','true'); const f=menu.querySelector('button'); f&&f.focus({preventScroll:true}); }
+  function close(){ menu.hidden=true; more.setAttribute('aria-expanded','false'); }
+  more.addEventListener('click',ev=>{ ev.stopPropagation(); menu.hidden?open():close(); });
+  document.addEventListener('click',ev=>{ if(!menu.hidden && !menu.contains(ev.target)) close(); });
+  document.addEventListener('keydown',ev=>{ if(ev.key==='Escape' && !menu.hidden){ close(); more.focus(); } });
+  addEventListener('resize',()=>{ if(!menu.hidden) place(); });
+})();
+</script>
 <script src="/term-mode.js?v=15"></script>
 <script src="/chat-sidebar.js?v=14"></script>
 <script src="/work-tabs.js?v=6"></script>

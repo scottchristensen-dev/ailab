@@ -1,0 +1,35 @@
+/* 🎨 lab-look.css — the shared AI Lab look (Smooth Build M5, 2026-11-30).
+   Source: the "Smooth Build — Guided chat mockup" Scott approved ("That looks great. Push for more design in that nature
+   through the entire ai lab system"). Linked AFTER each page's own <style>, so these rules win on equal specificity.
+   Colours come only from each page's theme vars (--bg --panel --panel2 --line --text --dim --accent --accent-ink --calm
+   --ok --warn --bad); nothing here adds a colour. Shape, spacing and weight only — no layout changes. */
+:root { --lk-r: 16px; --lk-r2: 12px; }
+
+/* top bar: one calm strip, rounded tap targets */
+header { border-bottom: 1px solid var(--line); }
+header .ib { border-radius: var(--lk-r2); }
+header .ib:hover, header .ib:focus-visible { background: var(--panel2); }
+
+/* cards: rounder, a little more air */
+.card, .panel-card, dialog { border-radius: var(--lk-r); }
+.card { padding: 14px; }
+
+/* buttons: solid, rounded, bold primary */
+.btn { border-radius: var(--lk-r2); }
+.btn.pri { font-weight: 700; }
+.btn:focus-visible, .ib:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* chips: pills */
+.chip { border-radius: 999px; }
+
+/* fields: rounded, comfortable */
+input[type="text"], input[type="search"], input:not([type]), select, textarea { border-radius: var(--lk-r2); }
+
+/* dialogs and pop-up menus: one frame */
+dialog { border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+dialog::backdrop { background: rgba(5, 10, 18, .55); }
+#moremenu { border-radius: var(--lk-r); }
+#moremenu button { border-radius: var(--lk-r2); }
+
+/* the one gold frame = "this needs you" (decision cards, waiting changes) */
+.lk-needs { border: 2px solid var(--accent) !important; }
