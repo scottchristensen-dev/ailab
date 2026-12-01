@@ -59,10 +59,10 @@
       ".cs-row:hover{background:var(--panel2);border-color:var(--line)}" +
       ".cs-row .cs-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}" +
       ".cs-row .cs-sub{font-size:.95rem;color:var(--dim);white-space:nowrap}" +
-      ".cs-x{min-height:40px;min-width:40px;border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:1.1rem;border-radius:8px}" +
+      ".cs-x{min-height:44px;min-width:44px;border:0;background:transparent;color:var(--dim);cursor:pointer;font-size:1.1rem;border-radius:8px}" +
       ".cs-x:hover{background:var(--line)}" +
       ".cs-proj{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px}" +
-      ".cs-chip{min-height:40px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:.95rem}" +
+      ".cs-chip{min-height:44px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;font-size:.95rem}" +
       ".cs-chip.on{border-color:var(--accent);background:var(--calm);font-weight:600}" +
       ".cs-head{border:1px solid var(--accent);border-radius:12px;background:var(--panel2);padding:10px;display:grid;gap:8px;margin:4px}" +
       ".cs-menu{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:170px;box-shadow:0 8px 24px rgba(0,0,0,.4)}" +
@@ -70,7 +70,7 @@
       ".cs-menu button:last-child{border-bottom:0}" +
       "#cs-side{width:min(300px,86vw)}" +
       ".cs-row{border-left:3px solid transparent}" +
-      ".cs-more{min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.95rem}" +
+      ".cs-more{min-height:44px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.95rem}" +
       ".cs-head .cs-pn{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:1.05rem;border-radius:8px;padding:6px 10px;text-align:center}" +
       /* 🧵 Threads tab (2026-11-29) */
       ".cs-tabs{display:flex;gap:6px;padding:8px 10px 0}" +

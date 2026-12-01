@@ -4751,7 +4751,7 @@ function liveView() {
   const p = curProject(), box = h("div", { id: "live" }, h("p", { class: "note" }, "⏳ Opening the live screen…"));
   const start = () => { if (livePanel) livePanel.close(); livePanel = LivePanel.mount(box, { app: "hermes", project: p.id, key: "lp.lab" }); };
   if (window.LivePanel) setTimeout(start);
-  else { const sc = document.createElement("script"); sc.src = "/live-panel.js?v=1"; sc.onload = start; document.head.appendChild(sc); }
+  else { const sc = document.createElement("script"); sc.src = "/live-panel.js?v=2"; sc.onload = start; document.head.appendChild(sc); }
   return [projectRow(), h("div", { class: "runbar" },
     h("a", { class: "btn", href: "/live?p=" + encodeURIComponent(p.id), title: "The same screen on its own page — bigger, easy to bookmark" }, "↗ Own page (/live)"),
     h("a", { class: "btn", href: "/guided", title: "Bigger work — new studios, Python, several pages — with the coach" }, "🧭 Bigger work → Guided")), box];
