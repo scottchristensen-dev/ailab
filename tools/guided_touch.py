@@ -176,6 +176,16 @@ def main() -> int:
     TG._adb("shell", "input", "keyevent", "111", timeout=10)    # hide the keyboard (Esc)
     time.sleep(1)
     tap("#send", label="Send")
+    # 2026-11-30: a new chat now opens 🗂 "Name this session" on the first Send — fill it like Scott would, then ▶ Start
+    if wait_for("!!document.querySelector('.ssheet')", 15):
+        ev("""(()=>{const sh=document.querySelector('.ssheet'); const n=sh.querySelector('input[type=text]');
+          if(n && !n.value.trim()) n.value='touch test'; const p=sh.querySelector('select');
+          if(p){const o=[...p.options].find(o=>o.value==='ailab')||[...p.options].find(o=>o.value); if(o){p.value=o.value; p.dispatchEvent(new Event('input'));}}
+          return 1})()""")
+        TG._adb("shell", "input", "keyevent", "111", timeout=10)
+        time.sleep(1)
+        tap(".ssheet .btn.pri", label="▶ Start session")
+        check("session sheet closed", wait_for("!document.querySelector('.ssheet')", 20), "")
     check("Steve answered", wait_for("!document.querySelector('.msg.notice')?.textContent.includes('answering') && "
                                      "document.querySelectorAll('.msg.assistant, .msg.notice').length > 0", 120), "")
     shot("02-answer")

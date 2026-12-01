@@ -34,7 +34,7 @@
     s.textContent = `
 .lp{display:grid;gap:8px;font-size:17px;color:var(--text,#e8dfc8)}
 .lp .lpbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.lp button,.lp select,.lp input[type=search]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line,#2a3d57);background:var(--panel2,#1b2b40);color:inherit;padding:0 12px;cursor:pointer}
+.lp button,.lp select,.lp input[type=search]{font:inherit;font-size:16px;min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--line,#2a3d57);background:var(--panel2,#1b2b40);color:inherit;padding:0 12px;cursor:pointer}
 .lp button.pri{background:var(--accent,#c9a54a);color:var(--accent-ink,#1a1408);border-color:var(--accent,#c9a54a);font-weight:700}
 .lp button[disabled]{opacity:.5;cursor:default}
 .lp .seg{display:inline-flex;border:1px solid var(--line,#2a3d57);border-radius:10px;overflow:hidden}
