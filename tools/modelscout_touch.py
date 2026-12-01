@@ -74,9 +74,11 @@ def main() -> int:
 
     if ev("document.getElementById('ms-run').disabled"):
         check("🔎 Check now ready (not busy)", wait_for("!document.getElementById('ms-run').disabled", 240))
-    t0 = ev("(window.__msT=Date.now())")
+    ev("(window.__msSum=document.querySelector('#ms-body .ms-sum').innerText)")
     tap("#ms-run", 0, "🔎 Check now")
-    check("research starts", wait_for("/Researching/.test(document.getElementById('ms-body').textContent+document.getElementById('ms-msg').textContent)", 15))
+    # a fast run (~2 s) can finish between polls, so "started" = busy seen OR the summary line changed
+    check("research starts", wait_for("/Researching/.test(document.getElementById('ms-body').textContent+document.getElementById('ms-msg').textContent) || "
+                                      "(document.querySelector('#ms-body .ms-sum')||{}).innerText!==window.__msSum", 30))
     check("🔎 Check now completes", wait_for("!!document.getElementById('ms-run') && !document.getElementById('ms-run').disabled && "
                                            "!/Researching new models/.test(document.getElementById('ms-body').textContent)", 300))
     check("summary says last check is recent", ev("/Last check (\\d+ min ago)/.test(document.getElementById('ms-body').textContent)"),
