@@ -54,7 +54,8 @@
   #kind { display:block; font-size:17px; color:var(--dim); min-height:22px; background:none; border:none; padding:0; text-align:left; width:100%; cursor:pointer; }
   textarea { width:100%; min-height:48px; max-height:40vh; resize:none; border:none; outline:none; background:transparent; font-size:19px; line-height:1.45; }
   .bar { display:flex; align-items:center; gap:8px; margin-top:4px; }
-  .pill { min-height:48px; padding:0 14px; border-radius:24px; border:1px solid var(--line); background:var(--panel2); font-size:17px; cursor:pointer; white-space:nowrap; }
+  .pill { min-height:48px; min-width:0; flex:0 1 auto; padding:0 14px; border-radius:24px; border:1px solid var(--line); background:var(--panel2); font-size:17px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar .round, #send { flex:none; }
   #mic { width:48px; height:48px; font-size:20px; background:var(--panel2); }
   #mic.live { background:#8f3a2e; color:#fff; }
   #send { flex:none; width:56px; height:56px; border-radius:50%; border:none; background:var(--accent); color:var(--ink); font-size:24px; font-weight:700; cursor:pointer; }
@@ -220,8 +221,8 @@
         const row = el('div', 'row row3'), extra = el('div', 'row extra'); extra.hidden = true;
         const B = (label, fn, pri, where) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.onclick = fn; (where || row).append(b); return b; };
         const toChange = () => { change = { path: o.path, text }; kind = ''; paintKind(); $('box').focus(); };
-        const animate = secs => run(text, 'video', () => api('POST', 'make/op', { op: 'animate', prompt: text, path: o.path, ...(secs ? { seconds: secs } : {}) }));
-        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); im.onclick = () => { $('bigimg').src = file(o.path); $('big').showModal(); }; card.append(im); }
+        const animate = secs => run(text, 'video', () => api('POST', 'make/op', { tier, op: 'animate', prompt: text, path: o.path, ...(secs ? { seconds: secs } : {}) }));
+        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); card.append(im); }
         else { const v = el('video'); v.controls = true; v.src = file(o.path); card.append(v); }
         card.append(rateRow(o.path, extra));
         const keepB = B('✅ Keep', async () => { const on = !keepB.classList.contains('kept');
@@ -229,11 +230,11 @@
           catch (e) { saveNote(card, e); } }, true);
         if (ok === 'picture') {
           B('✏️ Change', toChange);
-          B('🎲 4 more', () => run(text, 'picture', () => api('POST', 'make/op', { op: 'variations', prompt: text, path: o.path, n: 4 })));
+          B('🎲 4 more', () => run(text, 'picture', () => api('POST', 'make/op', { tier, op: 'variations', prompt: text, path: o.path, n: 4 })));
           B('🎬 Bring to life', () => animate(0), false, extra);
         } else {
           B('🔁 Another', () => run(text, 'video', startJob));
-          B('➕ Longer', () => run(text, 'video', () => api('POST', 'make/op', { op: 'extend', prompt: text, path: o.path })));
+          B('➕ Longer', () => run(text, 'video', () => api('POST', 'make/op', { tier, op: 'extend', prompt: text, path: o.path })));
         }
         const full = el('a', 'btn', '⬇ Full size'); full.href = file(o.path); full.target = '_blank'; extra.append(full);
         card.append(row, extra);
@@ -243,6 +244,10 @@
       tick();
     })();
   }
+  // 🖼 pictures: the small thumb shows at once, the full picture swaps in when it has loaded (2026-12-01: "don't view well")
+  function sharp(im, path) { const big = new Image(); big.onload = () => { im.src = big.src; }; big.src = file(path); }
+  function showBig(path) { const b = $('bigimg'); b.onerror = () => { b.onerror = null; b.src = thumb(path); }; b.src = thumb(path);
+    const full = new Image(); full.onload = () => { b.src = full.src; }; full.src = file(path); $('big').showModal(); }
   // ⭐ tap a star to rate (tap the same star again to clear) · ⋯ More opens the rest
   function rateRow(path, extra) {
     const wrap = el('div', 'rate'), stars = el('div', 'stars'); stars.setAttribute('role', 'group'); stars.setAttribute('aria-label', 'Rate 1 to 5 stars');
@@ -288,7 +293,7 @@
     const text = $('box').value.trim(); if (!text) return;
     $('thread').append(el('div', 'me', text)); started(); $('box').value = ''; grow();
     const rs = refs; refs = []; paintRefs();
-    if (change) { const c = change; change = null; paintKind(); return run(text, 'picture', () => api('POST', 'make/op', { op: 'edit', prompt: text, paths: [c.path, ...rs] })); }
+    if (change) { const c = change; change = null; paintKind(); return run(text, 'picture', () => api('POST', 'make/op', { tier, op: 'edit', prompt: text, paths: [c.path, ...rs] })); }
     let k = kind || guess(text); kind = ''; paintKind();
     if (rs.length && k !== 'video') k = 'picture';                   // 📎 photos attached → a picture that follows them
     if (k === 'picture' || k === 'video') run(text, k, () => api('POST', 'make', { prompt: text, kind: k, mode, tier, project: proj(), ...(rs.length ? { refs: rs } : {}) }));
@@ -333,7 +338,7 @@
         if (k === 'sound') b.append(el('span', 'ico', '🔊'));
         if (it.kept || it.stars) b.append(el('span', 'badge', (it.kept ? '✅' : '') + (it.stars ? '⭐' + it.stars : '')));
         b.append(el('span', null, ({ video: '🎬 ', sound: '🔊 ', picture: '🎨 ' })[k] + (it.title || '')));
-        b.onclick = () => { if (k === 'picture') { $('bigimg').src = file(it.path); $('big').showModal(); } else window.open(file(it.path), '_blank'); };
+        b.onclick = () => { if (k === 'picture') showBig(it.path); else window.open(file(it.path), '_blank'); };
         $('tiles').append(b); });
     } catch (e) {}
   }
