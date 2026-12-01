@@ -93,6 +93,12 @@ def test_saved_clears_old_warning_and_tall_result_scrolls():
     """2026-12-01 live pass: a '⚠ Not saved' line stayed after a later save worked; a tall picture landed below the fold."""
     assert "if (!e) { if (n) n.remove(); return; }" in HOME
     assert "saveNote(card); }" in HOME and "saveNote(wrap.parentNode); } catch" in HOME
-    assert "im.addEventListener('load', () => reveal(card)" in HOME
+    assert "reveal(nx && nx.classList.contains('next') ? nx : card)" in HOME and "after.after(c); reveal(c);" in HOME   # ✋ Next card in view too
     assert "card.scrollIntoView" not in HOME.replace("card.scrollIntoView({ block: 'end', behavior: 'smooth' }); }", "", 1)   # all go through reveal()
     assert "card.style.scrollMarginBottom = ((d && d.offsetHeight)" in HOME
+
+
+def test_door_follows_the_workbench_project():
+    """2026-12-01: the door said 'No project' while the workbench said 'hermes' — no pick on the door → use the workbench's."""
+    assert "JSON.parse(store.get('ailab.project'" in HOME
+    assert "store.get('door.project', '') || wb" in HOME
