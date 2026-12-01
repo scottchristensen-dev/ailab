@@ -315,3 +315,12 @@ def test_guided_goals_strip_and_next_step():
     from pathlib import Path
     h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
     assert 'id="readygoals"' in h and "chat.goals" in h and "➡ Next step" in h and "'🎯 Goal: '" in h
+
+
+def test_guided_tool_chip_s1():
+    """🧹 S1: a reply with hidden "[used tools: …]" lines keeps a 🔧 n tools chip (names in its title)."""
+    from pathlib import Path
+    h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
+    assert "m.tools_hidden && m.tools_hidden.length" in h
+    assert "el('span', 'toolchip'" in h and "tc.title = m.tools_hidden.join" in h
+    assert ".toolchip {" in h
