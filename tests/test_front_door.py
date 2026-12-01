@@ -60,3 +60,10 @@ class Headers(Srv):
             assert r.headers["Cache-Control"] == "no-store"
             assert "Content-Security-Policy" in r.headers
             assert "img-src 'self' data:" in r.headers["Content-Security-Policy"]   # thumbs are same-origin, never blob:
+
+
+def test_every_guided_call_on_the_door_is_allowed():
+    """2026-12-01 live check: ✏️ Change said 'no such guided route' — make/op was missing from the Lab's allowlist."""
+    from ailab import guided
+    for m, sub in re.findall(r"api\('(GET|POST)', '([a-z/]+)", HOME):
+        assert sub in (guided.GETS if m == "GET" else guided.POSTS), (m, sub)
