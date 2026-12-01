@@ -107,6 +107,11 @@
     rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%); background-size: 22px 22px; animation: stripes 1s linear infinite; }
   .bar.broken > i { background: var(--bad); }
   .ready .btn.go { font-weight: 700; white-space: nowrap; }
+  /* 🗳 Smooth Build M2 (2026-11-30): "Still missing" is a tap — it opens the decision card (or asks for one) */
+  .ready .missbtn { background: none; border: 0; padding: 10px 0; margin: 0; min-height: 44px; text-align: left; color: var(--dim); cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .ready .missbtn[hidden] { display: none; }
+  .askc .dleft { font-size: .95rem; font-weight: 700; color: var(--accent); }
   .ready .btn.go.hot { animation: glow 1.8s ease-in-out infinite; }
   /* ❓ tap question card + 🚦 gates (2026-11-28) */
   .askc { border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); padding: 10px 12px; display: grid; gap: 8px; margin-right: 6%; }
@@ -555,7 +560,7 @@
   <div class="in">
     <div class="ready" id="ready" hidden>
       <div class="meter2"><span class="lbl" id="readylbl"></span><div class="bar" id="readybar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-        <span class="note" id="readymiss"></span>
+        <button class="note missbtn" id="readymiss" type="button" hidden title="Open the decision this plan is waiting on"></button>
         <span class="note goals" id="readygoals" hidden></span>
         <div class="gates" id="gates" aria-label="Plan gates"></div>
         <details class="pfl" id="pfl" hidden><summary id="pflsum"></summary><div id="pflrows"></div></details></div>
@@ -664,8 +669,21 @@
       setTimeout(() => { try { t.closest('.wr').scrollIntoView({ block: 'nearest' }); } catch (x) {} }, 120);   /* after the footer ResizeObserver */
     }, 350);
   }
+  function decisionsLeft() {     /* plan steps not agreed yet: the gate chips when they are there, else the reply's own gates */
+    const g = chat && chat.gates, r = chat && chat.readiness;
+    if (g && g.rows) return g.rows.filter(x => x.state !== 'ok').length;
+    return r && r.gates ? Object.values(r.gates).filter(v => v !== 'ok').length : 0;
+  }
+  function openDecision() {      /* tap "Still missing" → the live card; none on screen → ask for one */
+    const cards = [...document.querySelectorAll('.askc')].filter(c => c.querySelector('.opt:not(:disabled)'));
+    const c = cards[cards.length - 1];
+    if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { c.querySelector('.opt').focus({ preventScroll: true }); } catch (e) {} return; }
+    if (chat && !chat.busy) send('What is still missing? Give me one decision card for it.');
+  }
   function askCard(a) {          /* ❓ tap an option (⭐ = the AI's pick) or write your own */
     const c = el('div', 'askc'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Question');
+    const dl = decisionsLeft();                                    /* 🗳 M2: which plan step this settles, and how many are left */
+    if (dl || a.step) c.appendChild(el('div', 'dleft', '🗳 Decision' + (a.step ? ' · ' + a.step : '') + (dl ? ` · ${dl} step${dl === 1 ? '' : 's'} left before 🚀` : '')));
     c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
     const os = el('div', 'opts');
     for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' pick' : '') + (o.dunno || /^🤷/.test(o.label || '') ? ' dunno' : '')); b.type = 'button';
@@ -674,6 +692,7 @@
       b.onclick = () => { c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(`${o.n}. ${o.label}`); };
       os.appendChild(b); }
     c.appendChild(os);
+    if (a.by === 'hermes') c.appendChild(el('div', 'by', '🗳 Hermes made this card from the open item — any tap moves the plan on'));
     if (a.by === 'gandalf') c.appendChild(el('div', 'by', '✍ Question and ⭐ pick filled in on gandalf (local model, $0)'));
     const wr = el('div', 'wr'), inp = el('input'); inp.type = 'text'; inp.placeholder = '✏ Or write your own answer…'; inp.setAttribute('aria-label', 'Your own answer');
     const go = el('button', 'btn pri', 'Send'); go.type = 'button';
@@ -1541,7 +1560,9 @@
       (r ? `${pct}% · ${r.title || 'this build'}` : 'keep talking it through');
     const bar = $('readybar'); bar.className = 'bar c-' + color;
     bar.querySelector('i').style.width = (g ? Math.max(pct, 20 * g.green) : pct) + '%'; bar.setAttribute('aria-valuenow', pct);
-    $('readymiss').textContent = r ? (r.missing ? '⏳ Still missing: ' + r.missing : '✅ Plan complete') : '';
+    const dl = decisionsLeft(), mb = $('readymiss');
+    mb.textContent = r ? (r.missing ? `⏳ ${dl ? dl + ' step' + (dl === 1 ? '' : 's') + ' left · ' : 'Still missing: '}${r.missing}` : '✅ Plan complete') : '';
+    mb.hidden = !mb.textContent; mb.disabled = !(r && r.missing); mb.onclick = openDecision;
     const goals = (chat && chat.goals) || [];                         /* 🎯 2026-11-30: his goals stay in sight */
     $('readygoals').hidden = !goals.length; $('readygoals').textContent = goals.length ? '🎯 ' + goals.join(' · ') : '';
     const gb = $('gates'); gb.innerHTML = '';
