@@ -24,6 +24,7 @@ from . import access, config, memory, picture, preview, repos, secretscan, store
 from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 art in every form (2026-11-24)
 from . import batch as batchmod
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
+from . import checkpoint                  # ⏪ save points (Lab upgrade U3.1)
 from .mcp_client import HermesRefused
 from .transport import HttpError
 from .privacy import PrivacyRefused
@@ -368,6 +369,7 @@ class Run:
         self.robot_tries = 0
         self.proof_kind = ""                  # "tool" = a Hermes studio test proved it (e.g. Linux build pass)
         self.before = "" if self.is_lane else self._snapshot()
+        self.save_start = ""                 # ⏪ U3.1: the save point taken when the run first starts working
         # 2026-11-24 touch test finding 4: a Lab restart dropped the run ("No such run" on ▶ Go) → saved to disk as it goes
         self.pending_action: dict | None = None   # the action being carried out right now (replayed after a restart)
         self._replay: dict | None = None
@@ -391,7 +393,8 @@ class Run:
                 "videos": getattr(self, "videos", []), "split": getattr(self, "split", None),
                 "video": getattr(self, "video", False), "docmode": getattr(self, "docmode", False),
                 "stage": self.stage_view(), "elapsed_s": int(time.time() - getattr(self, "started", time.time())),
-                "made": self.made_view(), "gate": self.gate_info(), "folder": str(self.root), "batch": batchmod.view(self)}
+                "made": self.made_view(), "gate": self.gate_info(), "folder": str(self.root), "batch": batchmod.view(self),
+                "save_start": getattr(self, "save_start", "")}   # ⏪ U3.1
 
     # 📣 M3 (2026-11-24, "I need to know what is going on"): one plain line for what the run is doing right now
     STAGE_WORDS = {"list": ("📂", "Looking at the files"), "read": ("📖", "Reading {path}"), "write": ("✍️", "Writing {path}"),
@@ -1157,6 +1160,8 @@ class Run:
             self.msgs = self._start_msgs()
         msgs = self.msgs
         self.live = True
+        if not self.is_lane and not getattr(self, "save_start", ""):   # ⏪ U3.1 — once per run, also after a restore
+            self.save_start = checkpoint.save(self.root, self.project["id"], f"▶ before run {self.id}: {self.task[:70]}")
         try:
             if getattr(self, "art_routed", False) and not self.steps:
                 kind = {"video": "🎬 video", "image": "🖼 picture", "text": "📝 writing"}.get(self.ctypes[0], "art")
@@ -1221,6 +1226,9 @@ class Run:
                 if ch:                                                # shown to Scott as a diff; ↩ Undo puts `before` back
                     step["diff"] = make_diff(ch[0], ch[1], ch[2])
                     self.undo[len(self.steps) + 1] = ch
+                    if not self.is_lane:                      # ⏪ U3.1: a save point after every change step
+                        step["save"] = checkpoint.save(self.root, self.project["id"],
+                                                       f"step {len(self.steps) + 1} · {a.get('action')} {ch[0]} · run {self.id}")
                 self._record(step)
                 if res.get("done"):
                     summary = str(a.get("summary") or "")[:1500]   # 2026-11-24: was cut mid-sentence at 500

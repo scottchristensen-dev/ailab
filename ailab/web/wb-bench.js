@@ -912,6 +912,17 @@ function startView() {
   }
   let baRun = "", baSig = "";
   const changedSteps = run => run.steps.filter(s => s.diff && !s.undone);
+  /* ⏪ U3.1 save points: the whole folder back to one point; the Lab saves the state now first, so going back is undoable */
+  async function goBack(sha, words, note, btn) {
+    if (btn && btn.dataset.armed !== "1") {                /* tap twice, no pop-up: the first tap says what will happen */
+      const was = btn.textContent; btn.dataset.armed = "1"; btn.classList.add("pri"); btn.textContent = "⏪ Tap again to go back";
+      note.textContent = `The whole project goes back to ${words}. The way it is now is saved first.`;
+      setTimeout(() => { btn.dataset.armed = ""; btn.classList.remove("pri"); btn.textContent = was; }, 5000); return;
+    }
+    const a = await api("/api/agent/goback", { project: p.id, sha });
+    note.textContent = a.ok ? `⏪ Back to ${words}.` : `${a.icon || "⚠️"} ${a.message || "Not changed."}`;
+    if (a.ok) { sig = ""; if (curRun) onRun(curRun); if (pv) pv.refresh(); }
+  }
   async function undoAll() {
     let run = curRun;
     for (const s of changedSteps(run).reverse()) {
@@ -948,7 +959,9 @@ function startView() {
     if (open.length) resBtns.append(
       h("button", { class: run.can_continue || run.can_resume ? "btn" : "btn pri", type: "button", title: "The changes are already in this project. Keep clears them from this list.",
         onclick: () => { store.set(keptKey, kept.concat(open.map(s => run.id + ":" + s.n)).slice(-200)); sig = ""; onRun(run); } }, run.can_continue ? "✓ Keep as is" : "✓ Keep all"),
-      h("button", { class: "btn", type: "button", title: "Put every file back the way it was before this run", onclick: undoAll }, "↩ Undo all"));
+      h("button", { class: "btn", type: "button", title: "Put every file back the way it was before this run", onclick: undoAll }, "↩ Undo all"),
+      run.save_start ? h("button", { class: "btn", type: "button", title: "The whole project as it was before this run started (a save point — works after a Lab restart, can be undone)",
+        onclick: e => goBack(run.save_start, "before this run", resNote, e.currentTarget) }, "⏪ Before this run") : "");
     else if (chg.length) resNote.textContent = "✓ Kept.";
     /* 🧩 2026-11-24: the chips said where it goes → that ship target is the ⭐ next step; image/video → their Hermes studio */
     const okEnd = run.state === "done" || run.state === "unproven";
@@ -1053,6 +1066,8 @@ function startView() {
           if (!a.ok) { note.textContent = `${a.icon || "⚠️"} ${a.message || "Not undone."}`; return; }
           curRun = a.run; paintChanges(); if (pv) pv.refresh();
         } }, "↩ Undo"),
+        s.save ? h("button", { class: "btn", title: "Put the whole project back to right after this step — every file, new ones too. The state now is saved first, so this can be undone.",
+          onclick: e => goBack(s.save, `right after step ${s.n}`, note, e.currentTarget) }, "⏪ Back to here") : null,
         pv ? h("button", { class: "btn", onclick: () => pv.pick(s.path) }, "📝 Open") : null, note));
     });
     changes.innerHTML = "";

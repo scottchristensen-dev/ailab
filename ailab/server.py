@@ -1399,6 +1399,22 @@ class App:
         r.stop()
         return 200, {"ok": True, "run": r.view()}
 
+    def agent_saves(self, q: dict) -> tuple[int, dict]:
+        """⏪ U3.1: this project's save points, newest first."""
+        from . import checkpoint                     # noqa: PLC0415
+        pid = self._pid(q.get("project"))
+        return 200, {"ok": True, "points": checkpoint.points(pid)}
+
+    def agent_goback(self, b: dict) -> tuple[int, dict]:
+        """⏪ U3.1: make the project folder match a save point (the state now is saved first, so this can be undone)."""
+        from . import checkpoint                     # noqa: PLC0415
+        if not self.cfg["flags"]["agent"]:
+            return _off("agent")
+        pid = self._pid(b.get("project"))
+        if self.agents._build_busy(pid):
+            return 200, {"ok": False, "code": "busy", "icon": "⏳", "message": "A build is working on this project. Stop it first."}
+        return 200, checkpoint.go_back(preview.ensure_site(pid).resolve(), pid, str(b.get("sha") or ""))
+
     def agent_undo(self, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"]["agent"]:
             return _off("agent")
@@ -2119,6 +2135,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(lambda: (200, {"ok": True, "app": "ailab", "pid": os.getpid(), "started": _STARTED}))
             if u.path == "/api/guard":
                 return self._run(app.guard_state, q)
+            if u.path == "/api/agent/saves":                 # ⏪ U3.1 save points
+                return self._run(app.agent_saves, q)
             if u.path == "/api/agent/approvals":
                 return self._run(app.agent_approvals, q)
             if u.path == "/api/review/shot":                     # 📸 one Before | After picture (png)
@@ -2237,6 +2255,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.agent_answer, b)
             if p == "/api/agent/stop":
                 return self._run(app.agent_stop, b)
+            if p == "/api/agent/goback":                     # ⏪ U3.1
+                return self._run(app.agent_goback, b)
             if p == "/api/agent/undo":
                 return self._run(app.agent_undo, b)
             if p.startswith("/api/prompt/"):
