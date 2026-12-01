@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>✦ AI Lab</title>
+<link rel="icon" href="/icon.svg">
+<!-- ✦ Front door (Lab upgrade U1, Scott 2026-12-01, approved mockup "AI Lab — One Front Door").
+     One box · six kind chips · latest results (folded: personal content one tap away) · one gold "needs you" line.
+     Every other Lab page sits behind ☰ in three groups. The old workbench is /workbench (old /#… and /?p=… links still land there).
+     Picture / Video → /api/guided/make (same engine as /make). App / Game / Story / Ask → Guided with the words in the box. -->
+<style>
+  :root { font-size: 17px; --r: 16px; }
+  [data-theme="dark"] { --bg:#0d1520; --panel:#142133; --panel2:#1b2b40; --line:#2a3d57; --text:#e8dfc8; --dim:#a9a08c; --accent:#c9a54a; --ink:#1a1408; }
+  [data-theme="light"] { --bg:#f5f2ec; --panel:#fbf9f4; --panel2:#ece6da; --line:#d6cdbb; --text:#1d2a3a; --dim:#5d6672; --accent:#8a6a1f; --ink:#fff8e6; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: Inter, -apple-system, system-ui, sans-serif; overflow-x:clip; }
+  body { min-height:100dvh; display:flex; flex-direction:column; }
+  button, select, textarea, input { font:inherit; color:inherit; }
+  header { position:sticky; top:0; z-index:5; display:flex; gap:10px; align-items:center; padding:12px 16px; background:var(--bg); }
+  .round { flex:none; width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:var(--panel); font-size:22px; cursor:pointer; }
+  #proj { flex:1; min-width:0; min-height:52px; border-radius:26px; border:1px solid var(--line); background:var(--panel); font-size:17px; font-weight:600; padding:0 14px; }
+  main { flex:1; width:100%; max-width:760px; margin:0 auto; padding:4px 16px 0; display:flex; flex-direction:column; gap:14px; }
+  h1 { margin:6px 0 0; font-size:28px; line-height:1.2; }
+  .sub { margin:0; color:var(--dim); }
+  #chips { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+  .chip { min-height:60px; border-radius:var(--r); border:1px solid var(--line); background:var(--panel); font-size:19px; font-weight:600; text-align:left; padding:0 16px; cursor:pointer; }
+  .chip.on { border:2px solid var(--accent); background:var(--panel2); font-weight:700; }
+  #intro.hide, #chips.hide, #latest.hide { display:none; }
+  details#latest > summary { list-style:none; cursor:pointer; min-height:48px; display:flex; align-items:center; justify-content:space-between; font-weight:700; }
+  details#latest > summary::-webkit-details-marker { display:none; }
+  #tiles { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:4px; }
+  .tile { height:96px; border-radius:12px; border:1px solid var(--line); background:var(--panel2) center/cover no-repeat; padding:0; cursor:pointer; overflow:hidden; display:flex; align-items:flex-end; }
+  .tile span { width:100%; padding:4px 8px; font-size:15px; text-align:left; background:rgba(13,21,32,.72); color:#e8dfc8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  a.lnk { color:var(--accent); text-decoration:none; min-height:44px; display:inline-flex; align-items:center; }
+  #thread { display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:12px; overflow-wrap:anywhere; }
+  .me { align-self:flex-end; max-width:88%; background:var(--panel2); border-radius:18px 18px 6px 18px; padding:12px 14px; line-height:1.4; }
+  .steps { color:var(--dim); font-size:15px; margin:0; }
+  .card img { display:block; width:100%; height:auto; border-radius:12px; margin-top:10px; cursor:zoom-in; }
+  .card video { width:100%; border-radius:12px; margin-top:10px; }
+  .row { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-top:10px; }
+  .btn { min-height:52px; padding:0 12px; border-radius:12px; border:1px solid var(--line); background:var(--panel2); font-size:17px; cursor:pointer; text-decoration:none; color:var(--text); display:inline-flex; align-items:center; justify-content:center; text-align:center; }
+  .btn.pri { background:var(--accent); color:var(--ink); border-color:var(--accent); font-weight:700; }
+  .btn:disabled { opacity:.5; }
+  #needs { display:none; min-height:52px; border-radius:var(--r); border:2px solid var(--accent); background:var(--panel); font-weight:600; padding:10px 16px; text-decoration:none; color:var(--text); align-items:center; }
+  #needs.show { display:flex; }
+  .grow { flex:1; }
+  .dock { position:sticky; bottom:0; padding:10px 0 calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(transparent, var(--bg) 24%); display:flex; flex-direction:column; gap:10px; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:28px; padding:12px 14px 10px; }
+  #kind { display:block; font-size:15px; color:var(--dim); min-height:22px; background:none; border:none; padding:0; text-align:left; width:100%; cursor:pointer; }
+  textarea { width:100%; min-height:48px; max-height:40vh; resize:none; border:none; outline:none; background:transparent; font-size:19px; line-height:1.45; }
+  .bar { display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .pill { min-height:48px; padding:0 14px; border-radius:24px; border:1px solid var(--line); background:var(--panel2); font-size:17px; cursor:pointer; white-space:nowrap; }
+  #mic { width:48px; height:48px; font-size:20px; background:var(--panel2); }
+  #mic.live { background:#8f3a2e; color:#fff; }
+  #send { flex:none; width:56px; height:56px; border-radius:50%; border:none; background:var(--accent); color:var(--ink); font-size:24px; font-weight:700; cursor:pointer; }
+  #send:disabled { opacity:.4; }
+  dialog#big { border:none; padding:0; background:transparent; max-width:100vw; } dialog#big img { max-width:96vw; max-height:90dvh; border-radius:12px; }
+  dialog#big::backdrop { background:rgba(0,0,0,.85); }
+  dialog#menu { width:min(100vw, 460px); max-width:100vw; height:100dvh; max-height:100dvh; margin:0; padding:14px 16px 20px; border:none; border-right:1px solid var(--line); background:var(--bg); color:var(--text); overflow-y:auto; }
+  dialog#menu::backdrop { background:rgba(5,10,18,.6); }
+  .mhead { display:flex; align-items:center; gap:10px; font-size:22px; font-weight:700; margin-bottom:12px; }
+  #find { width:100%; min-height:52px; border-radius:12px; border:1px solid var(--line); background:var(--panel); font-size:17px; padding:0 14px; }
+  .grp { margin:16px 0 8px; font-size:15px; font-weight:700; letter-spacing:1px; color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+  .grid a { min-height:56px; border-radius:12px; border:1px solid var(--line); background:var(--panel); display:flex; align-items:center; padding:6px 12px; text-decoration:none; color:var(--text); }
+  .grid a[hidden] { display:none; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .sr { position:absolute; left:-9999px; }
+</style>
+<link rel="stylesheet" href="/lab-look.css?v=3">
+</head>
+<body>
+<header>
+  <button class="round" id="menuBtn" aria-label="Menu — everything else">☰</button>
+  <label class="sr" for="proj">Project</label>
+  <select id="proj"><option value="">📁 No project</option></select>
+  <button class="round" id="themeBtn" aria-label="Light or dark">◐</button>
+</header>
+<main>
+  <div id="intro"><h1>What are we making?</h1><p class="sub">Pick one, or just type. The Lab picks the rest.</p></div>
+  <div id="chips">
+    <button class="chip" data-k="picture">🎨 Picture</button>
+    <button class="chip" data-k="video">🎬 Video</button>
+    <button class="chip" data-k="app">🛠 App</button>
+    <button class="chip" data-k="game">🎮 Game</button>
+    <button class="chip" data-k="story">📖 Story</button>
+    <button class="chip" data-k="ask">💬 Ask</button>
+  </div>
+  <details id="latest" class="hide">
+    <summary><span>🖼 Latest results — tap to show</span><a class="lnk" href="/projects#library">Library ›</a></summary>
+    <div id="tiles"></div>
+  </details>
+  <div id="thread" aria-live="polite"></div>
+  <span class="grow"></span>
+  <div class="dock">
+    <a id="needs" href="/projects"></a>
+    <div class="box">
+      <button id="kind" type="button" aria-live="polite"></button>
+      <textarea id="box" rows="1" placeholder="Say what you want…" aria-label="Say what you want"></textarea>
+      <div class="bar">
+        <button class="pill" id="mode" aria-label="Fast or Expert">⚡ Fast</button>
+        <button class="pill" id="tier" aria-label="Which models: tap to change">✨ Auto</button>
+        <span class="grow"></span>
+        <button class="round" id="mic" aria-label="Talk">🎤</button>
+        <button id="send" aria-label="Send" disabled>↑</button>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog id="big"><img id="bigimg" alt="made picture"></dialog>
+<dialog id="menu" aria-label="Everything else">
+  <div class="mhead"><button class="round" id="menuX" aria-label="Close menu">✕</button><span>Everything else</span></div>
+  <label class="sr" for="find">Find a tool</label>
+  <input id="find" type="search" placeholder="🔎 Find a tool…" autocomplete="off">
+  <div class="grp">YOUR WORK</div>
+  <div class="grid">
+    <a href="/projects#library" data-w="library pictures videos made results">🖼 Library</a>
+    <a href="/projects" data-w="projects wall decisions cards finish">📁 Projects</a>
+    <a href="/guided" data-w="guided chats sessions threads continue past">🧵 Past sessions</a>
+    <a href="/make" data-w="one box plan paste md split">📋 Paste a plan</a>
+  </div>
+  <div class="grp">MAKER TOOLS</div>
+  <div class="grid">
+    <a href="/workbench" data-w="workbench cast looks motions story batch dial compare ratings source">🧪 Workbench · Cast · Looks · Motions</a>
+    <a href="/guided?new=1" data-w="guided build coach plan questions tiers">🧭 Guided build</a>
+    <a href="/live" data-w="show change live page preview hermes">🪞 Show &amp; change</a>
+    <a href="/loop" data-w="creative loop proready">🔁 Loop</a>
+  </div>
+  <div class="grp">THE LAB ITSELF</div>
+  <div class="grid">
+    <a href="/improve" data-w="improve the lab self edit build">🛠 Improve the Lab</a>
+    <a href="/craft" data-w="craft book notes lessons learning">📓 Craft Book</a>
+    <a href="/workbench#memory" data-w="memory what the lab knows about me">🧠 Memory</a>
+    <a href="/workbench#settings" data-w="settings keys models folders access spend caps">⚙️ Settings · Keys</a>
+  </div>
+</dialog>
+<script>
+(() => {
+  if (location.hash.length > 1) { location.replace('/workbench' + location.search + location.hash); return; }   // old /#memory, /#settings links
+  const $ = id => document.getElementById(id);
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const KINDS = { picture: '🎨 Picture', video: '🎬 Video', app: '🛠 App', game: '🎮 Game', story: '📖 Story', ask: '💬 Ask' };
+  const LEAD = { app: 'Build an app: ', game: 'Build a game: ', story: 'Write a story: ', ask: '' };
+  let kind = '', mode = store.get('onebox.mode', 'fast'), tiers = [{ tier: '', icon: '✨', label: 'Auto' }], tier = store.get('door.tier', ''), change = null;
+  document.documentElement.dataset.theme = store.get('onebox.theme', 'dark');
+  const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+  async function api(method, path, body) {
+    const r = await fetch('/api/guided/' + path, method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+    return d;
+  }
+  const proj = () => $('proj').value;
+  const thumb = p => '/api/guided/find/thumb?path=' + encodeURIComponent(p);
+  const file = p => '/api/guided/make/file?path=' + encodeURIComponent(p);
+  function paintMode() { $('mode').textContent = mode === 'expert' ? '🧠 Expert' : '⚡ Fast'; }
+  function paintTier() { const t = tiers.find(x => x.tier === tier) || tiers[0]; tier = t.tier; $('tier').textContent = (t.icon || '') + ' ' + t.label; }
+  function paintKind() {
+    $('kind').textContent = change ? '✏️ Changing the picture above — tap here to cancel' : kind ? KINDS[kind] + ' — tap here to clear' : '';
+    $('box').placeholder = change ? 'Say the change…' : 'Say what you want…';
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.k === kind));
+  }
+  function setKind(k) { kind = k; change = null; paintKind(); $('box').focus(); }
+  function guess(t) {   // no chip picked: plain words decide
+    if (/\b(video|clip|animation|animate|movie)\b/i.test(t)) return 'video';
+    if (/\b(build|make|create)\b.{0,30}\bgame\b/i.test(t)) return 'game';
+    if (/\b(build|make|create)\b.{0,30}\b(app|website|site|tool|page|bot|script)\b/i.test(t)) return 'app';
+    if (/\b(image|picture|poster|photo|drawing|painting|illustration|logo|art|portrait|wallpaper|icon|render|shot)\b/i.test(t) || /^(draw|paint|make me a|show me a)\b/i.test(t)) return 'picture';
+    return 'ask';
+  }
+  const STEP = s => s.what === 'brief' ? (s.writer ? '🎬 art brief written' : '🎬 writing the art brief…') :
+    s.what === 'try' ? '🖌 making it…' : s.what === 'check' ? (s.score != null ? '👁 checked ' + s.score + '/100' : '👁 check skipped') :
+    s.what === 'fix' ? '🔁 fixed the misses: ' + s.score + '/100' : s.what === 'variant' ? '🧠 second take: ' + s.score + '/100' :
+    s.what === 'kept best' ? '🏆 kept the best' : s.what === 'refused' ? '↪ refused — trying the next tier' : s.what === 'done' ? '✅ done' :
+    (typeof s.what === 'string' && s.what.length < 80 ? s.what : '');
+  function started() { $('intro').classList.add('hide'); $('chips').classList.add('hide'); $('latest').classList.add('hide'); }
+  // one result card: live status line → the piece → what next
+  function run(text, k, startJob) {
+    const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    const t0 = Date.now();
+    (async () => {
+      let job; try { job = (await startJob()).job; } catch (e) { st.textContent = '⚠ ' + e.message; return; }
+      const tick = async () => {
+        let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(job)); } catch (e) { st.textContent = '⚠ ' + e.message + ' — still checking'; return setTimeout(tick, 4000); }
+        const steps = (d.out && d.out.steps) || d.steps || []; const last = steps.map(STEP).filter(Boolean).pop();
+        if (last) st.textContent = last + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s';
+        if (d.state === 'failed') { st.textContent = '⚠ ' + ((d.out && d.out.error) || "It didn't work."); const again = el('button', 'btn', '🔁 Try again'); again.onclick = () => run(text, k, startJob); card.append(again); return; }
+        if (d.state !== 'done') return setTimeout(tick, 1500);
+        const o = d.out || {}; const ok = o.kind || k;
+        st.textContent = '✅ ' + Math.round((Date.now() - t0) / 1000) + ' s' + (o.gate && o.gate.score != null ? ' · 👁 ' + o.gate.score + '/100' : '') + (o.model ? ' · ' + String(o.model).split('/').pop() : '') + (o.usd ? ' · $' + Number(o.usd).toFixed(3) : ' · $0') + ' · saved in the Library';
+        const row = el('div', 'row'); const B = (label, fn, pri) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.onclick = fn; row.append(b); return b; };
+        if (ok === 'picture') {
+          const im = el('img'); im.alt = text; im.src = thumb(o.path); im.onclick = () => { $('bigimg').src = file(o.path); $('big').showModal(); }; card.append(im);
+          B('✏️ Change', () => { change = { path: o.path, text }; kind = ''; paintKind(); $('box').focus(); }, true);
+          B('🎲 4 more', () => run(text, 'picture', () => api('POST', 'make/op', { op: 'variations', prompt: text, path: o.path, n: 4 })));
+          B('🎬 Bring to life', () => run(text, 'video', () => api('POST', 'make/op', { op: 'animate', prompt: text, path: o.path })));
+        } else {
+          const v = el('video'); v.controls = true; v.src = file(o.path); card.append(v);
+          B('🔁 Another', () => run(text, 'video', startJob), true);
+          B('➕ Make it longer', () => run(text, 'video', () => api('POST', 'make/op', { op: 'extend', prompt: text, path: o.path })));
+        }
+        const full = el('a', 'btn', '⬇ Full size'); full.href = file(o.path); full.target = '_blank'; row.append(full);
+        card.append(row); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      };
+      tick();
+    })();
+  }
+  function toGuided(text, k) {
+    try { sessionStorage.setItem('guided.prefill', (LEAD[k] || '') + text); } catch (e) {}
+    location.href = '/guided?new=1&prefill=1' + (proj() ? '&project=' + encodeURIComponent(proj()) : '');
+  }
+  function send() {
+    const text = $('box').value.trim(); if (!text) return;
+    $('thread').append(el('div', 'me', text)); started(); $('box').value = ''; grow();
+    if (change) { const c = change; change = null; paintKind(); return run(text, 'picture', () => api('POST', 'make/op', { op: 'edit', prompt: text, path: c.path })); }
+    const k = kind || guess(text); kind = ''; paintKind();
+    if (k === 'picture' || k === 'video') run(text, k, () => api('POST', 'make', { prompt: text, kind: k, mode, tier, project: proj() }));
+    else toGuided(text, k);
+  }
+  function grow() { const b = $('box'); b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, innerHeight * 0.4) + 'px'; $('send').disabled = !b.value.trim(); }
+  document.querySelectorAll('.chip').forEach(c => c.onclick = () => setKind(kind === c.dataset.k ? '' : c.dataset.k));
+  $('kind').onclick = () => { kind = ''; change = null; paintKind(); };
+  $('box').addEventListener('input', grow);
+  $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); send(); } });
+  $('send').onclick = send;
+  $('mode').onclick = () => { mode = mode === 'fast' ? 'expert' : 'fast'; store.set('onebox.mode', mode); paintMode(); };
+  $('tier').onclick = () => { const i = tiers.findIndex(x => x.tier === tier); tier = tiers[(i + 1) % tiers.length].tier; store.set('door.tier', tier); paintTier(); };
+  $('themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; store.set('onebox.theme', t); };
+  $('big').onclick = () => $('big').close();
+  // ☰ everything else: three groups + a find box
+  $('menuBtn').onclick = () => { $('menu').showModal(); };
+  $('menuX').onclick = () => $('menu').close();
+  $('menu').addEventListener('click', e => { if (e.target === $('menu')) $('menu').close(); });
+  $('find').addEventListener('input', () => { const q = $('find').value.trim().toLowerCase();
+    document.querySelectorAll('#menu .grid a').forEach(a => { a.hidden = !!q && !(a.textContent + ' ' + a.dataset.w).toLowerCase().includes(q); }); });
+  // 🎤 the browser's own speech-to-text where it has one; words land in the box, you check and send
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) $('mic').hidden = true;
+  else { let rec = null; $('mic').onclick = () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; const base = $('box').value;
+    rec.onresult = ev => { $('box').value = (base ? base + ' ' : '') + [...ev.results].map(r => r[0].transcript).join(''); grow(); };
+    rec.onend = () => { rec = null; $('mic').classList.remove('live'); };
+    $('mic').classList.add('live'); rec.start(); }; }
+  // 📁 projects in the pill (remembered) · 🖼 latest three · ✋ needs you · model ladder — each one optional: the box works without them
+  async function latest() {
+    try { const d = await api('GET', 'make/library?limit=3' + (proj() ? '&project=' + encodeURIComponent(proj()) : ''));
+      const items = d.items || []; $('tiles').textContent = ''; $('latest').classList.toggle('hide', !items.length || !!$('thread').children.length);
+      items.forEach(it => { const b = el('button', 'tile'); b.setAttribute('aria-label', (it.kind === 'video' ? 'Video: ' : 'Picture: ') + (it.title || 'made piece'));
+        if (it.kind !== 'video') b.style.backgroundImage = 'url("' + thumb(it.path) + '")';
+        b.append(el('span', null, (it.kind === 'video' ? '🎬 ' : '🎨 ') + (it.title || '')));
+        b.onclick = () => { if (it.kind === 'video') window.open(file(it.path), '_blank'); else { $('bigimg').src = file(it.path); $('big').showModal(); } };
+        $('tiles').append(b); });
+    } catch (e) {}
+  }
+  (async () => { try { const d = await api('GET', 'projects'); (d.projects || d.cards || []).forEach(p => { const o = el('option', null, (p.icon || '📁') + ' ' + (p.label || p.id)); o.value = p.id; $('proj').append(o); });
+      $('proj').value = store.get('door.project', ''); if ($('proj').selectedIndex < 0) $('proj').value = ''; } catch (e) {} latest(); })();
+  $('proj').onchange = () => { store.set('door.project', proj()); latest(); };
+  (async () => { try { const d = await api('GET', 'decide?status=waiting'); const n = d.waiting || 0;
+      if (n) { $('needs').textContent = '✋ ' + n + (n === 1 ? ' thing needs you' : ' things need you') + ' — open the cards ›'; $('needs').classList.add('show'); } } catch (e) {} })();
+  (async () => { try { const d = await api('GET', 'make/start?kind=picture'); (d.ladder || []).forEach(x => tiers.push({ tier: x.tier, icon: x.icon, label: x.label })); } catch (e) {} paintTier(); })();
+  paintMode(); paintKind(); paintTier();
+})();
+</script>
+</body>
+</html>

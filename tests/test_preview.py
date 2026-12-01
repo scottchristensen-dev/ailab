@@ -36,7 +36,7 @@ class PreviewOff(Srv):
         self.assertIsNone(getattr(self.app, "_pv", None))
 
     def test_start_page_lists_preview_off(self):
-        code, html, _ = self.req("/")
+        code, html, _ = self.req("/workbench")
         self.assertIn('id: "preview", flag: "preview"', html)
         self.assertIn('sandbox: "allow-scripts allow-forms allow-modals"', html)   # iframe is sandboxed
 

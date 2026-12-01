@@ -129,7 +129,7 @@ class LoopServer(unittest.TestCase):
         self.assertIn(b"Loop", body)
         for b in (b"\xe2\x9c\x85 Keep", b"\xf0\x9f\x94\x81 Redo", b"\xe2\x9d\x8c Wrong", b'id="theme"'):
             self.assertIn(b, body)
-        self.assertIn(b'id="looptop"', self.req("/")[1])
+        self.assertIn(b'id="looptop"', self.req("/workbench")[1])
 
     def test_api_round_trip(self):
         code, body = self.req("/api/loop/plan", {"goal": "packet travel", "asset_type": "motion"})

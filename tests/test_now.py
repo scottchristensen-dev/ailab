@@ -141,7 +141,7 @@ class LabChat(Base):
         page = (Path(__file__).resolve().parents[1] / "ailab/web/improve.html").read_text()
         self.assertNotIn("createObjectURL", page)
         self.assertNotIn("Start the chat with a message first", page)
-        self.assertIn('"/api/lchat/new", { brain: b.id, page: C.page, text, pics }', page)
+        self.assertIn('"/api/lchat/new", { brain: b.id, page: C.page, text, pics', page)   # akey + focus ride along since 11-28
 
 
 class Routes(Base):

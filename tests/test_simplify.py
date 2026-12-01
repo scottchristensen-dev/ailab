@@ -18,7 +18,7 @@ def test_library_all_projects_default():
 
 
 def test_less_on_screen():
-    assert 'open: !!store.get("libopen", false)' in HTML               # per-project Library starts folded
+    assert 'open: !!store.get("libopen2", true)' in HTML               # Library open by default since the 11-28 UI audit (was folded)
     assert 'ag.typeRow, ag.batchRow, h("div", { class: "runbar" }, ag.startBtn' in HTML   # 🎛 batch back beside ▶ Start (Scott 2026-11-25)
     assert 'optNow), ag.batchRow' not in HTML
     assert '"📜 Steps"' in HTML and '"🎯 More ways to start"' in HTML

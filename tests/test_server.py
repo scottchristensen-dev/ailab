@@ -73,7 +73,7 @@ class Srv(unittest.TestCase):
 
 class RouterOff(Srv):
     def test_page_loads_with_off_card_and_rules(self):
-        code, html, hdrs = self.req("/")
+        code, html, hdrs = self.req("/workbench")
         self.assertEqual(code, 200)
         self.assertEqual(hdrs["Cache-Control"], "no-store")
         self.assertIn('data-theme="dark"', html)                          # dark by default

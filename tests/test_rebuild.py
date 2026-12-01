@@ -109,7 +109,8 @@ class Pure(Base):
 
     def test_private_blocks_level3(self):
         self.assertIn("private", rebuild.level3_block(True))
-        self.assertIn("none is wired", rebuild.level3_block(False))
+        self.assertIn("needs a hosted motion-transfer service", rebuild.level3_block(False))   # wording since mage M6
+        self.assertIn("probe_motion", rebuild.level3_block(False))
 
 
 class RbMCP(RefMCP):
@@ -273,7 +274,7 @@ class Motion(Run):
         self.addCleanup(lambda: setattr(rebuild, "frames_at", self._fa))
 
     def test_host_picks_standard_first(self):
-        self.assertEqual(rebuild.motion_host(), {"model": "kling-v3-standard-motion-control", "usd_5s": 0.5})
+        self.assertEqual(rebuild.motion_host(), {"model": "kling-v3-standard-motion-control", "usd_5s": 0.5, "next": []})   # M6: backups list
         self.assertEqual(rebuild.level3_block(False, rebuild.motion_host()), "")
         self.assertIn("private", rebuild.level3_block(True, rebuild.motion_host()))
 
