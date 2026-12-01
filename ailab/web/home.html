@@ -207,7 +207,7 @@
   function started() { $('intro').classList.add('hide'); $('chips').classList.add('hide'); $('latest').classList.add('hide'); }
   // one result card: live status line → the piece → what next
   function run(text, k, startJob) {
-    const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); reveal(card);
     const t0 = Date.now();
     (async () => {
       let job; try { job = (await startJob()).job; } catch (e) { st.textContent = '⚠ ' + e.message; return; }
@@ -223,7 +223,7 @@
         const B = (label, fn, pri, where) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.onclick = fn; (where || row).append(b); return b; };
         const toChange = () => { change = { path: o.path, text }; kind = ''; paintKind(); $('box').focus(); };
         const animate = secs => run(text, 'video', () => api('POST', 'make/op', { tier, op: 'animate', prompt: text, path: o.path, ...(secs ? { seconds: secs } : {}) }));
-        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); im.addEventListener('load', () => card.scrollIntoView({ block: 'end', behavior: 'smooth' }), { once: true }); card.append(im); }
+        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); im.addEventListener('load', () => reveal(card), { once: true }); card.append(im); }
         else { const v = el('video'); v.controls = true; v.src = file(o.path); card.append(v); }
         card.append(rateRow(o.path, extra));
         const keepB = B('✅ Keep', async () => { const on = !keepB.classList.contains('kept');
@@ -240,7 +240,7 @@
         const full = el('a', 'btn', '⬇ Full size'); full.href = file(o.path); full.target = '_blank'; extra.append(full);
         card.append(row, extra);
         if (ok === 'picture') nextCard(card, toChange, () => animate(5));
-        card.scrollIntoView({ block: 'end', behavior: 'smooth' });
+        reveal(card);
       };
       tick();
     })();
@@ -262,6 +262,9 @@
     more.onclick = () => { extra.hidden = !extra.hidden; more.setAttribute('aria-expanded', String(!extra.hidden)); more.textContent = extra.hidden ? '⋯ More' : '⋯ Less'; };
     wrap.append(stars, more); return wrap;
   }
+  // the sticky box at the bottom covers a card's last rows — leave room for its real height (2026-12-01 live pass)
+  function reveal(card) { const d = document.querySelector('.dock'); card.style.scrollMarginBottom = ((d && d.offsetHeight) || 0) + 8 + 'px';
+    card.scrollIntoView({ block: 'end', behavior: 'smooth' }); }
   function saveNote(card, e) { let n = card && card.querySelector('.note'); if (!e) { if (n) n.remove(); return; }   // no error = saved → drop an old warning
     if (!n) { n = el('p', 'note'); card.append(n); }
     n.textContent = '⚠ Not saved — ' + e.message + (/404|unknown|not found/i.test(e.message) ? ' (the Iris receiver needs a restart)' : ''); }

@@ -93,4 +93,6 @@ def test_saved_clears_old_warning_and_tall_result_scrolls():
     """2026-12-01 live pass: a '⚠ Not saved' line stayed after a later save worked; a tall picture landed below the fold."""
     assert "if (!e) { if (n) n.remove(); return; }" in HOME
     assert "saveNote(card); }" in HOME and "saveNote(wrap.parentNode); } catch" in HOME
-    assert "im.addEventListener('load', () => card.scrollIntoView(" in HOME
+    assert "im.addEventListener('load', () => reveal(card)" in HOME
+    assert "card.scrollIntoView" not in HOME.replace("card.scrollIntoView({ block: 'end', behavior: 'smooth' }); }", "", 1)   # all go through reveal()
+    assert "card.style.scrollMarginBottom = ((d && d.offsetHeight)" in HOME
