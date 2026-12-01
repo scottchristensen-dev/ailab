@@ -447,24 +447,26 @@
   /* ── Smooth Build M3 + M4 (2026-11-30 — mockup "Smooth Build — Guided chat mockup", approved by Scott) ─────────────────
      M3 🚦 build rail: the plan steps sit under the header as tap targets; the footer keeps one line + 🚀.
      M4 look: rounder cards, a numbered decision card, bigger reading size. Colours come from the theme vars only. */
-  .rail { position: sticky; top: var(--hh, 57px); z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 12px 6px; display: grid; gap: 2px; }
-  .rail[hidden] { display: none; }
-  .rail > * { max-width: 760px; width: 100%; margin: 0 auto; min-width: 0; }
-  .rail .gates { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
-  .rail .step { min-height: 52px; border-radius: 12px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  .brail { position: sticky; top: var(--hh, 57px); z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 12px 6px; display: grid; gap: 2px; }
+  .brail[hidden] { display: none; }
+  .brail > * { max-width: 760px; width: 100%; margin: 0 auto; min-width: 0; }
+  .brail .gates { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
+  .brail .step { min-height: 52px; border-radius: 12px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     cursor: pointer; border: 1px dashed var(--dim); background: none; color: var(--dim); min-width: 0; }
-  .rail .step .i { font-size: 1.1rem; line-height: 1; font-weight: 700; }
-  .rail .step .t { font-size: .92rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rail .step.ok { border: 1px solid var(--ok); background: var(--panel2); color: var(--text); } .rail .step.ok .i { color: var(--ok); }
-  .rail .step.part { border: 1px solid var(--warn); background: var(--panel2); color: var(--text); }
-  .rail .step.cur { border: 2px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-  .rail .missbtn { background: none; border: 0; padding: 10px 0; margin: 0 auto; min-height: 44px; text-align: left; color: var(--dim); cursor: pointer; display: block;
+  .brail .step .si { font-size: 1.1rem; line-height: 1; font-weight: 700; }
+  .brail .step .st { font-size: .92rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brail .step.ok { border: 1px solid var(--ok); background: var(--panel2); color: var(--text); } .brail .step.ok .si { color: var(--ok); }
+  .brail .step.part { border: 1px solid var(--warn); background: var(--panel2); color: var(--text); }
+  .brail .step.cur { border: 2px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .brail .missbtn { background: none; border: 0; padding: 10px 0; margin: 0 auto; min-height: 44px; text-align: left; color: var(--dim); cursor: pointer; display: block;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted; text-underline-offset: 4px; }
-  .rail .missbtn[hidden], .rail .goals[hidden] { display: none; }
-  .rail .goals { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 4px; }
-  .rail.mini .missbtn, .rail.mini .goals, body.chatonly .rail .missbtn, body.chatonly .rail .goals { display: none; }
-  .rail.mini .step, body.chatonly .rail .step { min-height: 44px; flex-direction: row; gap: 6px; }
-  @media (max-width: 640px) { body.incard .rail { display: none; } }
+  .brail .missbtn[hidden], .brail .goals[hidden] { display: none; }
+  .brail .goals { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 4px; }
+  .brail.mini .missbtn, .brail.mini .goals, body.chatonly .brail .missbtn, body.chatonly .brail .goals { display: none; }
+  .brail.mini .step, body.chatonly .brail .step { min-height: 44px; flex-direction: row; gap: 6px; }
+  .brail .step .si, .brail .step .st { background: none; border: 0; padding: 0; border-radius: 0; color: inherit; }
+  @media (max-width: 640px) { body.incard .brail { display: none; } .brail { padding: 6px 8px 2px; } .brail .gates { gap: 4px; }
+    .brail .step { min-height: 46px; padding: 2px; gap: 0; } .brail .step .si { font-size: 1rem; } .brail .step .st { font-size: .8rem; } }
   .side { top: calc(var(--hh, 57px) + var(--rh, 0px) + 8px); }
   .msg { border-radius: 16px; padding: 12px 14px; }
   .msg.user { border-radius: 16px 16px 4px 16px; }
@@ -503,7 +505,7 @@
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
-<section class="rail" id="rail" hidden aria-label="Plan steps — what is agreed and what is still open">
+<section class="brail" id="brail" hidden aria-label="Plan steps — what is agreed and what is still open">
   <div class="gates" id="gates"></div>
   <button class="note missbtn" id="readymiss" type="button" hidden title="Open the decision this plan is waiting on"></button>
   <span class="note goals" id="readygoals" hidden></span>
@@ -712,7 +714,7 @@
     }, 350);
   }
   function sizeBars() {          /* the rail sticks under the header; the side column sticks under both */
-    const st = document.documentElement.style, h = document.querySelector('header'), rl = $('rail');
+    const st = document.documentElement.style, h = document.querySelector('header'), rl = $('brail');
     st.setProperty('--hh', (h ? h.offsetHeight : 57) + 'px'); st.setProperty('--rh', (rl && !rl.hidden ? rl.offsetHeight : 0) + 'px');
   }
   addEventListener('resize', sizeBars);
@@ -1617,15 +1619,15 @@
     const rows = g && g.rows ? g.rows : r && r.gates ? Object.keys(r.gates).map(k => ({ id: k, label: GSHORT[k] || k, state: r.gates[k] })) : [];
     const curId = (rows.find(x => x.state !== 'ok') || {}).id;
     for (const x of rows) { const cur = x.id === curId, c = el('button', 'step ' + (cur ? 'cur' : x.state)); c.type = 'button';
-      c.append(el('span', 'i', x.state === 'ok' ? '✓' : cur ? String(dl || 1) : x.state === 'part' ? '◐' : '–'), el('span', 't', GSHORT[x.id] || x.label));
+      c.append(el('span', 'si', x.state === 'ok' ? '✓' : cur ? String(dl || 1) : x.state === 'part' ? '◐' : '–'), el('span', 'st', GSHORT[x.id] || x.label));
       c.title = `${x.label} — ${x.state === 'ok' ? 'agreed' : x.state === 'part' ? 'partly agreed' : 'not settled yet'}`;
       c.setAttribute('aria-label', c.title + (cur ? ' — next to settle' : ''));
       c.onclick = () => { if (x.state === 'ok' || !chat || chat.busy) return;
         if (cur && document.querySelector('.askc .opt:not(:disabled)')) { openDecision(); return; }
         send(`What does the ${x.label} step still need? Give me one decision card for it.`); };
       gb.appendChild(c); }
-    $('rail').hidden = $('ready').hidden || (!rows.length && mb.hidden && !goals.length);
-    $('rail').classList.toggle('mini', read(MKEY) === '1'); sizeBars();
+    $('brail').hidden = $('ready').hidden || (!rows.length && mb.hidden && !goals.length);
+    $('brail').classList.toggle('mini', read(MKEY) === '1'); sizeBars();
     drawPreflight();
     const live = buildLive || (chat && chat.busy), blocked = pf && !pf.all;
     $('gobuild').disabled = !!live || !!blocked;
@@ -1663,7 +1665,7 @@
   function applySpace() {
     const co = read(CKEY) === '1', mini = read(MKEY) === '1';
     document.body.classList.toggle('chatonly', co); $('chatonly').setAttribute('aria-pressed', co ? 'true' : 'false');
-    $('ready').classList.toggle('mini', mini); $('rail').classList.toggle('mini', mini); sizeBars(); $('readylbl').setAttribute('aria-expanded', mini ? 'false' : 'true');
+    $('ready').classList.toggle('mini', mini); $('brail').classList.toggle('mini', mini); sizeBars(); $('readylbl').setAttribute('aria-expanded', mini ? 'false' : 'true');
   }
   $('chatonly').onclick = () => { store(CKEY, read(CKEY) === '1' ? '0' : '1'); applySpace(); };
   $('readylbl').setAttribute('role', 'button'); $('readylbl').tabIndex = 0; $('readylbl').title = 'Tap to shrink / open the plan panel';
