@@ -35,7 +35,7 @@
   main { max-width: 760px; margin: 0 auto; padding: 10px 12px 160px; display: grid; gap: 12px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .chips select { flex: 1 1 150px; }
-  .btn { min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .btn { min-height:44px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
   .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
   .btn:disabled { opacity: .55; cursor: default; }
   .note { color: var(--dim); font-size: .95rem; }
@@ -77,12 +77,12 @@
   .starts { display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }   /* one line — the bar stays short on a phone */
   .starts::-webkit-scrollbar { display: none; }
   .starts .chip { flex: 0 0 auto; }
-  .chip { min-height: 34px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .chip { min-height:44px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
   /* 📎 attachments (guided G6, 2026-11-27) */
   .att { display: flex; gap: 6px; flex-wrap: wrap; }
   .att:empty { display: none; }
   .achip { display: flex; align-items: center; gap: 6px; max-width: 100%; border: 1px solid var(--line); border-radius: 12px;
-    background: var(--panel2); padding: 3px 3px 3px 5px; min-height: 36px; }
+    background: var(--panel2); padding: 3px 3px 3px 5px; min-height:44px; }
   .achip.reading { border-color: var(--accent); }
   .achip.failed { border-color: var(--bad); }
   .achip img, .achip .th { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; cursor: pointer;
@@ -131,7 +131,7 @@
   .ready.mini #readygoals, .ready.mini #readymiss, .ready.mini #gates, .ready.mini #pfl { display: none !important; }
   .ready.mini .bar { height: 6px; }
   .ready.mini { flex-wrap: nowrap; }
-  .ready.mini .btn.go { min-height: 40px; padding: 6px 10px; }
+  .ready.mini .btn.go { min-height:44px; padding: 6px 10px; }
   /* ✏ in a coach card on a phone (2026-11-29 touch test: plan panel + bar covered ~45 % of the screen, write-in hidden) —
      fold the plan panel to one line and drop the starters/meter while the card has your tap; nothing is stored */
   @media (max-width: 760px) {
@@ -139,7 +139,7 @@
     body.incard footer .starts, body.incard footer .meter { display: none !important; }
     body.incard .ready .bar { height: 6px; }
     body.incard .ready { flex-wrap: nowrap; }
-    body.incard .ready .btn.go { min-height: 40px; padding: 6px 10px; }
+    body.incard .ready .btn.go { min-height:44px; padding: 6px 10px; }
   }
   body.chatonly footer .meter { display: none; }
   #readylbl { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
@@ -193,19 +193,19 @@
   #lightbox::backdrop { background: rgba(0,0,0,.7); }
   #lightbox img, #lightbox video { max-width: 92vw; max-height: 80vh; display: block; border-radius: 8px; }
   .achip .nm { background: none; border: 0; padding: 0 2px; cursor: pointer; text-align: left; max-width: 220px; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; min-height: 40px; }
-  .achip .ib { min-width: 40px; height: 40px; font-size: 1rem; }
+    text-overflow: ellipsis; white-space: nowrap; min-height:44px; }
+  .achip .ib { min-width: 44px; min-height:44px; font-size: 1rem; }
   .apeek { white-space: pre-wrap; font-size: .95rem; max-height: 30vh; overflow: auto; background: var(--panel2);
     border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
   .msg .files { display: block; margin-top: 6px; font-size: .95rem; color: var(--dim); }
   body.dropping::after { content: "📎 Drop to attach — Hermes reads it"; position: fixed; inset: 0; z-index: 50; display: flex;
     align-items: center; justify-content: center; font-size: 1.3rem; background: var(--calm); border: 3px dashed var(--accent); }
   .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--calm); font-weight: 600; }
-  .chip.small { min-height: 34px; font-size: .95rem; }
+  .chip.small { min-height:44px; font-size: .95rem; }
   input[type=search], input[type=text] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
     border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
   .alist { display: grid; gap: 3px; max-height: 25vh; overflow-y: auto; scrollbar-width: thin; }
-  .alist button { text-align: left; min-height: 34px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; overflow-wrap: anywhere; }
+  .alist button { text-align: left; min-height:44px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; overflow-wrap: anywhere; }
   .alist button[aria-pressed="true"] { border-color: var(--accent); }
   .shotwrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); cursor: crosshair; touch-action: manipulation; }
   .shotwrap img { display: block; width: 100%; max-height: 70vh; object-fit: contain; object-position: top; background: var(--panel2); }
@@ -379,7 +379,7 @@
   #survey .btn { min-height: 44px; }
   .svchip { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 2px 2px 2px 12px;
     border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); }
-  .svchip button { min-width: 40px; min-height: 40px; border: 0; background: transparent; color: var(--dim); cursor: pointer; border-radius: 999px; }
+  .svchip button { min-width: 44px; min-height:44px; border: 0; background: transparent; color: var(--dim); cursor: pointer; border-radius: 999px; }
   .svcount { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .svcount div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
   .svplan { display: grid; gap: 6px; }
