@@ -1,6 +1,8 @@
 """Direct Claude API (Messages). Prices come from config — /v1/models carries none."""
 from __future__ import annotations
 
+import json
+
 from .base import ChatResult, Provider
 
 
@@ -19,7 +21,7 @@ class Claude(Provider):
         data = self.t("GET", f"{self.base_url}/models?limit=100", self._headers(key), None).get("data", [])
         return [{"id": m["id"], "name": m.get("display_name") or m["id"]} for m in data if m.get("id")]
 
-    def chat(self, model, messages, max_tokens, key, listed=None) -> ChatResult:
+    def chat(self, model, messages, max_tokens, key, listed=None, tool=None) -> ChatResult:
         system = "\n\n".join(str(m["content"]) for m in messages if m.get("role") == "system")
         body = {"model": model, "max_tokens": max_tokens,
                 "messages": [m for m in messages if m.get("role") != "system"]}
@@ -27,6 +29,9 @@ class Claude(Provider):
             # token standard §11.2 (2026-11-27): the system block is the stable prefix (rules + Mind always-block),
             # so mark it for the 5-minute cache. Below the model's minimum size the API simply doesn't cache it.
             body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        if tool:                                                  # 🛠 U3.4 forced tool
+            body["tools"] = [{"name": tool["name"], "description": tool.get("description", ""), "input_schema": tool["input_schema"]}]
+            body["tool_choice"] = {"type": "tool", "name": tool["name"]}
         r = self.t("POST", f"{self.base_url}/messages", self._headers(key), body)
         u = r.get("usage") or {}
         ti, to = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
@@ -34,6 +39,11 @@ class Claude(Provider):
         pin, pout, priced = self.price(model, listed)
         usd = ti * pin + to * pout + cw * pin * 1.25 + cr * pin * read_mult(model)
         text = "".join(b.get("text", "") for b in r.get("content") or [] if b.get("type") == "text")
+        if tool:
+            tu = next((b for b in r.get("content") or [] if b.get("type") == "tool_use"), None)
+            r = {**r, "tool_used": tu is not None}
+            if tu is not None:
+                text = json.dumps(tu.get("input") or {})
         return ChatResult(text, self.name, r.get("model") or model, ti, to, round(usd, 6), priced, r, cr, cw)
 
 

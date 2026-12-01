@@ -51,6 +51,13 @@ PROOF_TOOLS = {"mario_level_check": lambda r: r.get("playable") is True,
                "mario_level_make": lambda r: not r.get("error") and r.get("ok", True) is not False,
                "linux_app_build": lambda r: str(r.get("verdict")) == "pass"}
 CHANGE_ACTIONS = ("write", "edit")
+# 🛠 Lab upgrade U3.4 (2026-12-01): models that can, get the action as ONE forced tool call — the reply is always clean
+# JSON (no prose around it, no broken quotes). The rules above still describe every action; the schema stays loose.
+ACT_TOOL = {"name": "act", "description": "Your ONE next action, exactly as the rules describe (read, list, write, edit, run, "
+            "ask, plan, repo, memory, hermes, done …). Put every field of the action in this object.",
+            "input_schema": {"type": "object", "properties": {"action": {"type": "string"}}, "required": ["action"],
+                             "additionalProperties": True}}
+NATIVE_TOOLS = ("claude",)              # providers that get it by default; cfg "native_tools" overrides (probe others first)
 SYSTEM = """You are the AI Lab agent. You work on ONE small web project folder. Reply with exactly ONE JSON
 object per turn and nothing else. Actions:
 {"action":"list"}
@@ -372,6 +379,8 @@ class Run:
         self.before = "" if self.is_lane else self._snapshot()
         self.save_start = ""                 # ⏪ U3.1: the save point taken when the run first starts working
         self.review: dict | None = None      # 🔍 U3.3: the second look at a finished build
+        self.native_off = False              # 🛠 U3.4: Hermes/provider refused the tool once → plain JSON for this run
+        self.native_used = 0                 # replies that came back as a real tool call
         # 2026-11-24 touch test finding 4: a Lab restart dropped the run ("No such run" on ▶ Go) → saved to disk as it goes
         self.pending_action: dict | None = None   # the action being carried out right now (replayed after a restart)
         self._replay: dict | None = None
@@ -397,7 +406,9 @@ class Run:
                 "stage": self.stage_view(), "elapsed_s": int(time.time() - getattr(self, "started", time.time())),
                 "made": self.made_view(), "gate": self.gate_info(), "folder": str(self.root), "batch": batchmod.view(self),
                 "save_start": getattr(self, "save_start", ""),   # ⏪ U3.1
-                "review": self._review_view(), "plan_file": str(codecheck.plan_file(self))}   # 🔍 U3.3 · 📄 U3.2
+                "review": self._review_view(), "plan_file": str(codecheck.plan_file(self)),   # 🔍 U3.3 · 📄 U3.2
+                "native": {"used": getattr(self, "native_used", 0), "off": getattr(self, "native_off", False),
+                           "on": self._act_tool() is not None}}                                  # 🛠 U3.4
 
     def _review_view(self):
         rv = getattr(self, "review", None)
@@ -1152,6 +1163,30 @@ class Run:
         codecheck.write_plan(self)
         self.save()
 
+    def _act_tool(self):
+        """🛠 U3.4: the forced "act" tool for this run, or None (plain JSON in the reply, as before)."""
+        if getattr(self, "native_off", False):
+            return None
+        return ACT_TOOL if self.provider in tuple(self.cfg.get("native_tools", NATIVE_TOOLS)) else None
+
+    def _chat(self, msgs: list[dict], n: int, left: float, task: str):
+        tool = self._act_tool()
+        if tool:
+            try:
+                r = self.lab.chat(self.project, self.provider, self.model, msgs, n, cap_usd=left, task=task, tool=tool)
+                if (getattr(r, "raw", None) or {}).get("tool_used"):
+                    self.native_used = getattr(self, "native_used", 0) + 1
+                return r
+            except HermesRefused as e:
+                if e.code not in ("bad_args", "provider_error"):
+                    raise
+                self.native_off = True                              # Hermes before its restart, or a model without tools
+            except HttpError as e:
+                if e.status not in (400, 422):                              # only "it didn't understand the tool"
+                    raise
+                self.native_off = True
+        return self.lab.chat(self.project, self.provider, self.model, msgs, n, cap_usd=left, task=task)
+
     def _ask(self, msgs: list[dict], left: float):
         """One model reply. After a cut-off: one try with room for a long reply; if that can't run, the normal size."""
         base = int(self.cfg.get("agent_max_tokens", 4096))
@@ -1160,12 +1195,12 @@ class Run:
         if self.long_next and big > base:
             self.long_next = False
             try:
-                r = self.lab.chat(self.project, self.provider, self.model, msgs, big, cap_usd=left, task=task)
+                r = self._chat(msgs, big, left, task)
                 self.long_used += 1
                 return r
             except (HermesRefused, HttpError, SpendBlocked):              # model can't do that size, or $ est too high
                 pass
-        return self.lab.chat(self.project, self.provider, self.model, msgs, base, cap_usd=left, task=task)
+        return self._chat(msgs, base, left, task)
 
     def _next_action(self, msgs: list[dict]):
         """One model reply → (action, reply). (None, None) = a limit ended the run (state set) or an unreadable reply."""

@@ -58,5 +58,6 @@ class Provider:
         raise NotImplementedError
 
     def chat(self, model: str, messages: list[dict], max_tokens: int, key: str | None,
-             listed: dict | None = None) -> ChatResult:
+             listed: dict | None = None, tool: dict | None = None) -> ChatResult:
+        """tool (🛠 U3.4): one tool the model must call; its JSON input comes back as the text, raw["tool_used"] says if it did."""
         raise NotImplementedError

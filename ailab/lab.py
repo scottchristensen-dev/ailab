@@ -50,10 +50,12 @@ class Lab:
                                 "Turn it on in Hermes Settings → API keys.")
         return self.models.get(p, self.keys.get(p.key_name) if p.key_name else None, refresh)
 
-    def _chat_via_hermes(self, project: dict, p, model, messages, max_tokens, task) -> ChatResult:
+    def _chat_via_hermes(self, project: dict, p, model, messages, max_tokens, task, tool=None) -> ChatResult:
         args = {"provider": p.name, "model": model, "messages": messages, "max_tokens": max_tokens,
                 "category": self.cfg["category"], "task": task or project.get("name", ""),
                 "sensitive": bool(project.get("sensitive"))}
+        if tool:
+            args["tool"] = tool                                      # 🛠 U3.4: one forced tool (Hermes llm_call)
         try:
             try:
                 r = self.mcp.call("llm_call", args)
@@ -91,7 +93,7 @@ class Lab:
         raise HermesRefused("timeout", f"No long reply after {LONG_WAIT_S} s.", "Try a faster model.")
 
     def chat(self, project: dict, provider: str, model: str, messages: list[dict], max_tokens: int = 1024,
-             cap_usd: float | None = None, task: str = "") -> ChatResult:
+             cap_usd: float | None = None, task: str = "", tool: dict | None = None) -> ChatResult:
         p = self.provider(provider)
         privacy.check(project, p)                                  # before any key or byte leaves
         listed = self.models.lookup(p.name, model)
@@ -103,7 +105,7 @@ class Lab:
         if cap_usd is not None and est > cap_usd:
             raise SpendBlocked(f"Estimated ${est:.4f} is over this run's cap of ${cap_usd:.2f}.")
         if self.connected and not p.local:
-            r = self._chat_via_hermes(project, p, model, messages, max_tokens, task)
+            r = self._chat_via_hermes(project, p, model, messages, max_tokens, task, tool)
             if r.priced:
                 seenprice.record(p.name, model, r.usd, r.tokens_in, r.tokens_out)
             return r
@@ -117,7 +119,7 @@ class Lab:
                 raise SpendBlocked(why)
         try:
             key = self.keys.get(p.key_name) if p.key_name else None
-            r = p.chat(model, messages, max_tokens, key, listed)
+            r = p.chat(model, messages, max_tokens, key, listed, tool=tool) if tool else p.chat(model, messages, max_tokens, key, listed)
             if not p.local:
                 self.spend.record(p.name, r.model, r.usd, r.tokens_in, r.tokens_out, task or project.get("name", ""),
                                   cache_read=getattr(r, "cache_read", 0), cache_write=getattr(r, "cache_write", 0))
