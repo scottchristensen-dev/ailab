@@ -223,11 +223,11 @@
         const B = (label, fn, pri, where) => { const b = el('button', 'btn' + (pri ? ' pri' : ''), label); b.onclick = fn; (where || row).append(b); return b; };
         const toChange = () => { change = { path: o.path, text }; kind = ''; paintKind(); $('box').focus(); };
         const animate = secs => run(text, 'video', () => api('POST', 'make/op', { tier, op: 'animate', prompt: text, path: o.path, ...(secs ? { seconds: secs } : {}) }));
-        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); card.append(im); }
+        if (ok === 'picture') { const im = el('img'); im.alt = text; im.src = thumb(o.path); sharp(im, o.path); im.onclick = () => showBig(o.path); im.addEventListener('load', () => card.scrollIntoView({ block: 'end', behavior: 'smooth' }), { once: true }); card.append(im); }
         else { const v = el('video'); v.controls = true; v.src = file(o.path); card.append(v); }
         card.append(rateRow(o.path, extra));
         const keepB = B('✅ Keep', async () => { const on = !keepB.classList.contains('kept');
-          try { await api('POST', 'make/keep', { path: o.path, on }); keepB.classList.toggle('kept', on); keepB.textContent = on ? '✅ Kept' : '✅ Keep'; }
+          try { await api('POST', 'make/keep', { path: o.path, on }); keepB.classList.toggle('kept', on); keepB.textContent = on ? '✅ Kept' : '✅ Keep'; saveNote(card); }
           catch (e) { saveNote(card, e); } }, true);
         if (ok === 'picture') {
           B('✏️ Change', toChange);
@@ -255,14 +255,15 @@
     let n = 0; const paint = () => [...stars.children].forEach((b, i) => { b.textContent = i < n ? '★' : '☆'; b.setAttribute('aria-pressed', String(i < n)); });
     for (let i = 1; i <= 5; i++) { const b = el('button'); b.type = 'button'; b.setAttribute('aria-label', i + (i === 1 ? ' star' : ' stars'));
       b.onclick = async () => { const was = n; n = n === i ? 0 : i; paint();
-        try { await api('POST', 'make/rate', { path, stars: n }); } catch (e) { n = was; paint(); saveNote(wrap.parentNode, e); } };
+        try { await api('POST', 'make/rate', { path, stars: n }); saveNote(wrap.parentNode); } catch (e) { n = was; paint(); saveNote(wrap.parentNode, e); } };
       stars.append(b); }
     paint();
     const more = el('button', 'more', '⋯ More'); more.type = 'button'; more.setAttribute('aria-expanded', 'false');
     more.onclick = () => { extra.hidden = !extra.hidden; more.setAttribute('aria-expanded', String(!extra.hidden)); more.textContent = extra.hidden ? '⋯ More' : '⋯ Less'; };
     wrap.append(stars, more); return wrap;
   }
-  function saveNote(card, e) { let n = card.querySelector('.note'); if (!n) { n = el('p', 'note'); card.append(n); }
+  function saveNote(card, e) { let n = card && card.querySelector('.note'); if (!e) { if (n) n.remove(); return; }   // no error = saved → drop an old warning
+    if (!n) { n = el('p', 'note'); card.append(n); }
     n.textContent = '⚠ Not saved — ' + e.message + (/404|unknown|not found/i.test(e.message) ? ' (the Iris receiver needs a restart)' : ''); }
   // ✋ what next — one numbered card under a finished picture
   function nextCard(after, toChange, toClip) {
