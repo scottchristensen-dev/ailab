@@ -50,13 +50,24 @@ class OpenAICompat(Provider):
             out.append(item)
         return [m for m in out if m["id"]]
 
-    def chat(self, model, messages, max_tokens, key, listed=None) -> ChatResult:
+    def chat(self, model, messages, max_tokens, key, listed=None, tool=None) -> ChatResult:
         body = {"model": model, "messages": messages, "max_tokens": max_tokens, **self.extra_body()}
+        if tool:                                                  # 🛠 U3.4 forced tool, OpenAI-style
+            body["tools"] = [{"type": "function", "function": {"name": tool["name"], "description": tool.get("description", ""),
+                                                              "parameters": tool["input_schema"]}}]
+            body["tool_choice"] = {"type": "function", "function": {"name": tool["name"]}}
         r = self.t("POST", f"{self.base_url}/chat/completions", self._headers(key), body)
         u = r.get("usage") or {}
         ti, to = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
         pin, pout, priced = self.price(model, listed)
         usd = float(u["cost"]) if u.get("cost") is not None else ti * pin + to * pout
-        text = ((r.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        msg = (r.get("choices") or [{}])[0].get("message") or {}
+        text = msg.get("content") or ""
+        if tool:
+            tc = (msg.get("tool_calls") or [None])[0]
+            args = (tc or {}).get("function", {}).get("arguments") if isinstance(tc, dict) else None
+            r = {**r, "tool_used": isinstance(args, str)}
+            if isinstance(args, str):
+                text = args
         return ChatResult(text, self.name, r.get("model") or model, ti, to, round(usd, 6),
                           priced or u.get("cost") is not None, r)

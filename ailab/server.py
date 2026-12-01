@@ -1415,6 +1415,27 @@ class App:
             return 200, {"ok": False, "code": "busy", "icon": "⏳", "message": "A build is working on this project. Stop it first."}
         return 200, checkpoint.go_back(preview.ensure_site(pid).resolve(), pid, str(b.get("sha") or ""))
 
+    def agent_toolprobe(self, q: dict) -> tuple[int, dict]:
+        """🛠 U3.4: does this provider/model answer with a real tool call? One tiny call (a fraction of a cent)."""
+        prov = str((q.get("provider") or [""])[0]); model = str((q.get("model") or [""])[0])
+        if not prov or not model:
+            raise ValueError("provider and model are needed.")
+        msgs = [{"role": "system", "content": "You build software. Answer only by calling the act tool."},
+                {"role": "user", "content": 'Call the act tool with {"action": "done", "summary": "probe ok"}.'}]
+        t0 = time.time()
+        try:
+            r = self.lab.chat(store.project("scratch") or {"id": "scratch", "name": "Scratch"}, prov, model, msgs, 200,
+                              cap_usd=0.05, task="tool probe", tool=agent.ACT_TOOL)
+        except Exception as e:                                   # noqa: BLE001 — the answer IS whether it worked
+            return 200, {"ok": True, "provider": prov, "model": model, "works": False, "why": str(e)[:300]}
+        used = bool((getattr(r, "raw", None) or {}).get("tool_used"))
+        try:
+            parsed = agent.parse_action(r.text).get("action")
+        except ValueError:
+            parsed = None
+        return 200, {"ok": True, "provider": prov, "model": model, "works": used and parsed == "done", "tool_used": used,
+                     "action": parsed, "text": (r.text or "")[:200], "usd": r.usd, "ms": int((time.time() - t0) * 1000)}
+
     def agent_undo(self, b: dict) -> tuple[int, dict]:
         if not self.cfg["flags"]["agent"]:
             return _off("agent")
@@ -2135,6 +2156,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(lambda: (200, {"ok": True, "app": "ailab", "pid": os.getpid(), "started": _STARTED}))
             if u.path == "/api/guard":
                 return self._run(app.guard_state, q)
+            if u.path == "/api/agent/toolprobe":             # 🛠 U3.4
+                return self._run(app.agent_toolprobe, q)
             if u.path == "/api/agent/saves":                 # ⏪ U3.1 save points
                 return self._run(app.agent_saves, q)
             if u.path == "/api/agent/approvals":
