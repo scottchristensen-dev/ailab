@@ -184,7 +184,8 @@ def project_pic(pid: str, sub: str = "", which: str = "pic") -> tuple[int, bytes
 
 
 MAKE_FILE = ((b"ID3", "audio/mpeg"), (b"\xff\xfb", "audio/mpeg"), (b"\xff\xf3", "audio/mpeg"), (b"OggS", "audio/ogg"),
-             (b"\x1aE\xdf\xa3", "video/webm"))
+             (b"\x1aE\xdf\xa3", "video/webm"),
+             (b"\x89PNG", "image/png"), (b"\xff\xd8\xff", "image/jpeg"))   # 🖼 2026-12-01: full-size pictures (viewer, ⬇ Full size) were refused
 
 
 def _make_ct(data: bytes) -> str:
@@ -192,6 +193,8 @@ def _make_ct(data: bytes) -> str:
         return "audio/wav"
     if data[4:8] == b"ftyp":
         return "video/mp4"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
     return next((v for m, v in MAKE_FILE if data.startswith(m)), "")
 
 
@@ -214,7 +217,7 @@ def make_file(path: str) -> tuple[int, bytes, dict]:
         return 502, b"Can't reach Iris.", {}
     ct = _make_ct(data)
     if not ct or len(data) > 80_000_000:
-        return 502, b"Not a sound or clip.", {}
+        return 502, b"Not a picture, sound or clip.", {}
     return 200, data, {"Content-Type": ct, "Cache-Control": "private, max-age=3600"}
 
 

@@ -76,3 +76,14 @@ def test_u1b_stars_keep_next_attach():
         assert s in HOME, s
     from ailab import server
     assert "/api/guided/make/upload" in (Path(server.__file__)).read_text()     # photos ride the 12 MB capture limit, not 1 MB
+
+
+def test_pictures_view_full_size_and_ops_carry_the_tier():
+    """🖼 2026-12-01 phone check: the viewer showed a broken picture (make/file only let sounds/clips through), 🎬 ignored the
+    tier pill (Grok refused), and 'Underground' pushed ↑ off the screen."""
+    from ailab import guided
+    for magic in (b"\x89PNG\r\n", b"\xff\xd8\xff\xe0", b"RIFF\0\0\0\0WEBPVP8 "):
+        assert guided._make_ct(magic + b"x" * 40).startswith("image/"), magic
+    assert HOME.count("api('POST', 'make/op', { tier, op:") == HOME.count("api('POST', 'make/op'")
+    assert "function showBig(" in HOME and "function sharp(" in HOME
+    assert "text-overflow:ellipsis" in HOME.split(".pill {")[1].split("}")[0]
