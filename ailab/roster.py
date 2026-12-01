@@ -8,7 +8,10 @@ Hosted calls go through OpenRouter with zero-data-retention + no-training routin
 offer that will be refused by OpenRouter (the Lab shows the error) — see "zdr" below."""
 from __future__ import annotations
 
+import json
+import os
 import re
+from pathlib import Path
 
 ROSTER: list[dict] = [
     # ---- hosted (OpenRouter) ----
@@ -95,7 +98,42 @@ ROSTER: list[dict] = [
 ]
 
 
+# 2026-11-30 🆕 Model Scout (Hermes forge/modelscout): Scott's one-tap swaps live in
+# <HERMES_DATA>/modelscout/overrides.json → "ailab_roster": {original id: new id}. Re-read when the file changes,
+# so an apply (or ⏪ undo) in Hermes Settings reaches the ⭐ list without restarting the Lab.
+_SCOUT_SEEN = [None]
+
+
+def _scout_file() -> Path:
+    return Path(os.environ.get("HERMES_DATA", str(Path.home() / "hermes-data"))).expanduser() / "modelscout" / "overrides.json"
+
+
+def scout_sync() -> None:
+    f = _scout_file()
+    try:
+        mt = f.stat().st_mtime
+    except OSError:
+        mt = 0
+    if mt == _SCOUT_SEEN[0]:
+        return
+    _SCOUT_SEEN[0] = mt
+    try:
+        mp = (json.loads(f.read_text()).get("ailab_roster") or {}) if mt else {}
+    except (OSError, ValueError, AttributeError):
+        mp = {}
+    for e in ROSTER:
+        orig = e.setdefault("_orig_id", e["id"])
+        e.setdefault("_orig_match", list(e["match"]))
+        new = mp.get(orig)
+        if isinstance(new, str) and new and new != orig:
+            e["id"], e["match"], e["scout"] = new, [r"^" + re.escape(new) + r"(-\d+)?$"], True
+        else:
+            e["id"], e["match"] = orig, list(e["_orig_match"])
+            e.pop("scout", None)
+
+
 def for_provider(provider: str) -> list[dict]:
+    scout_sync()
     return [e for e in ROSTER if e["provider"] == provider]
 
 
@@ -122,6 +160,7 @@ def arrange(provider: str, ids: list[str], live: bool, extra: list[str] | None =
 def status(lab, project: dict | None = None) -> list[dict]:
     """Each roster entry: ready / pull it / needs a key — for the ⭐ list and `python3 -m ailab roster`."""
     cache: dict[str, tuple[list[str] | None, str, bool]] = {}
+    scout_sync()
     out = []
     for e in ROSTER:
         prov = e["provider"]
