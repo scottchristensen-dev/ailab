@@ -67,3 +67,12 @@ def test_every_guided_call_on_the_door_is_allowed():
     from ailab import guided
     for m, sub in re.findall(r"api\('(GET|POST)', '([a-z/]+)", HOME):
         assert sub in (guided.GETS if m == "GET" else guided.POSTS), (m, sub)
+
+
+def test_u1b_stars_keep_next_attach():
+    """⭐ ✅ ✋ ＋ Lab upgrade U1b (2026-12-01): rate + keep go to the Make-box sidecar, a numbered next card, photos attach."""
+    for s in ("api('POST', 'make/rate'", "api('POST', 'make/keep'", "api('POST', 'make/upload'", "'✋ Next: bring it to life?'",
+              "'1 · 🎬 5 s clip from this'", 'id="attach"', 'accept="image/*"', "refs: rs", "'⋯ More'"):
+        assert s in HOME, s
+    from ailab import server
+    assert "/api/guided/make/upload" in (Path(server.__file__)).read_text()     # photos ride the 12 MB capture limit, not 1 MB
