@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""🆕 Model Scout card touch test on the Argus phone (TOUCH_TEST_STANDARD). $0 — no model is called.
+
+Opens Hermes Settings (#p/system/settings) → the 🆕 Model Scout card loads (no "Loading…"), nothing wider than the
+screen, every button in the card ≥ 44 px, main text ≥ 17 px → 🔎 Check now (research only, never applies — auto-apply
+runs only from the weekly unit) finishes and lists any "Sources that failed" → 🖼 Weekly test pictures fold opens, the
+grid fits the screen → /#key-artificial_analysis opens the key card and its "How to get this key" steps show.
+Never taps ✅ Apply all, per-row Apply, ⏪ Undo, 🤖 Auto-apply, ✕ or ▶ Make this week's now (they change or cost).
+Run on gandalf:   python3 ~/ailab/tools/modelscout_touch.py      Pictures: ~/hermes-data/_tmp/touch-modelscout/"""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guided_touch as GT                            # noqa: E402
+import guided_focus_touch as GF                      # noqa: E402
+
+GT.OUT = Path.home() / "hermes-data" / "_tmp" / "touch-modelscout"
+URL = "http://10.0.2.2:8780/#p/system/settings"
+GT.HINT = "8780"
+ev, check, wait_for, shot, tap = GT.ev, GT.check, GT.wait_for, GT.shot, GF.tap
+
+CARD = """(()=>{const c=document.getElementById('mscout'); if(!c) return null;
+  const big=e=>{const b=e.getBoundingClientRect();return b.height>=44&&b.width>=44};
+  const btn=[...c.querySelectorAll('button,summary,select,input:not([type=checkbox])')].filter(e=>e.offsetParent);
+  const small=btn.filter(e=>!big(e)&&e.tagName!=='SUMMARY').map(e=>(e.id||e.textContent||'').trim().slice(0,24));
+  const sumSmall=btn.filter(e=>e.tagName==='SUMMARY'&&e.getBoundingClientRect().height<44).map(e=>e.textContent.trim().slice(0,24));
+  const main=[...c.querySelectorAll('.ms-sum b,.ms-row,.ms-auto,.ms-busy,.ms-big')].filter(e=>e.offsetParent)
+    .map(e=>parseFloat(getComputedStyle(e).fontSize));
+  const wide=[...c.querySelectorAll('*')].filter(e=>e.offsetParent&&e.getBoundingClientRect().right>innerWidth+1).map(e=>e.className||e.tagName).slice(0,5);
+  return {w:innerWidth, sw:document.documentElement.scrollWidth, small, sumSmall, mainMin: main.length?Math.min(...main):0, wide}})()"""
+
+
+def layout(name: str) -> None:
+    lay = ev(CARD)
+    ok = isinstance(lay, dict)
+    check(f"{name}: no sideways scroll", ok and lay["sw"] <= lay["w"] + 1 and not lay["wide"], lay)
+    check(f"{name}: buttons ≥ 44 px", ok and not lay["small"], lay.get("small") if ok else lay)
+    check(f"{name}: main text ≥ 17 px", ok and lay["mainMin"] >= 17, lay.get("mainMin") if ok else lay)
+    if ok and lay["sumSmall"]:
+        print(f"   ℹ fold titles under 44 px tall (info): {lay['sumSmall']}")
+
+
+def main() -> int:
+    GT.OUT.mkdir(parents=True, exist_ok=True)
+    if not GT.TG._argus_up():
+        GT.phone.boot(GT.Ctl())
+    if not check("phone answers", GT.TG._argus_up()):
+        return GT.report()
+    GT.TG._adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", URL, "com.android.chrome", timeout=20)
+    time.sleep(8)
+    for i in range(6):
+        try:
+            GT.forward(); GT.cdp.goto(URL, url_hint="8780"); break
+        except OSError:
+            if i == 5: raise
+            time.sleep(5)
+    # another session may have left a different 8780 page in this tab (2026-12-01: Web Harvest) — a hash-only goto keeps it
+    ev(f"location.href={URL!r}"); time.sleep(4)
+    ev("(()=>{const s=document.getElementById('s-settings'); if(!(s&&s.getClientRects().length)&&window.navTo) window.navTo('settings'); return location.pathname+location.hash})()")
+    time.sleep(3)
+    shot("00-first-paint")
+    if not check("🆕 Model Scout card loads", wait_for("!!document.getElementById('ms-body') && "
+                 "!!document.querySelector('#ms-body .ms-sum') && !!document.getElementById('ms-run')", 45),
+                 ev("(document.getElementById('ms-body')||{}).textContent")):
+        return GT.report()
+    ev("document.getElementById('mscout').scrollIntoView({block:'start',behavior:'instant'})")
+    check("card is above API Keys", ev("(()=>{const a=document.getElementById('mscout'), k=document.getElementById('aik-list');"
+                                       " return !k || !!(a.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING)})()"))
+    shot("01-card")
+    layout("card")
+
+    if ev("document.getElementById('ms-run').disabled"):
+        check("🔎 Check now ready (not busy)", wait_for("!document.getElementById('ms-run').disabled", 240))
+    t0 = ev("(window.__msT=Date.now())")
+    tap("#ms-run", 0, "🔎 Check now")
+    check("research starts", wait_for("/Researching/.test(document.getElementById('ms-body').textContent+document.getElementById('ms-msg').textContent)", 15))
+    check("🔎 Check now completes", wait_for("!!document.getElementById('ms-run') && !document.getElementById('ms-run').disabled && "
+                                           "!/Researching new models/.test(document.getElementById('ms-body').textContent)", 300))
+    check("summary says last check is recent", ev("/Last check (\\d+ min ago)/.test(document.getElementById('ms-body').textContent)"),
+          ev("document.querySelector('#ms-body .ms-sum').innerText"))
+    fails = ev("[...document.querySelectorAll('#ms-body .ms-info summary')].map(s=>s.textContent).filter(t=>/Sources that failed/.test(t))")
+    if fails:
+        ev("(()=>{const s=[...document.querySelectorAll('#ms-body .ms-info summary')].find(s=>/Sources that failed/.test(s.textContent)); s.id='ms-failsum'; return 1})()")
+        tap("#ms-failsum", 0, "Sources that failed")
+        print("   ℹ failed sources:", ev("document.getElementById('ms-failsum').parentElement.innerText"))
+    check("no sources failed", not fails, fails)
+    shot("02-after-check")
+    layout("after check")
+
+    ev("document.querySelector('#ms-gal > summary').id='ms-galsum'")
+    if not ev("document.getElementById('ms-gal').open"):
+        tap("#ms-galsum", 0, "🖼 Weekly test pictures")
+    check("🖼 gallery opens", wait_for("document.getElementById('ms-gal').open && !/Loading/.test(document.getElementById('ms-gal-body').textContent)", 20))
+    n = ev("document.querySelectorAll('#ms-gal-body figure').length")
+    check("test pictures listed", isinstance(n, int) and n > 0, n)
+    wait_for("[...document.querySelectorAll('#ms-gal-body img')].slice(0,6).every(i=>i.complete)", 15)
+    check("grid fits the screen", ev("(()=>{const g=document.querySelector('#ms-gal-body .ms-grid'); return !g || g.getBoundingClientRect().right<=innerWidth+1})()"))
+    shot("03-gallery")
+    layout("gallery open")
+
+    ev("location.hash='#key-artificial_analysis'")
+    check("🔑 Artificial Analysis key card opens", wait_for("(()=>{const r=document.getElementById('key-artificial_analysis'); if(!r) return false;"
+                                                         " const b=r.getBoundingClientRect(); return b.top<innerHeight && b.bottom>0})()", 20))
+    ev("(()=>{const s=document.querySelector('#key-artificial_analysis details.how > summary'); if(s) s.id='aa-how'; return !!s})()")
+    if ev("!!document.getElementById('aa-how')"):
+        tap("#aa-how", 0, "How to get this key")
+        check("how-to steps visible", wait_for("[...document.querySelectorAll('#key-artificial_analysis details.how li')].some(l=>l.offsetParent)", 5),
+              ev("document.querySelectorAll('#key-artificial_analysis details.how li').length"))
+    else:
+        check("how-to steps on the key card", False, "no details.how")
+    shot("04-key")
+    layout("after key jump")
+    return GT.report()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
