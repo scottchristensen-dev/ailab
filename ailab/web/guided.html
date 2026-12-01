@@ -500,11 +500,13 @@
     border-radius: 12px; padding: 0 12px; font-size: 17px; color: inherit; cursor: pointer; }
   #moremenu button:hover, #moremenu button:focus-visible { background: var(--panel2); }
   @media (max-width: 640px) {
-    header { flex-wrap: nowrap; }
+    header, header:has(#projpill:not([hidden])) { flex-wrap: nowrap; }   /* beats the 11-30 project-pill wrap: the pill now fits in the row */
     header .ib[data-lb] { display: none !important; }
     #more { display: inline-flex; align-items: center; justify-content: center; }
     header > span.title { display: flex !important; flex: 1 1 0; min-width: 0; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; font-size: .95rem; }
     header > span.title > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    header:has(#projpill:not([hidden])) > span.title { order: 0; flex: 1 1 0; margin-left: 0; }
+    header > span.title .projpill { padding: 4px 10px; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   }
 </style>
 <link rel="stylesheet" href="/lab-look.css?v=1">
