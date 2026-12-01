@@ -161,6 +161,14 @@
   .chatbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .chip2 { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; background: var(--bg); cursor: pointer; min-height:44px; color: inherit; font: inherit; font-size: .85rem; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  /* M5 one-row phone header (2026-11-30, live: 108 px when the project pill shows) — same fix as Guided */
+  @media (max-width: 640px) {
+    header, header:has(#projpill:not([hidden])) { flex-wrap: nowrap; }
+    header a.ib[title="Home"] { display: none; }
+    header:has(#projpill:not([hidden])) > span.title { order: 0; flex: 1 1 0; margin-left: 0; display: flex; align-items: center; gap: 6px; min-width: 0; }
+    header > span.title > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    header > span.title .projpill { padding: 4px 10px; font-size: .9rem; max-width: 100%; }
+  }
 </style>
 <link rel="stylesheet" href="/lab-look.css?v=2">
 </head>
