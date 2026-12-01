@@ -87,3 +87,10 @@ def test_pictures_view_full_size_and_ops_carry_the_tier():
     assert HOME.count("api('POST', 'make/op', { tier, op:") == HOME.count("api('POST', 'make/op'")
     assert "function showBig(" in HOME and "function sharp(" in HOME
     assert "text-overflow:ellipsis" in HOME.split(".pill {")[1].split("}")[0]
+
+
+def test_saved_clears_old_warning_and_tall_result_scrolls():
+    """2026-12-01 live pass: a '⚠ Not saved' line stayed after a later save worked; a tall picture landed below the fold."""
+    assert "if (!e) { if (n) n.remove(); return; }" in HOME
+    assert "saveNote(card); }" in HOME and "saveNote(wrap.parentNode); } catch" in HOME
+    assert "im.addEventListener('load', () => card.scrollIntoView(" in HOME
