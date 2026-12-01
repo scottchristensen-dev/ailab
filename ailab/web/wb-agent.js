@@ -1469,6 +1469,7 @@ function agentView(wb) {
     if (run.can_resume) final.append(" ", h("button", { class: "btn pri", type: "button", title: "The Lab restarted mid-run — carry on from the last step", onclick: () => more(run, "resume") }, "▶ Resume ⭐"));
     if (!wb && !running && (run.state === "done" || run.state === "unproven")) (run.handoffs || []).forEach(ho => final.append(" ", handoffBtn(ho, true)));
     if (running) { clearTimeout(agTimer); agTimer = setTimeout(poll, 1000); }
+    else if (run.review && run.review.state === "checking") { clearTimeout(agTimer); agTimer = setTimeout(poll, 2500); }   /* 🔍 U3.3 */
     else api("/api/agent/approvals").then(a => { const n = (a.items || []).length;
       held.hidden = !n; held.textContent = wb ? `✋ ${n} waiting — look` : `✋ ${n} waiting for your approval — 📋 open`; });
     if (wb) wb.onRun(run, stage);
@@ -1574,7 +1575,7 @@ function agentView(wb) {
     if (pend) store.set("chg." + r.run.id, pend);                /* 🔁 the Stage asks "did the change work?" when it's done */
     store.set("agrun." + p.id, r.run.id); paint(r.run); return r;
   }
-  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, lora.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow };
+  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, lora.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow, paint };   /* paint: 🔍 U3.3 ⭐ Fix these restarts the run view */
   return [projectRow(), h("section", { class: "agent" },
     typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, prod.row, look.row, motion.row, lora.row, hint, batchRow, repoRow, goals,
     h("div", { class: "runbar" }, startBtn, src.btn, stopBtn, newBtn, askRow, held,

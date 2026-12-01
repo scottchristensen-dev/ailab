@@ -25,6 +25,7 @@ from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 
 from . import batch as batchmod
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
 from . import checkpoint                  # ⏪ save points (Lab upgrade U3.1)
+from . import codecheck                   # 🔍 plan file + second look (U3.2/U3.3)
 from .mcp_client import HermesRefused
 from .transport import HttpError
 from .privacy import PrivacyRefused
@@ -370,6 +371,7 @@ class Run:
         self.proof_kind = ""                  # "tool" = a Hermes studio test proved it (e.g. Linux build pass)
         self.before = "" if self.is_lane else self._snapshot()
         self.save_start = ""                 # ⏪ U3.1: the save point taken when the run first starts working
+        self.review: dict | None = None      # 🔍 U3.3: the second look at a finished build
         # 2026-11-24 touch test finding 4: a Lab restart dropped the run ("No such run" on ▶ Go) → saved to disk as it goes
         self.pending_action: dict | None = None   # the action being carried out right now (replayed after a restart)
         self._replay: dict | None = None
@@ -394,7 +396,14 @@ class Run:
                 "video": getattr(self, "video", False), "docmode": getattr(self, "docmode", False),
                 "stage": self.stage_view(), "elapsed_s": int(time.time() - getattr(self, "started", time.time())),
                 "made": self.made_view(), "gate": self.gate_info(), "folder": str(self.root), "batch": batchmod.view(self),
-                "save_start": getattr(self, "save_start", "")}   # ⏪ U3.1
+                "save_start": getattr(self, "save_start", ""),   # ⏪ U3.1
+                "review": self._review_view(), "plan_file": str(codecheck.plan_file(self))}   # 🔍 U3.3 · 📄 U3.2
+
+    def _review_view(self):
+        rv = getattr(self, "review", None)
+        if rv and rv.get("state") == "checking" and time.time() - rv.get("since", 0) > 240:
+            return {"state": "skipped"}                     # the Lab restarted mid-look, or the reviewer hung
+        return rv
 
     # 📣 M3 (2026-11-24, "I need to know what is going on"): one plain line for what the run is doing right now
     STAGE_WORDS = {"list": ("📂", "Looking at the files"), "read": ("📖", "Reading {path}"), "write": ("✍️", "Writing {path}"),
@@ -763,6 +772,8 @@ class Run:
         self.pending_action = None
         with open(self.log, "a") as fh:
             fh.write(json.dumps(step, default=str) + "\n")
+        if not self.is_lane:
+            codecheck.write_plan(self)                               # 📄 U3.2: the run's plan file, kept current
         self.save()
 
     def _inside(self, rel: str) -> Path | None:
@@ -1101,7 +1112,45 @@ class Run:
         self.why = words
         if rb and rb.get("level") == "yellow":
             self.why = (self.why + " · 🟡 " + self._robot_words())[:700]
+        self._start_review()
         return True
+
+    def _start_review(self) -> None:
+        """🔍 U3.3: a different model reads plan + changes once the build says done. Never holds the build up."""
+        if (self.is_lane or not self.changed or not getattr(self, "save_start", "") or self.cfg.get("review_off")
+                or os.environ.get("AILAB_REVIEW_OFF")):            # tests: scripted fakes share one reply list
+            return
+        self.review = {"state": "checking", "since": time.time()}
+        def go():
+            res = codecheck.look(self)
+            self.review = {"state": ("clear" if res["ok"] else "gaps") if res else "skipped", **(res or {})}
+            codecheck.write_plan(self)
+            self.save()
+        threading.Thread(target=go, daemon=True, name=f"look-{self.id}").start()
+
+    def review_fix(self) -> None:
+        """⭐ Fix these: the builder gets the reviewer's gaps and more steps, same conversation."""
+        rv = self.review or {}
+        if self.state not in ("done", "unproven") or not rv.get("gaps") or self.msgs is None:
+            raise ValueError("There is nothing from the second look to fix.")
+        note = ("A second reviewer read your changes against the plan and found:\n- " + "\n- ".join(rv["gaps"]) +
+                "\nFix these, run a check after your last change, then say done.")
+        if self.msgs and self.msgs[-1]["role"] == "user":
+            self.msgs[-1]["content"] += "\n" + note
+        else:
+            self.msgs.append({"role": "user", "content": note})
+        self.step_cap = max(self.step_cap, len(self.steps) - self.bad) + int(self.cfg.get("agent_more_steps", 12))
+        self.review = {"state": "fixing", "gaps": rv["gaps"]}
+        self.state, self.why, self.cap_kind = "running", "", ""
+        self.stop_flag.clear()
+        self.last_progress = time.time()
+
+    def review_accept(self) -> None:
+        if (self.review or {}).get("state") != "gaps":
+            raise ValueError("There is nothing from the second look to accept.")
+        self.review["state"] = "accepted"
+        codecheck.write_plan(self)
+        self.save()
 
     def _ask(self, msgs: list[dict], left: float):
         """One model reply. After a cut-off: one try with room for a long reply; if that can't run, the normal size."""
@@ -1376,6 +1425,16 @@ class Agents:
             if not art_run(r) and self._build_busy(r.project["id"], but=r.id):
                 raise ValueError(BUSY)
             r.more(n)
+        threading.Thread(target=r.loop, daemon=True, name=f"agent-{r.id}").start()
+        return r
+
+    def review_fix(self, rid: str) -> Run:
+        """🔍 ⭐ Fix these — like ▶ Continue, with the reviewer's gaps as the next message."""
+        r = self.get(rid)
+        with self.lock:
+            if self._build_busy(r.project["id"], but=r.id):
+                raise ValueError(BUSY)
+            r.review_fix()
         threading.Thread(target=r.loop, daemon=True, name=f"agent-{r.id}").start()
         return r
 

@@ -105,3 +105,16 @@ def go_back(root, pid: str, sha: str) -> dict:
     _git(root, pid, "read-tree", "-u", "--reset", sha)          # the folder now matches the save point (tracked files)
     _git(root, pid, "commit", "-q", "--allow-empty", "-m", f"⏪ went back to {sha[:7]}")
     return {"ok": True, "sha": sha[:12], "undo_with": was}
+
+
+def diff(root, pid: str, since: str, cap: int = 14000) -> str:
+    """What changed in the folder since a save point (for the 🔍 second look). "" when there is nothing to show."""
+    try:
+        root = Path(root)
+        if not since or not (gitdir(pid) / "HEAD").is_file():
+            return ""
+        save(root, pid, "🔍 state for the second look")
+        out = _git(root, pid, "diff", "--stat", "--patch", "--no-color", "-U2", since, "HEAD", check=False)
+        return out if len(out) <= cap else out[:cap] + "\n… (cut)"
+    except Exception:                                            # noqa: BLE001
+        return ""

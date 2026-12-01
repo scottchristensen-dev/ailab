@@ -2255,6 +2255,10 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.agent_answer, b)
             if p == "/api/agent/stop":
                 return self._run(app.agent_stop, b)
+            if p == "/api/agent/lookfix":                    # 🔍 U3.3 ⭐ Fix these
+                return self._run(lambda: (200, {"ok": True, "run": app.agents.review_fix(str(b.get("id") or "")).view()}))
+            if p == "/api/agent/lookok":                     # 🔍 U3.3 ✓ Accept anyway
+                return self._run(lambda: (200, {"ok": True, "run": (lambda r: (r.review_accept(), r)[1])(app.agents.get(str(b.get("id") or ""))).view()}))
             if p == "/api/agent/goback":                     # ⏪ U3.1
                 return self._run(app.agent_goback, b)
             if p == "/api/agent/undo":
