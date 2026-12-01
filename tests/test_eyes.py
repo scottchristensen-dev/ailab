@@ -8,8 +8,9 @@ from ailab import agent, batch, config, eyes, shelf
 from ailab.mcp_client import HermesRefused
 from ailab.server import App
 from tests.test_picture import Base, Brain, PicMCP
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 class FakeMCP:

@@ -14,6 +14,7 @@ from ailab import agent, batch, config, motion_fill, motion_make, motions as MO,
 from ailab.mcp_client import HermesRefused
 from tests.test_agent import Base, ChatResult
 from tests.test_refs import RefMCP, png
+from tests._web import workbench
 
 WRITER = {"name": "Bench spot", "words": "person A presses the bar while person B spots",
           "roles": [{"label": "lifter"}, {"label": "spotter"}],
@@ -387,7 +388,7 @@ class Motion(Base):
 
 class UI(unittest.TestCase):
     def test_wiring(self):
-        html = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+        html = workbench()
         for bit in ("function motionPicker(", "motion.row", "motion.show(", "/api/motion/scene", "/api/motion/save", "/api/motions?",
                     "🏃 Use this motion", "🏃 Save its motion", "motionDraftCard(run", "motionFill:", "✂️ Split into shots ⭐",
                     "🖼 Make pictures ⭐", "Who does", "in the background", "tlgrip"):

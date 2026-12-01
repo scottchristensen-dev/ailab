@@ -13,6 +13,7 @@ from unittest import mock
 
 from ailab import config, preview
 from tests.test_server import Srv
+from tests._web import served
 
 HAS_SRT = bool(shutil.which("srt"))
 PNG = "data:image/png;base64," + base64.b64encode(
@@ -36,7 +37,7 @@ class PreviewOff(Srv):
         self.assertIsNone(getattr(self.app, "_pv", None))
 
     def test_start_page_lists_preview_off(self):
-        code, html, _ = self.req("/workbench")
+        html, _ = served(self.base)
         self.assertIn('id: "preview", flag: "preview"', html)
         self.assertIn('sandbox: "allow-scripts allow-forms allow-modals"', html)   # iframe is sandboxed
 

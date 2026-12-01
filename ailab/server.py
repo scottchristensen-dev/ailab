@@ -1723,6 +1723,11 @@ ERRORS = ((PrivacyRefused, 403, "privacy", "🔒"), (SpendBlocked, 402, "over_ca
           (HttpError, 502, "provider", "🌐"), (KeyError, 400, "bad_args", "❓"), (ValueError, 400, "bad_args", "❓"))
 
 
+# 🧪 Lab upgrade U2 (2026-12-01): index.html was one 471 KB file — its styles and code now live beside it, read per load like the page.
+WB_FILES = {"/workbench.css": "text/css; charset=utf-8", **{f"/wb-{n}.js": "text/javascript; charset=utf-8"
+                                                                for n in ("core", "bench", "agent", "library")}}
+
+
 def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHTTPServer:
     app.bind_host = host                        # 🪞 the preview ports listen where the Lab does
     def index() -> bytes:                       # 2026-11-23: read per load — page edits show without a Lab restart
@@ -1974,6 +1979,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 except LCmod.ChatError:
                     fp = None
                 return self._send(200, fp.read_bytes(), "image/png") if fp else self._send(404, b"No such picture.", "text/plain; charset=utf-8")
+            if u.path in WB_FILES:                         # 🧪 the workbench's own styles + code (Lab upgrade U2, 2026-12-01)
+                return self._send(200, (WEB / u.path[1:]).read_bytes(), WB_FILES[u.path])
             if u.path == "/term-mode.js":                  # ⌨️ Terminal Everywhere drop-in (Guided, Improve)
                 return self._send(200, (WEB / "term-mode.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/chat-sidebar.js":               # 🗂 one chat index sidebar (Guided, Improve)

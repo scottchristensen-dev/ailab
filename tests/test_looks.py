@@ -10,6 +10,7 @@ from tests.test_agent import Base
 from tests.test_picture import PicMCP
 from tests.test_agent import Brain
 from tests.test_workflow import wait_for
+from tests._web import workbench
 
 
 class Catalog(Base):
@@ -179,7 +180,7 @@ from pathlib import Path  # noqa: E402
 
 from tests.test_server import Srv  # noqa: E402
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 class Routes(Srv):
@@ -285,6 +286,6 @@ class PictureGuard(unittest.TestCase):
 
     def test_page_asks_before_a_code_job(self):
         from pathlib import Path
-        html = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+        html = workbench()
         self.assertIn('ids0.includes("image") && ids0.includes("edit")', html)
         self.assertIn("🖼 Just make the picture ⭐", html)

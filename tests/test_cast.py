@@ -10,8 +10,9 @@ from pathlib import Path
 from ailab import batch, cast, refs
 from tests.test_agent import Base
 from tests.test_refs import RefMCP, Refs, png
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 class CastBase(Refs):

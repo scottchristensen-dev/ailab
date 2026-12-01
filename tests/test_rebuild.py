@@ -11,8 +11,9 @@ from ailab import batch, cast, rebuild
 from tests.test_agent import Base
 from tests.test_cast import CastBase
 from tests.test_refs import RefMCP, png
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 BID = "bd-00112233445566aa"
 SCENES = [
     {"i": 0, "start": 0.0, "end": 3.0, "said": "ready set", "frame_path": "",

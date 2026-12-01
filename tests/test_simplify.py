@@ -1,7 +1,8 @@
 """🧹 2026-11-25 simplify: 🚪 clean start every open, 📚 all-projects Library, less on screen."""
 from pathlib import Path
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "index.html").read_text(encoding="utf-8")
+HTML = workbench()
 
 
 def test_opens_on_clean_start():

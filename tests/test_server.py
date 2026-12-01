@@ -15,6 +15,7 @@ from ailab import config, server, store
 from ailab.privacy import PrivacyRefused
 from ailab.providers.base import ChatResult
 from ailab.spend import SpendBlocked
+from tests._web import served
 
 
 class FakeLab:
@@ -73,14 +74,15 @@ class Srv(unittest.TestCase):
 
 class RouterOff(Srv):
     def test_page_loads_with_off_card_and_rules(self):
-        code, html, hdrs = self.req("/workbench")
+        code, _, hdrs = self.req("/workbench")
         self.assertEqual(code, 200)
+        html, _ = served(self.base)          # 🧪 U2: page + its own /workbench.css + /wb-*.js
         self.assertEqual(hdrs["Cache-Control"], "no-store")
         self.assertIn('data-theme="dark"', html)                          # dark by default
         for must in ("not switched on yet", 'id="theme"', 'id="full"', 'id="back"', 'id="home"',
                      "/api/autosave", "viewport", "Nothing is sent and nothing is spent", "localStorage"):
             self.assertIn(must, html)
-        self.assertNotRegex(html, r"<script[^>]+src=|<link[^>]+href=\"http")  # one self-contained file
+        self.assertNotRegex(html, r'<script[^>]+src="(?!/wb-)|<link[^>]+href="http')  # only its own files, nothing from outside
         self.assertIn("try {", html)                                        # storage access is guarded
 
     def test_state_reports_flags_off_and_spend(self):

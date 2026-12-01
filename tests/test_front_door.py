@@ -6,6 +6,7 @@ import urllib.request
 from pathlib import Path
 
 from tests.test_server import Srv
+from tests._web import workbench
 
 WEB = Path(__file__).resolve().parents[1] / "ailab" / "web"
 HOME = (WEB / "home.html").read_text()
@@ -34,14 +35,14 @@ def test_six_chips_one_box():
 
 def test_old_hash_links_go_to_the_workbench():
     assert "location.replace('/workbench' + location.search + location.hash)" in HOME
-    assert 'history.replaceState(null, "", "/workbench")' in (WEB / "index.html").read_text()
+    assert 'history.replaceState(null, "", "/workbench")' in workbench()
 
 
 def test_menu_reaches_every_lab_page():
     for href in ("/projects", "/guided", "/make", "/workbench", "/live", "/loop", "/improve", "/craft",
                  "/workbench#memory", "/workbench#settings"):
         assert f'href="{href}"' in HOME, href
-    assert 'href="/"' in (WEB / "index.html").read_text()            # ✦ the way back from the workbench
+    assert 'href="/"' in workbench()            # ✦ the way back from the workbench
 
 
 def test_phone_rules():

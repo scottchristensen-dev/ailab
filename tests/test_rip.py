@@ -8,8 +8,9 @@ from pathlib import Path
 from ailab import cast, refs, rip
 from tests.test_cast import CastBase
 from tests.test_refs import png
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 BID = "bd-0123456789abcdef"
 
 

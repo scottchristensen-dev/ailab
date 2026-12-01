@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from ailab import config, craft, makers, picture
+from tests._web import workbench
 
 
 class Run(SimpleNamespace):
@@ -246,7 +247,7 @@ class Page(unittest.TestCase):
         self.assertIn("font-size: 23px", html)                    # 17pt floor
         self.assertIn("ailab.theme", html)
         self.assertNotIn("innerHTML", html)
-        self.assertIn('href="/craft"', (self.WEB / "index.html").read_text())
+        self.assertIn('href="/craft"', workbench())
 
 
 if __name__ == "__main__":

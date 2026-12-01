@@ -8,8 +8,9 @@ from pathlib import Path
 from ailab import agent, batch, config, edits, picture_route
 from tests.test_agent import Base
 from tests.test_refs import Brain, RefMCP, png
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 class Edits(Base):

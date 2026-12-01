@@ -1,8 +1,9 @@
 """Live 2026-11-25: 🎭 Saved casts opened on "Mara & Dina" while the project used Aria & Ben — the picker opens on the
 cast in use, marks it ✓, and ♻️ is off for it. Step counts: non-agent runs show a plain count (was "130/24 steps")."""
 from pathlib import Path
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def test_cast_picker_opens_on_the_cast_in_use():

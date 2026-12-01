@@ -10,6 +10,7 @@ from pathlib import Path
 from ailab import agent, capturerun, config, creation
 from tests.test_agent import Base, Brain
 from tests.test_workflow import wait_for
+from tests._web import workbench
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 600
 PLAN = json.dumps({"steps": [
@@ -360,7 +361,7 @@ class LiveTestWalk(Base):
             CR.RESTART = old
 
     def test_walk_is_wired(self):
-        html = (Path(capturerun.__file__).parent / "web" / "index.html").read_text()
+        html = workbench()
         self.assertIn("function labTestWalk", html); self.assertIn("yours=labtest", html)
         self.assertIn("/api/capture/selfcheck", html)
 

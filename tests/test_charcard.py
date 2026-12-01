@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ailab import cast, charcard
 from tests.test_server import Srv
+from tests._web import served
 
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMB/6XeYQAAAABJRU5ErkJggg==")
 
@@ -94,7 +95,7 @@ class Api(Srv):
         self.assertFalse(r["ok"])
 
     def test_page_has_the_buttons(self):
-        code, html, _ = self.req("/workbench")
+        html, _ = served(self.base)
         for m in ("function charForm(", "function charShelf(", "⭐ Make a character", "📇 Characters", "/api/cast/character"):
             self.assertIn(m, html)
 

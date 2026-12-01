@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from tests._web import workbench
 
 WEB = Path(__file__).resolve().parents[1] / "ailab" / "web"
 
@@ -20,7 +21,7 @@ def _js_block(html: str, start: str, end: str) -> str:
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class AskChatText(unittest.TestCase):
     def run_js(self, p: dict, run: dict, step_n: int | None = None) -> str:
-        html = (WEB / "index.html").read_text()
+        html = workbench()
         code = _js_block(html, "const STATE = {", "/* ---------- 🎨 picture Looks")
         code = code[:code.index("function askChatBtn")]
         pick = f"run.steps.find(s => s.n === {step_n})" if step_n else "undefined"
@@ -64,7 +65,7 @@ class PagesParse(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_make_pane_shows_the_button_only_after_a_run(self):
-        html = (WEB / "index.html").read_text()
+        html = workbench()
         self.assertIn('location.href = "/improve#ask=" + encodeURIComponent(askChatText(', html)
         self.assertIn('r.error && run.state !== "running" ? askChatBtn(p, run, s) : null', html)
         self.assertRegex(html, r"ASK_STATES\.includes\(run\.state\)")

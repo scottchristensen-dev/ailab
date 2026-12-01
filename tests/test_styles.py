@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from ailab import looks, picture, shelf, styles
 from ailab.server import App
 from tests.test_agent import Base
+from tests._web import workbench
 
 LOOK = ["Watercolor", "Moody"]
 
@@ -100,6 +101,6 @@ class Styles(Base):
         self.assertIsNone(styles.proposal(self.a, "A"))
 
     def test_ui_wiring(self):
-        html = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+        html = workbench()
         for s in ('"/api/styles/make"', '"/api/styles/choose"', '"/api/styles/answer"', "🔒 Make this an official style", "Never for this look"):
             self.assertIn(s, html)

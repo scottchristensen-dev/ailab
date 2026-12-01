@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from ailab import agent, config, livepage, preview, server
+from tests._web import served
 
 WEB = "dist/web"
 PAGE = "<!doctype html><html><head><title>Gaming  Studio</title></head><body><button id=save>Save</button><script>var a = 1;</script></body></html>"
@@ -267,7 +268,8 @@ class Api(Base):
     def test_lab_page_may_frame_only_the_two_ports(self):
         self.req("/api/live/open", {"project": "scratch", "app": "hermes"})
         with urllib.request.urlopen(self.base + "/workbench", timeout=5) as resp:
-            csp, html = resp.headers["Content-Security-Policy"], resp.read().decode()
+            csp = resp.headers["Content-Security-Policy"]
+        html, _ = served(self.base)
         ports = self.sapp.live.ports()
         self.assertIn(f"frame-src 'self' http://127.0.0.1:{ports['now']} https://127.0.0.1:{ports['now']} http://127.0.0.1:{ports['new']}", csp)
         self.assertIn("function liveView()", html)
