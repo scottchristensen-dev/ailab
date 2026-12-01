@@ -108,9 +108,6 @@
   .bar.broken > i { background: var(--bad); }
   .ready .btn.go { font-weight: 700; white-space: nowrap; }
   /* 🗳 Smooth Build M2 (2026-11-30): "Still missing" is a tap — it opens the decision card (or asks for one) */
-  .ready .missbtn { background: none; border: 0; padding: 10px 0; margin: 0; min-height: 44px; text-align: left; color: var(--dim); cursor: pointer;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted; text-underline-offset: 4px; }
-  .ready .missbtn[hidden] { display: none; }
   .askc .dleft { font-size: .95rem; font-weight: 700; color: var(--accent); }
   .ready .btn.go.hot { animation: glow 1.8s ease-in-out infinite; }
   /* ❓ tap question card + 🚦 gates (2026-11-28) */
@@ -447,6 +444,49 @@
   /* 🪟 Hermes live screen (2026-11-30): the real app beside the chat — ▦ pages, click around, 👆 a spot → 📍 into the chat */
   #hxcard h2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   #hxcard h2 .note { font-weight: 400; flex: 1 1 200px; }
+  /* ── Smooth Build M3 + M4 (2026-11-30 — mockup "Smooth Build — Guided chat mockup", approved by Scott) ─────────────────
+     M3 🚦 build rail: the plan steps sit under the header as tap targets; the footer keeps one line + 🚀.
+     M4 look: rounder cards, a numbered decision card, bigger reading size. Colours come from the theme vars only. */
+  .rail { position: sticky; top: var(--hh, 57px); z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 12px 6px; display: grid; gap: 2px; }
+  .rail[hidden] { display: none; }
+  .rail > * { max-width: 760px; width: 100%; margin: 0 auto; min-width: 0; }
+  .rail .gates { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
+  .rail .step { min-height: 52px; border-radius: 12px; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; border: 1px dashed var(--dim); background: none; color: var(--dim); min-width: 0; }
+  .rail .step .i { font-size: 1.1rem; line-height: 1; font-weight: 700; }
+  .rail .step .t { font-size: .92rem; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rail .step.ok { border: 1px solid var(--ok); background: var(--panel2); color: var(--text); } .rail .step.ok .i { color: var(--ok); }
+  .rail .step.part { border: 1px solid var(--warn); background: var(--panel2); color: var(--text); }
+  .rail .step.cur { border: 2px solid var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .rail .missbtn { background: none; border: 0; padding: 10px 0; margin: 0 auto; min-height: 44px; text-align: left; color: var(--dim); cursor: pointer; display: block;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rail .missbtn[hidden], .rail .goals[hidden] { display: none; }
+  .rail .goals { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 4px; }
+  .rail.mini .missbtn, .rail.mini .goals, body.chatonly .rail .missbtn, body.chatonly .rail .goals { display: none; }
+  .rail.mini .step, body.chatonly .rail .step { min-height: 44px; flex-direction: row; gap: 6px; }
+  @media (max-width: 640px) { body.incard .rail { display: none; } }
+  .side { top: calc(var(--hh, 57px) + var(--rh, 0px) + 8px); }
+  .msg { border-radius: 16px; padding: 12px 14px; }
+  .msg.user { border-radius: 16px 16px 4px 16px; }
+  .msg.user, .msg.assistant, .askc { font-size: 1.12rem; line-height: 1.5; }
+  .msg.where { border-color: var(--accent); }
+  .toolchip { margin-top: 8px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel2); color: var(--dim); opacity: 1; }
+  .askc { border: 2px solid var(--accent); border-radius: 16px; padding: 14px; gap: 10px; }
+  .askc .dleft { font-size: .9rem; letter-spacing: .04em; text-transform: uppercase; }
+  .askc .q { font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+  .askc .opt { min-height: 56px; padding: 10px 12px; border-radius: 12px; gap: 4px 12px; align-items: center; }
+  .askc .opt .k { flex: none; min-width: 0; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--dim); display: inline-flex; align-items: center;
+    justify-content: center; color: var(--text); }
+  .askc .opt .lb { flex: 1 1 0; min-width: 0; font-weight: 600; }
+  .askc .opt .why { padding-left: 44px; }
+  .askc .opt.pick { border: 2px solid var(--accent); background: var(--calm); }
+  .askc .opt.pick .k { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .askc .opt.dunno { min-height: 48px; } .askc .opt.dunno .lb { font-weight: 400; }
+  .askc .wr input { border-radius: 12px; min-height: 48px; }
+  .steer .srow { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+  .steer .srow .btn { min-height: 48px; border-radius: 12px; border-style: solid; background: var(--panel2); color: var(--text); }
+  footer .row.comp textarea { border-radius: 22px; padding: 10px 14px; }
+  #send { border-radius: 22px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -463,6 +503,11 @@
   <a class="ib" href="/#memory" title="🧠 Memory — what every chat knows about you, 🌙 Reflector" aria-label="Memory" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit">🧠</a>
   <button class="ib" id="theme" type="button" title="Light / dark" aria-label="Light or dark mode">☀️</button>
 </header>
+<section class="rail" id="rail" hidden aria-label="Plan steps — what is agreed and what is still open">
+  <div class="gates" id="gates"></div>
+  <button class="note missbtn" id="readymiss" type="button" hidden title="Open the decision this plan is waiting on"></button>
+  <span class="note goals" id="readygoals" hidden></span>
+</section>
 <main>
 <aside class="side" aria-label="Focus and the page being worked on">
 
@@ -560,9 +605,6 @@
   <div class="in">
     <div class="ready" id="ready" hidden>
       <div class="meter2"><span class="lbl" id="readylbl"></span><div class="bar" id="readybar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-        <button class="note missbtn" id="readymiss" type="button" hidden title="Open the decision this plan is waiting on"></button>
-        <span class="note goals" id="readygoals" hidden></span>
-        <div class="gates" id="gates" aria-label="Plan gates"></div>
         <details class="pfl" id="pfl" hidden><summary id="pflsum"></summary><div id="pflrows"></div></details></div>
       <button class="btn pri go" id="gobuild" type="button" title="Write the build prompt and start Claude Code on its own branch">🚀 Build it</button>
     </div>
@@ -669,6 +711,11 @@
       setTimeout(() => { try { t.closest('.wr').scrollIntoView({ block: 'nearest' }); } catch (x) {} }, 120);   /* after the footer ResizeObserver */
     }, 350);
   }
+  function sizeBars() {          /* the rail sticks under the header; the side column sticks under both */
+    const st = document.documentElement.style, h = document.querySelector('header'), rl = $('rail');
+    st.setProperty('--hh', (h ? h.offsetHeight : 57) + 'px'); st.setProperty('--rh', (rl && !rl.hidden ? rl.offsetHeight : 0) + 'px');
+  }
+  addEventListener('resize', sizeBars);
   function decisionsLeft() {     /* plan steps not agreed yet: the gate chips when they are there, else the reply's own gates */
     const g = chat && chat.gates, r = chat && chat.readiness;
     if (g && g.rows) return g.rows.filter(x => x.state !== 'ok').length;
@@ -687,7 +734,7 @@
     c.appendChild(el('div', 'q', '❓ ' + (a.q || 'Pick one:')));
     const os = el('div', 'opts');
     for (const o of a.options) { const b = el('button', 'opt' + (o.rec ? ' pick' : '') + (o.dunno || /^🤷/.test(o.label || '') ? ' dunno' : '')); b.type = 'button';
-      b.append(el('span', 'k', o.n + '.'), el('span', '', o.label + (o.rec ? '  ⭐' : '')));
+      b.append(el('span', 'k', String(o.n)), el('span', 'lb', o.label + (o.rec ? '  ⭐' : '')));
       if (o.rec && o.why) b.appendChild(el('span', 'why', '↳ ' + o.why));
       b.onclick = () => { c.querySelectorAll('button,input').forEach(x => { x.disabled = true; }); send(`${o.n}. ${o.label}`); };
       os.appendChild(b); }
@@ -792,6 +839,7 @@
         const pv = isPreview(m.visual);                                               /* 👁 2026-11-30: the finished thing, never the timeline */
         if (pv) d.appendChild(visEl(m.visual, false, m.ts));
         if (m.looked) d.classList.add('looked');
+        if (m.model === 'hermes' && /^📍/.test(m.content || '')) d.classList.add('where');      /* ➡️ M1 card */
         foldWords(d, m.content || '', pv);
         if (m.tools_hidden && m.tools_hidden.length) { const tc = el('span', 'toolchip', `🔧 ${m.tools_hidden.length} tool${m.tools_hidden.length > 1 ? 's' : ''}`); tc.title = m.tools_hidden.join(', '); d.appendChild(tc); }   /* 🧹 S1: raw "[used tools: …]" lines hidden */
         if (m.loop) d.appendChild(loopCard(m, m === lastA && !(chat && chat.busy)));        /* 🔁 it circled → you pick */
@@ -1565,16 +1613,26 @@
     mb.hidden = !mb.textContent; mb.disabled = !(r && r.missing); mb.onclick = openDecision;
     const goals = (chat && chat.goals) || [];                         /* 🎯 2026-11-30: his goals stay in sight */
     $('readygoals').hidden = !goals.length; $('readygoals').textContent = goals.length ? '🎯 ' + goals.join(' · ') : '';
-    const gb = $('gates'); gb.innerHTML = '';
-    for (const x of (g ? g.rows : [])) { const c = el('span', 'gate ' + x.state, `${GICON[x.state] || '⚪'} ${GSHORT[x.id] || x.label}`);
+    const gb = $('gates'); gb.innerHTML = '';                        /* 🚦 M3: the build rail — each plan step is a tap */
+    const rows = g && g.rows ? g.rows : r && r.gates ? Object.keys(r.gates).map(k => ({ id: k, label: GSHORT[k] || k, state: r.gates[k] })) : [];
+    const curId = (rows.find(x => x.state !== 'ok') || {}).id;
+    for (const x of rows) { const cur = x.id === curId, c = el('button', 'step ' + (cur ? 'cur' : x.state)); c.type = 'button';
+      c.append(el('span', 'i', x.state === 'ok' ? '✓' : cur ? String(dl || 1) : x.state === 'part' ? '◐' : '–'), el('span', 't', GSHORT[x.id] || x.label));
       c.title = `${x.label} — ${x.state === 'ok' ? 'agreed' : x.state === 'part' ? 'partly agreed' : 'not settled yet'}`;
-      c.setAttribute('aria-label', c.title); gb.appendChild(c); }
+      c.setAttribute('aria-label', c.title + (cur ? ' — next to settle' : ''));
+      c.onclick = () => { if (x.state === 'ok' || !chat || chat.busy) return;
+        if (cur && document.querySelector('.askc .opt:not(:disabled)')) { openDecision(); return; }
+        send(`What does the ${x.label} step still need? Give me one decision card for it.`); };
+      gb.appendChild(c); }
+    $('rail').hidden = $('ready').hidden || (!rows.length && mb.hidden && !goals.length);
+    $('rail').classList.toggle('mini', read(MKEY) === '1'); sizeBars();
     drawPreflight();
     const live = buildLive || (chat && chat.busy), blocked = pf && !pf.all;
     $('gobuild').disabled = !!live || !!blocked;
     $('gobuild').classList.toggle('safe', safe() && !live);
     $('gobuild').classList.toggle('hot', safe() && !live);
-    if (!armed) $('gobuild').textContent = live ? '⏳ Building…' : blocked ? '✈ Pre-flight not clear' : safe() ? '🚀 Build it' : '🚀 Build anyway';
+    const bl = decisionsLeft();                                      /* M3: the button says what is still open */
+    if (!armed) $('gobuild').textContent = live ? '⏳ Building…' : blocked ? '✈ Pre-flight not clear' : safe() ? '🚀 Build it' : bl ? `🚀 Build · ${bl} left` : '🚀 Build anyway';
     const k = chat.id + '|' + (g ? g.green : 0);
     if (g && (Date.now() - pfAt > 30000 || k !== pfKey)) { pfKey = k; loadPreflight(); }
   }
@@ -1605,7 +1663,7 @@
   function applySpace() {
     const co = read(CKEY) === '1', mini = read(MKEY) === '1';
     document.body.classList.toggle('chatonly', co); $('chatonly').setAttribute('aria-pressed', co ? 'true' : 'false');
-    $('ready').classList.toggle('mini', mini); $('readylbl').setAttribute('aria-expanded', mini ? 'false' : 'true');
+    $('ready').classList.toggle('mini', mini); $('rail').classList.toggle('mini', mini); sizeBars(); $('readylbl').setAttribute('aria-expanded', mini ? 'false' : 'true');
   }
   $('chatonly').onclick = () => { store(CKEY, read(CKEY) === '1' ? '0' : '1'); applySpace(); };
   $('readylbl').setAttribute('role', 'button'); $('readylbl').tabIndex = 0; $('readylbl').title = 'Tap to shrink / open the plan panel';
