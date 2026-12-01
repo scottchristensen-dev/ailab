@@ -1976,6 +1976,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "term-mode.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/chat-sidebar.js":               # 🗂 one chat index sidebar (Guided, Improve)
                 return self._send(200, (WEB / "chat-sidebar.js").read_bytes(), "text/javascript; charset=utf-8")
+            if u.path == "/lab-look.css":                  # 🎨 shared AI Lab look (Smooth Build M5, 2026-11-30)
+                return self._send(200, (WEB / "lab-look.css").read_bytes(), "text/css; charset=utf-8")
             if u.path == "/work-tabs.js":                  # 🗂 open-work tab strip (Guided, Improve) 2026-11-30
                 return self._send(200, (WEB / "work-tabs.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/improve":                       # 🛠 Improve the Lab page (2026-11-26)
