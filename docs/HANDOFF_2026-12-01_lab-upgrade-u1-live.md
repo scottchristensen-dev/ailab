@@ -20,7 +20,9 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u1.md`. Scott picked "1": fix the
 - 🎨 kite picture ✅ 26 s · 👁 100/100 · $0.04. ★★★★ + ✅ Keep saved (first try hit the old receiver: "no such route" — restart landed mid-test).
 - ✏️ Change "make the kite yellow" ✅ 8 s · qwen-edit-uncensored · $0.04 — the edit is right. (First try: job lost when the receiver restarted.)
 - ✋ Next card shows (1 · 🎬 5 s clip · 2 · ✏️ Change it · 3 · Not now). Latest-results tile badge reads ✅⭐4.
-- **Nits:** a "⚠ Not saved" line stays after a later save works · a tall new result isn't scrolled fully into view once its picture loads.
+- **Nits fixed** (`5e1cb2e`, `ada4c82`, live — page is read per request): a good save drops an old "⚠ Not saved" line · results scroll
+  clear of the sticky box once the picture loads (stars + buttons were under it). Seen: tall pine picture, stars + ✅/✏️/🎲 row in view.
+  The ✋ Next card under it still lands below the box — scroll once to see it.
 - **Still open:** ＋ attach round-trip (needs a real photo) · Argus phone touch test.
 
 ## Scott, on gandalf
@@ -28,6 +30,8 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u1.md`. Scott picked "1": fix the
 bash ~/hermes/scripts/safe_restart.sh ailab
 python3 ~/hermes/scripts/wt.py drop ailab doorfix
 python3 ~/hermes/scripts/wt.py drop ailab livepass
+python3 ~/hermes/scripts/wt.py drop ailab doornits
+python3 ~/hermes/scripts/wt.py drop ailab doornits2
 ```
 Then on the phone: make a picture → ✏️ Change "make it green" → a changed picture comes back.
 
