@@ -10,9 +10,8 @@ header { border-bottom: 1px solid var(--line); }
 header .ib { border-radius: var(--lk-r2); }
 header .ib:hover, header .ib:focus-visible { background: var(--panel2); }
 
-/* cards: rounder, a little more air */
+/* cards: rounder (padding stays each page's own — 14 px wrapped Guided's 🎯 Change on a phone, live 2026-11-30) */
 .card, .panel-card, dialog { border-radius: var(--lk-r); }
-.card { padding: 14px; }
 
 /* buttons: solid, rounded, bold primary */
 .btn { border-radius: var(--lk-r2); }
