@@ -18,8 +18,8 @@ header .ib:hover, header .ib:focus-visible { background: var(--panel2); }
 .btn.pri { font-weight: 700; }
 .btn:focus-visible, .ib:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* chips: pills */
-.chip { border-radius: 999px; }
+/* chips: round ends without turning a two-line chip into a blob (live 2026-12-01, Craft) */
+.chip, .tag { border-radius: 16px; }
 
 /* fields: rounded, comfortable */
 input[type="text"], input[type="search"], input:not([type]), select, textarea { border-radius: var(--lk-r2); }
