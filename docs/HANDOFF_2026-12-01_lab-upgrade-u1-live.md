@@ -16,11 +16,18 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u1.md`. Scott picked "1": fix the
 - ✏️ Change / 🎲 / 🎬 / ➕ after the fix — needs a Lab restart (`guided.py` is imported once). Argus phone touch test still open → U1 not "done".
 - Door project pill says "No project" while the workbench says "hermes" (separate remembered values). Workbench top bar overlaps at narrow width (old; U2).
 
+## Live pass after Scott's restarts (06:44, Chrome on gandalf)
+- 🎨 kite picture ✅ 26 s · 👁 100/100 · $0.04. ★★★★ + ✅ Keep saved (first try hit the old receiver: "no such route" — restart landed mid-test).
+- ✏️ Change "make the kite yellow" ✅ 8 s · qwen-edit-uncensored · $0.04 — the edit is right. (First try: job lost when the receiver restarted.)
+- ✋ Next card shows (1 · 🎬 5 s clip · 2 · ✏️ Change it · 3 · Not now). Latest-results tile badge reads ✅⭐4.
+- **Nits:** a "⚠ Not saved" line stays after a later save works · a tall new result isn't scrolled fully into view once its picture loads.
+- **Still open:** ＋ attach round-trip (needs a real photo) · Argus phone touch test.
+
 ## Scott, on gandalf
 ```owed
 bash ~/hermes/scripts/safe_restart.sh ailab
 python3 ~/hermes/scripts/wt.py drop ailab doorfix
-python3 ~/hermes/scripts/wt.py drop ailab doorop
+python3 ~/hermes/scripts/wt.py drop ailab livepass
 ```
 Then on the phone: make a picture → ✏️ Change "make it green" → a changed picture comes back.
 
