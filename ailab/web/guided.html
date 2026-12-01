@@ -303,6 +303,7 @@
   .look summary .ok { color: var(--ok); font-weight: 700; } .look summary .no { color: var(--bad); font-weight: 700; }
   .look pre { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; font-size: .9rem; }
   .msg.looked { border-style: dashed; background: none; }
+  .toolchip { display: inline-block; margin-top: 6px; font-size: 17px; opacity: .8; }
   .msg.paste { margin-left: 6%; background: var(--panel2); } .msg.paste summary { cursor: pointer; min-height: 38px; display: flex; align-items: center; overflow-wrap: anywhere; }
   .msg.paste pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; max-height: 40vh; overflow: auto; margin: 6px 0 0; }
   .loopc { margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; background: var(--panel2); }
@@ -773,6 +774,7 @@
         if (pv) d.appendChild(visEl(m.visual, false, m.ts));
         if (m.looked) d.classList.add('looked');
         foldWords(d, m.content || '', pv);
+        if (m.tools_hidden && m.tools_hidden.length) { const tc = el('span', 'toolchip', `🔧 ${m.tools_hidden.length} tool${m.tools_hidden.length > 1 ? 's' : ''}`); tc.title = m.tools_hidden.join(', '); d.appendChild(tc); }   /* 🧹 S1: raw "[used tools: …]" lines hidden */
         if (m.loop) d.appendChild(loopCard(m, m === lastA && !(chat && chat.busy)));        /* 🔁 it circled → you pick */
         if (m === lastA && !(chat && chat.busy)) d.appendChild(steerRow(pv));                                     /* 📖 short words, the rest folded */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
