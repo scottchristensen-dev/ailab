@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -143,8 +143,17 @@
     header .title { display: none; }
     .item { grid-template-columns: 1fr; } .item .acts { justify-content: flex-start; }
   }
+  /* Smooth Build M5d (2026-12-01): phone pass in the approved style — the tier ladder reads as one calm row,
+     the close-to-done buttons share one row instead of stacking */
+  @media (max-width: 640px) {
+    .lad { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .lad span { flex: 0 0 auto; border-radius: 16px; padding: 6px 12px; min-height: 36px; display: inline-flex; align-items: center; }
+    .lad span.on { outline: 0; border: 2px solid var(--accent); background: var(--calm); }
+    .fl-acts { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+    .fl-acts .btn { padding: 6px 4px; font-size: .9rem; min-height: 44px; }
+  }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=2">
+<link rel="stylesheet" href="/lab-look.css?v=3">
 </head>
 <body>
 <header>
@@ -336,7 +345,7 @@
       nb.onclick = async () => { try { const r = await api('POST', 'projects/finishline/off', { off: !d.off }); d.off = r.off; nb.textContent = r.off ? '🔕 Phone nudges off' : '🔔 Phone nudges on'; } catch (e) { oops(e); } };
       const ck = el('button', 'btn', '🔔 Check now'); ck.type = 'button'; ck.title = 'Send any nudges that are due now';
       ck.onclick = async () => { ck.disabled = true; try { const r = await api('POST', 'projects/finishline/tick', {}); ck.textContent = '🔔 ' + r.nudged.length + ' nudged'; } catch (e) { oops(e); ck.disabled = false; } };
-      top.append(md, nb, ck); b.append(top);
+      const acts = el('div', 'fl-acts'); acts.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap'; acts.append(md, nb, ck); top.append(acts); b.append(top);
       if (!d.near.length) { b.append(el('p', 'note', 'Nothing nearly done yet — add 🏁 finish-line steps on a project page.')); return; }
       const w = el('div', 'ptiles');
       d.near.forEach(c => { const t = el('button', 'ptile'); t.type = 'button'; const im = el('img'); im.alt = ''; im.src = pic(c.id, '', c.pic_v);
