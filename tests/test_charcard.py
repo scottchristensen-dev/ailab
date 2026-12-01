@@ -94,7 +94,7 @@ class Api(Srv):
         self.assertFalse(r["ok"])
 
     def test_page_has_the_buttons(self):
-        code, html, _ = self.req("/")
+        code, html, _ = self.req("/workbench")
         for m in ("function charForm(", "function charShelf(", "⭐ Make a character", "📇 Characters", "/api/cast/character"):
             self.assertIn(m, html)
 

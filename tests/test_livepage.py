@@ -266,7 +266,7 @@ class Api(Base):
 
     def test_lab_page_may_frame_only_the_two_ports(self):
         self.req("/api/live/open", {"project": "scratch", "app": "hermes"})
-        with urllib.request.urlopen(self.base + "/", timeout=5) as resp:
+        with urllib.request.urlopen(self.base + "/workbench", timeout=5) as resp:
             csp, html = resp.headers["Content-Security-Policy"], resp.read().decode()
         ports = self.sapp.live.ports()
         self.assertIn(f"frame-src 'self' http://127.0.0.1:{ports['now']} https://127.0.0.1:{ports['now']} http://127.0.0.1:{ports['new']}", csp)
@@ -282,7 +282,7 @@ class ApiOff(Api):
             self.assertEqual((code, r["code"]), (403, "not_switched_on"))
 
     def test_lab_page_may_frame_only_the_two_ports(self):
-        with urllib.request.urlopen(self.base + "/", timeout=5) as resp:
+        with urllib.request.urlopen(self.base + "/workbench", timeout=5) as resp:
             self.assertNotIn("frame-src", resp.headers["Content-Security-Policy"])
 
 

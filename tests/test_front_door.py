@@ -1,0 +1,62 @@
+"""✦ Front door (Lab upgrade U1, 2026-12-01): / = the one box, /workbench = the old page, old links keep working."""
+from __future__ import annotations
+
+import re
+import urllib.request
+from pathlib import Path
+
+from tests.test_server import Srv
+
+WEB = Path(__file__).resolve().parents[1] / "ailab" / "web"
+HOME = (WEB / "home.html").read_text()
+
+
+class Routes(Srv):
+    def page(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as r:
+            return r.read().decode()
+
+    def test_root_is_the_front_door(self):
+        self.assertIn("What are we making?", self.page("/"))
+
+    def test_workbench_and_old_links(self):
+        for path in ("/workbench", "/index.html", "/?p=hello"):
+            self.assertIn('id="projsel"', self.page(path), path)
+
+    def test_make_page_untouched(self):
+        self.assertIn("One Box", self.page("/make"))
+
+
+def test_six_chips_one_box():
+    assert re.findall(r'class="chip" data-k="(\w+)"', HOME) == ["picture", "video", "app", "game", "story", "ask"]
+    assert HOME.count("<textarea") == 1
+
+
+def test_old_hash_links_go_to_the_workbench():
+    assert "location.replace('/workbench' + location.search + location.hash)" in HOME
+    assert 'history.replaceState(null, "", "/workbench")' in (WEB / "index.html").read_text()
+
+
+def test_menu_reaches_every_lab_page():
+    for href in ("/projects", "/guided", "/make", "/workbench", "/live", "/loop", "/improve", "/craft",
+                 "/workbench#memory", "/workbench#settings"):
+        assert f'href="{href}"' in HOME, href
+    assert 'href="/"' in (WEB / "index.html").read_text()            # ✦ the way back from the workbench
+
+
+def test_phone_rules():
+    """17 px base, no text under 15 px, no tap target under 44 px, personal results folded, storage wrapped."""
+    assert ":root { font-size: 17px;" in HOME
+    css = HOME.split("<style>")[1].split("</style>")[0]
+    assert all(int(n) >= 15 for n in re.findall(r"font-size:\s*(\d+)px", css))
+    assert all(int(n) >= 44 for n in re.findall(r"min-height:\s*(\d+)px", css) if int(n) > 22)   # 22 = the kind line's reserved row
+    assert '<details id="latest" class="hide">' in HOME and "open" not in HOME.split('<details id="latest"')[1].split(">")[0]
+    assert len(re.findall(r"localStorage\.", HOME)) == 2 and "try { const v = localStorage.getItem" in HOME
+
+
+class Headers(Srv):
+    def test_front_door_is_not_cached_and_keeps_the_page_rules(self):
+        with urllib.request.urlopen(self.base + "/", timeout=5) as r:
+            assert r.headers["Cache-Control"] == "no-store"
+            assert "Content-Security-Policy" in r.headers
+            assert "img-src 'self' data:" in r.headers["Content-Security-Policy"]   # thumbs are same-origin, never blob:

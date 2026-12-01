@@ -595,6 +595,7 @@ input[aria-label="Type apply"] + .btn.pri { min-height: 48px; }
 <body>
 <header>
   <button class="ib" id="back" title="Back" aria-label="Back">←</button>
+  <a class="ib" id="door" href="/" title="✦ Front door — the one box" aria-label="Front door — the one box" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center">✦</a>
   <button class="ib" id="home" title="Home" aria-label="Home">⌂</button>
   <span class="title">🧪 <span class="full">AI Lab</span></span>
   <label class="sr" for="projsel">Project</label>
@@ -5206,7 +5207,7 @@ function render() {
   if (!r.ok) { $("#main").innerHTML = ""; $("#main").append(h("div", { class: "offcard" }, h("div", { class: "big" }, "🔌"), h("h2", {}, "The Lab server isn't answering."))); return; }
   S = r;
   { const qp = new URLSearchParams(location.search).get("p");                     /* 🎨 P1b: /?p=<id> from the project wall */
-    if (qp && (S.projects || []).some(x => x.id === qp)) { store.set("project", qp); history.replaceState(null, "", "/"); } }
+    if (qp && (S.projects || []).some(x => x.id === qp)) { store.set("project", qp); history.replaceState(null, "", "/workbench"); } }
   paintBar();
   /* 2026-11-25 (Scott, pick 2A): every open starts at 🚪 Continue / Pick / New — then a clean slate */
   view = "welcome"; render();

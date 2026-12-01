@@ -1903,7 +1903,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._compare_page(u.path[len("/compare-page/"):])
             if u.path.startswith("/api/") and self._foreign():
                 return self._send(403, {"ok": False, "code": "cross_origin"})
-            if u.path in ("/", "/index.html"):
+            if u.path == "/" and not u.query:              # ✦ front door (Lab upgrade U1, 2026-12-01): one box first
+                return self._send(200, (WEB / "home.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path in ("/", "/index.html", "/workbench"):   # 🧪 the workbench — old /?p=… links still land here
                 return self._send(200, index(), "text/html; charset=utf-8")
             if u.path == "/icon.svg":
                 return self._send(200, (WEB / "icon.svg").read_bytes(), "image/svg+xml")
