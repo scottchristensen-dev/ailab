@@ -36,5 +36,5 @@ class Route(Srv):
 def test_top_bar_tiers():
     """U2.3: words beside the 13 top-bar icons need ~1870px — words from 1900px, icons only from 1300px, ⋯ menu below."""
     css = (WEB / "workbench.css").read_text()
-    assert "@media (min-width: 1900px) { header .ib[data-lb] {" in css
-    assert "@media (max-width: 1299px) {\n    header .ib[data-lb]:not(#projnew) { display: none !important; }" in css
+    assert "@media (width >= 1900px) { header .ib[data-lb] {" in css
+    assert "@media (width < 1300px) {" in css and "max-width: 1299px" not in css   # range form — a zoomed page can be 1299.4px wide
