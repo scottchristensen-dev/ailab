@@ -314,6 +314,20 @@ def _key(words: str) -> str:
     return hashlib.sha1(norm(own).encode()).hexdigest()[:12]
 
 
+def _lane_b(text: str) -> bool:
+    """🔒 Lane B wall (2026-11-30): hermes forge.lanewall decides; unsure (hermes missing) → treat as Lane B."""
+    try:
+        import sys                                                 # noqa: PLC0415
+        hp = str(Path.home() / "hermes")
+        if hp not in sys.path:
+            sys.path.insert(0, hp)
+        from forge import lanewall as LW                           # noqa: PLC0415, N814
+        return LW.is_b(text)
+    except Exception:                                              # noqa: BLE001 — no hermes: a short word list
+        return bool(re.search(r"\b(nsfw|explicit|porn\w*|nude|nudes|nudity|naked|topless|erotic\w*|lewd|sex|sexual|"
+                              r"genitals?|nipples?|breasts?|penis|vagina|orgasm\w*|fetish\w*|onlyfans)\b", str(text or ""), re.I))
+
+
 def _change(words: str) -> str:
     m = re.search(r"^Change:\s*(.+)$", str(words or ""), re.M)
     return m.group(1).strip()[:160] if m else ""
@@ -366,6 +380,8 @@ def observe(run, kind: str, e: dict | None, words: str = "", compare: bool = Tru
                                    cat=old.get("cat") or c)
                         out["learned"].append(old["do"])
             key, ch = _key(words), _change(words)
+            if ch and _lane_b(ch):                                              # 🔒 Lane B: explicit fix wording never
+                ch = ""                                                         # becomes a Craft Book example Claude reads
             prev = d["low"].get(key)
             if prev and ch and score > int(prev.get("score") or 0):               # the fix worked — keep its wording
                 fixed = set(prev.get("cats") or []) - missed
