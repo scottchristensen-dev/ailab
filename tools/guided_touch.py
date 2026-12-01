@@ -176,11 +176,12 @@ def main() -> int:
     TG._adb("shell", "input", "keyevent", "111", timeout=10)    # hide the keyboard (Esc)
     time.sleep(1)
     tap("#send", label="Send")
-    # 2026-11-30: a new chat now opens 🗂 "Name this session" on the first Send — fill it like Scott would, then ▶ Start
+    # 2026-11-30: a new chat now opens 🗂 "Name this session" on the first Send — fill it like Scott would, then ▶ Start.
+    # A picture belongs to ◆ content: picking ailab turned it into a build chat whose planning dock hid the picture guide.
     if wait_for("!!document.querySelector('.ssheet')", 15):
         ev("""(()=>{const sh=document.querySelector('.ssheet'); const n=sh.querySelector('input[type=text]');
           if(n && !n.value.trim()) n.value='touch test'; const p=sh.querySelector('select');
-          if(p){const o=[...p.options].find(o=>o.value==='ailab')||[...p.options].find(o=>o.value); if(o){p.value=o.value; p.dispatchEvent(new Event('input'));}}
+          if(p){const o=[...p.options].find(o=>o.value==='content')||[...p.options].find(o=>/content/i.test(o.textContent))||[...p.options].find(o=>o.value); if(o){p.value=o.value; p.dispatchEvent(new Event('input'));}}
           return 1})()""")
         TG._adb("shell", "input", "keyevent", "111", timeout=10)
         time.sleep(1)
@@ -200,7 +201,8 @@ def main() -> int:
     if wait_for("[...document.querySelectorAll('#gstep .btn')].some(b=>b.textContent.includes('⭐') && b.textContent.includes('wide'))", 10):
         idx = ev("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes('wide'))")
         tap("#gstep .btn", idx, "wide ⭐")
-    third = ev("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes('third'))")
+    wait_for("[...document.querySelectorAll('#gstep .btn')].some(b=>b.textContent.includes('third') && b.offsetParent)", 10)
+    third = ev("[...document.querySelectorAll('#gstep .btn')].findIndex(b=>b.textContent.includes('third') && b.offsetParent)")
     if isinstance(third, int) and third >= 0:
         tap("#gstep .btn", third, "➕ A third take")
         check("third take added to the rail", wait_for("[...document.querySelectorAll('#rail span')].some(s=>s.textContent.includes('Picture 3'))", 10), "")
