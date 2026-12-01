@@ -13,8 +13,9 @@ from PIL import Image
 from ailab import agent, batch, config, picture, picture_route, refs
 from ailab.mcp_client import HermesRefused
 from tests.test_agent import Base, Brain
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def png(color=(200, 50, 50)) -> bytes:

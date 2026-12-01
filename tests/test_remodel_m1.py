@@ -6,8 +6,9 @@ from pathlib import Path
 
 from ailab import preview
 from ailab.server import App
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def test_two_zones_and_the_folds():

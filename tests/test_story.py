@@ -13,8 +13,9 @@ from tests.test_agent import ChatResult
 from ailab.mcp_client import HermesRefused
 from tests.test_agent import Base
 from tests.test_refs import RefMCP, png
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 SHOTS = {"outline": "Mara and Jun race to the lighthouse.", "shots": [
     {"who": ["mara"], "where": "a stormy pier", "action": "Mara sprints through the rain", "camera": "wide, slow push-in", "seconds": 3, "line": "She ran."},
     {"who": ["Jun", "Mara"], "where": "the lighthouse door", "action": "Jun grabs Mara's hand", "camera": "close-up", "seconds": 3, "line": ""},

@@ -2,8 +2,9 @@
 from pathlib import Path
 
 from ailab import looks, video
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 CAT = looks.catalog() if hasattr(looks, "catalog") else None
 
 

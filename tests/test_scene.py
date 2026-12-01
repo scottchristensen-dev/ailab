@@ -7,8 +7,9 @@ from ailab import agent, batch, config, eyes, looks, picture, scene
 from tests.test_agent import Base, Brain
 from tests.test_picture import PicMCP
 from tests.test_server import Srv
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 TASK = ("a girl with a red umbrella\nScene: shot=Close-up shot · angle=Looking up at them · setting=an abandoned mall · "
         "keepout=Cars · reference=Moebius · audio_mood=Silent\nExtras: 3 · a tired courier\nLook: Moody")
 

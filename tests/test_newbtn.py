@@ -1,7 +1,8 @@
 """🆕 New (2026-11-24): one button clears the task box, result — keeps project, model, history, and (2026-11-25) the kind chip."""
 from pathlib import Path
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def test_new_button_clears_task_chips_run_and_result():

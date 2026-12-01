@@ -1,7 +1,8 @@
 """▶ 2026-11-25 Library player: ◀ ▶ click-through, ▶ Slideshow, 🎬 Play videos, 📝 Writing & pages — both Libraries."""
 from pathlib import Path
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "index.html").read_text(encoding="utf-8")
+HTML = workbench()
 
 
 def test_player_exists_with_toggles():

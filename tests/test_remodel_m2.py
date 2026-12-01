@@ -6,8 +6,9 @@ import unittest
 from pathlib import Path
 
 from ailab import shelf
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def _proj():

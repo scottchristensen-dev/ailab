@@ -3,8 +3,9 @@ import tempfile
 from pathlib import Path
 
 from ailab import shelf
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def test_done_is_a_mark_that_survives_keep_and_can_be_taken_back():

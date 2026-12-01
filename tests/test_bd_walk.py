@@ -1,8 +1,9 @@
 """🎬 Harvest → Lab (2026-11-25): #yours=bd:<id>:<scene> opens that scene's card and glows 🎬 Make one like this —
 it never starts a run by itself (spend stays a tap)."""
 from pathlib import Path
+from tests._web import workbench
 
-HTML = (Path(__file__).resolve().parent.parent / "ailab" / "web" / "index.html").read_text()
+HTML = workbench()
 
 
 def test_bd_link_routes_before_other_yours_links():
