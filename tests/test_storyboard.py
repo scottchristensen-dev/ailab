@@ -43,7 +43,8 @@ class FirstFrame(Base):
     def test_keep_the_picture_only(self):
         r, t, mcp = self.go()
         self.assertTrue(wait_for(lambda: r.question is not None))
-        r.answer(storyboard.STOP); t.join(8)
+        self.assertIn(storyboard.KEEP, r.question["choices"])
+        r.answer(storyboard.KEEP); t.join(8)
         self.assertNotIn("video_make", mcp.calls)
         self.assertEqual(r.state, "done")
         self.assertIn("Kept the first picture", r.why)

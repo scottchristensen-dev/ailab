@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Callable
 
 GO, STOP = "✅ Make the clips", "🖼 Stop at the pictures"
-GO_ONE, AGAIN = "✅ Bring it to life", "🔁 Make another first picture"
+GO_ONE, AGAIN, KEEP = "✅ Bring it to life", "🔁 Make another first picture", "🖼 Keep the picture only"
 MAX_ROUNDS = 6
 MAX_REDO_CHOICES = 8
 
@@ -64,11 +64,11 @@ def first_frame(run, key: str, make: Callable[[], str]) -> str:
     for rnd in range(MAX_ROUNDS):
         picture.stage(run, "🎞", "First frame ready — your tap before the clip is made")
         ans = makers.ask(run, f"{key}-frame-{rnd}", [{"q": "🎞 The first frame is in the results. Bring it to life?",
-                                                      "choices": [GO_ONE, AGAIN, STOP], "best": 0,
+                                                      "choices": [GO_ONE, AGAIN, KEEP], "best": 0,
                                                       "why": "the clip is the slow / paid part — check the picture first"}],
                          always=True)
         pick = next(iter(ans.values()), GO_ONE)
-        if pick == STOP:
+        if pick in (KEEP, STOP):
             run._record({"action": "board", "why": "🎞 You kept the picture only — no clip made", "result": {"path": rel}, "usd": 0.0})
             return ""
         if pick == AGAIN:
