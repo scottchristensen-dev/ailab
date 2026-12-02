@@ -70,7 +70,7 @@ def test_claude_provider_forced_tool():
         return {"model": "claude-x", "usage": {"input_tokens": 3, "output_tokens": 2},
                 "content": [{"type": "tool_use", "name": "act", "input": {"action": "read", "path": "a.js"}}]}
     r = ClaudeProvider(t).chat("claude-x", [{"role": "user", "content": "hi"}], 100, "k", tool=agent.ACT_TOOL)
-    assert sent[0]["tool_choice"] == {"type": "tool", "name": "act"} and sent[0]["tools"][0]["input_schema"]["required"] == ["action"]
+    assert sent[0]["tool_choice"] == {"type": "auto"} and sent[0]["system"][-1]["text"].startswith("Answer by calling the act tool") and sent[0]["tools"][0]["input_schema"]["required"] == ["action"]
     assert agent.parse_action(r.text) == {"action": "read", "path": "a.js"} and r.raw["tool_used"] is True
     r2 = ClaudeProvider(t).chat("claude-x", [{"role": "user", "content": "hi"}], 100, "k")
     assert "tools" not in sent[1] and "tool_used" not in r2.raw
