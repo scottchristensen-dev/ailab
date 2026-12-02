@@ -25,13 +25,25 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u6.md` (U0–U6 complete).
   `~/hermes-data/ailab/_to_delete/proof/` and leave the projects list (`store.forget`). Never rm. Test: test_proof Tidy (13 OK).
 - First real move: Sunday 2026-12-27 (w49 projects pass 4 weeks). Needs an ailab restart to load.
 
+## 4 · Lightning AI as the safe-work host (Scott "1", 03:20 — TensorDock isn't taking new sign-ups)
+- hermes `5b7b3376d` (merge `1018030`): 🔑 Keys row **lightning** (`#key-lightning`): User ID + API key, steps (log-in link by
+  email → Settings → Keys), ✔ Test key = HTTP Basic `user:key` → `GET https://lightning.ai/v1/memberships?filterByUserId=true`
+  (endpoint from a community REST reference — UNVERIFIED until his test). TensorDock row notes "⏸ not taking new sign-ups".
+- `forge/rent/hosts.py`: lightning `nude_ok=None` (public ToS is an order-form contract, no content rules found) → **safe work
+  only, never Lane B**; ORDER_SFW = lightning → vastai → tensordock (free monthly credits first). Price None (shown after login).
+- **Lane B (adult art) has no rental host now** — TensorDock stays its only host until it reopens; Lane B runs locally.
+- ailab `aa5e757`: ☁️ rent box says "price shows in your account" for a host with no known price.
+- Tests: hermes test_service_key_test_20261201 +1, test_service_keys, forge/rent (8) — all pass.
+- Next once his Lightning key ✔ Tests: read its GPU price list + Studio/job API on the account, then the client (shadow first, caps).
+
 ## Scott, on gandalf
 ```owed
-systemctl --user restart ailab; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab hermes-dashboard hermes-mcp; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand" "ailab u7hand2" "ailab rentlit" "hermes lightning"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
 ## Left
-- TensorDock: sign up → add credit → API token "Hermes" → Hermes 🔑 Keys → Save → ✔ Test key.
+- Lightning: log in (email link) → Settings → Keys → User ID + new API key "Hermes" → Hermes 🔑 Keys → Lightning AI → Save → ✔ Test key.
+- TensorDock: closed to new sign-ups — retry later (Lane B only host).
 - Monday 2026-12-07: read the first scheduled scorecard (⚙️ → 🧪 Weekly proof).
 
 Continue: `continue Lab upgrade from the 2026-12-02 handoff`
