@@ -6,6 +6,7 @@ Flags gate every working endpoint: with `router` off, chat and model lookup answ
 from __future__ import annotations
 
 import json
+import threading
 import os
 import re
 import shutil
@@ -2001,6 +2002,11 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, fp.read_bytes(), kind)
             if u.path == "/api/now":
                 return self._run(app.now_get, q)
+            if u.path == "/api/proof":                     # 🧪 U6 weekly proof: this week vs last, settings, running?
+                from . import proof                        # noqa: PLC0415
+                return self._run(lambda: (200, {"ok": True, **proof.summary(), "settings": proof.settings(app.cfg),
+                                                "running": proof._LOCK.locked(),
+                                                "proofs": [{k: p[k] for k in ("id", "icon", "label", "rule")} for p in proof.PROOFS]}))
             if u.path == "/api/recipes":                   # 🧾 U5.2 recipes as forms
                 return self._run(app.recipes_get, q)
             if u.path == "/api/rent_status":               # ☁️ U5.3: Hermes rent_status (key yes/no, caps, Keys link part)
@@ -2264,6 +2270,13 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, LIVE_POST[p]), b)
             if p == "/api/agent/start":
                 return self._run(app.agent_start, b)
+            if p == "/api/proof/run":                      # 🧪 U6: run the set now (in the background)
+                from . import proof                        # noqa: PLC0415
+                if proof._LOCK.locked():
+                    return self._send(409, {"ok": False, "code": "busy", "message": "A proof run is already going.", "icon": "🧪"})
+                only = [str(x) for x in (b.get("only") or []) if isinstance(x, str)] or None
+                threading.Thread(target=proof.run_all, args=(app, "by hand", only), daemon=True, name="proof-now").start()
+                return self._send(200, {"ok": True, "started": True})
             if p in ("/api/recipes/save", "/api/recipes/delete"):     # 🧾 U5.2
                 return self._run(app.recipes_post, p.rsplit("/", 1)[1], b)
             if p == "/api/video_paths":                    # 🛤 ⚙️ {"id","on"} or {"star": id}
@@ -2419,6 +2432,8 @@ def serve(host: str = "127.0.0.1", port: int | None = None) -> int:
     print(f"AI Lab on http://{host}:{srv.server_address[1]}/  mode={app.cfg['mode']}  on={','.join(on)}",
           file=sys.stderr)
     notify.Watcher(app.agents, app.cfg).start()          # 📱 M5: phone pings — only "finished" or "stuck"
+    from . import proof                                   # noqa: PLC0415
+    proof.Weekly(app).start()                            # 🧪 U6: the weekly proof set (Sunday 3 am by default)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
