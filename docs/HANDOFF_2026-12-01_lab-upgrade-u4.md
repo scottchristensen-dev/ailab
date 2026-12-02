@@ -39,7 +39,27 @@ systemctl --user restart ailab
 python3 ~/hermes/scripts/wt.py drop hermes godotmcp
 python3 ~/hermes/scripts/wt.py drop ailab u4
 python3 ~/hermes/scripts/wt.py drop ailab u4hand
+python3 ~/hermes/scripts/wt.py drop ailab u4robot
+python3 ~/hermes/scripts/wt.py drop ailab u4live
+systemctl --user restart ailab        # the 🟡 robot rule (77ca56c)
 ```
+
+## U4.5 live (18:00–18:08, after Scott's restarts) — Scott picked "1"
+- Lab project **starfall-tetris-godot** = copy of `~/hermes-data/ship/starfall-tetris/src` in `starfall/` (no .godot/_saved/qa).
+- **Run 39b18ba368** (deepseek-v4.1-flash, $0.024, 36 steps incl. one ▶ Continue): godot_check ✅ · godot_run ✅ · godot_shot with
+  points → local eyes said **DONE not fully visible: no · both sleeve columns on screen: no** (the finding was real). Measured the
+  frame with PIL, fixed `scripts/Menu.gd` (side padding + clip_text), re-shot: fits. Side effect: the buttons lost their blue
+  border (`_fit()` copied Godot's default stylebox before the button was in the tree).
+- **Run 6af1d76634** ($0.009): moved the padding into `_theme()`'s StyleBoxFlat, `_fit()` = clip_text only → shot at 1 s + 3 s,
+  eyes: blue borders ✅, DONE fully visible ✅ (seen by me too). Diff = Menu.gd only, 4 small hunks; Main.gd etc. untouched.
+- **🤖 godot_play live on gandalf** (Chrome, RTX 2060, load 22–26): fail both runs — reaches_start ✗ / responds ✗, no errors,
+  no stall. Cause: the web build opens on the "NEW IN v1.0.7" settings screen and the title is drawn on the canvas, so the robot
+  can't get in. Builder found that itself. **Fixed** (ailab `77ca56c`, merge `cc394f2`): can't-get-in + no errors + no freeze
+  = 🟡 yellow (run finishes ✅ with a note + second look), red only on errors/freeze. **Needs `systemctl --user restart ailab`.**
+- **📱 Try on phone path** (same call as the button, via API): `ship:f569fc9dcc9e` → **Starfall Tetris 1.0.8 Android (native)
+  on the 🧪 test shelf** in 18 s, Godot check ✅. The button itself was not tapped: the bench opened on 🧼 Clean slate and I
+  couldn't bring the old run's result card back — **Argus tap of 📱 Try on phone still owed.**
+- The fix lives in the Lab copy only. `~/hermes-data/ship/starfall-tetris/src/scripts/Menu.gd` is unchanged (Scott decides).
 
 ## Left
 - **U4.5 live proof** (after the restarts): Lab project with the Starfall src → builder task "Check the settings screen fits a
