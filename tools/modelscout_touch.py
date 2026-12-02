@@ -114,6 +114,26 @@ def main() -> int:
         tap("#ms-up1", 0, "👍 again (clear)")
         check("tapping again clears it", wait_for("(()=>{const b=document.querySelector('#ms-gal-body [data-ms-rate^=\"'+window.__msf+'|\"]');"
                                                  " return b && b.getAttribute('aria-pressed')==='false'})()", 15))
+    # 🎞 2026-12-02: weekly test clips fold — money-plan line, ▶ button (not tapped: it spends), players fit, 👍 on a clip
+    ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=false; const s=document.querySelector('#ms-clips > summary'); if(s) s.id='ms-clipsum'; return !!s})()")
+    if check("🎞 test clips fold is there", ev("!!document.getElementById('ms-clipsum')")):
+        tap("#ms-clipsum", 0, "🎞 Weekly test clips")
+        check("🎞 clips fold opens", wait_for("document.getElementById('ms-clips').open && !/Loading/.test(document.getElementById('ms-clips-body').textContent)", 20))
+        check("money plan shown", ev("/(All 3 prompts|One prompt a week).*\\$\\d/.test(document.getElementById('ms-clips-body').innerText)"),
+              ev("document.getElementById('ms-clips-body').innerText.slice(0,160)"))
+        check("▶ make clips button", ev("!!document.getElementById('ms-clips-make')"))
+        if ev("!!document.querySelector('#ms-clips-body video')"):
+            check("clips fit the screen", ev("[...document.querySelectorAll('#ms-clips-body video')].every(v=>v.getBoundingClientRect().right<=innerWidth+1 && v.getBoundingClientRect().height<=innerHeight)"))
+            ev("(()=>{const b=document.querySelector('#ms-clips-body [data-ms-crate]'); b.id='ms-cup1'; window.__mcf=b.getAttribute('data-ms-crate').split('|')[0]; return 1})()")
+            tap("#ms-cup1", 0, "👍 first clip")
+            check("clip 👍 sticks", wait_for("(()=>{const b=document.querySelector('#ms-clips-body [data-ms-crate^=\\\"'+window.__mcf+'|\\\"]'); return b && b.getAttribute('aria-pressed')==='true'})()", 15))
+            ev("(()=>{const b=document.querySelector('#ms-clips-body [data-ms-crate^=\\\"'+window.__mcf+'|\\\"]'); b.id='ms-cup1'; return 1})()")
+            tap("#ms-cup1", 0, "👍 clip again (clear)")
+            check("clip 👍 clears", wait_for("(()=>{const b=document.querySelector('#ms-clips-body [data-ms-crate^=\\\"'+window.__mcf+'|\\\"]'); return b && b.getAttribute('aria-pressed')==='false'})()", 15))
+        layout("clips open")
+        ev("document.getElementById('ms-clips').open=false")
+        ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=true; return 1})()")
+        wait_for("!!document.querySelector('#ms-picrank > summary') || !/Loading/.test(document.getElementById('ms-gal-body').textContent)", 15)
     if check("🏅 picture ranking fold", ev("!!document.querySelector('#ms-picrank > summary')")):
         ev("document.querySelector('#ms-picrank > summary').id='ms-prsum'")
         tap("#ms-prsum", 0, "🏅 Picture models by art type")
