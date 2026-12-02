@@ -2058,6 +2058,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / u.path[1:]).read_bytes(), WB_FILES[u.path])
             if u.path == "/term-mode.js":                  # ⌨️ Terminal Everywhere drop-in (Guided, Improve)
                 return self._send(200, (WEB / "term-mode.js").read_bytes(), "text/javascript; charset=utf-8")
+            if u.path in ("/desk-buddy.js", "/desk-buddy-lab.js"):   # 🎭 2026-12-02 Desk buddy chip (Hermes Eidolon)
+                return self._send(200, (WEB / u.path.lstrip("/")).read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/chat-sidebar.js":               # 🗂 one chat index sidebar (Guided, Improve)
                 return self._send(200, (WEB / "chat-sidebar.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/lab-look.css":                  # 🎨 shared AI Lab look (Smooth Build M5, 2026-11-30)
