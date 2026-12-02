@@ -129,8 +129,11 @@ def run_all(app, why: str = "by hand", only: list[str] | None = None) -> dict:
         if app.cfg.get("mode") != "connected":
             return {"ok": False, "message": "🔌 The weekly proof needs connected mode (Hermes makes the pictures and checks)."}
         wk = week_id()
-        pid = f"proof-{wk}"
-        project = store.ensure(pid, f"🧪 Weekly proof {wk}")
+        # a clean project every run (live 2026-12-01: a re-run inherited the first run's half-edited game/main.gd and
+        # spent its steps on that file's parse error instead of the proof)
+        stamp = time.strftime("%a-%H%M").lower()
+        pid = f"proof-{wk}-{stamp}"
+        project = store.ensure(pid, f"🧪 Weekly proof {wk} {stamp}")
         left, rows = float(s["cap_usd"]), []
         for p in PROOFS:
             if only and p["id"] not in only:
