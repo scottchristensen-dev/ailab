@@ -42,10 +42,15 @@ TYPES: list[dict] = [
               "Otherwise build a web app with index.html at the top and Scott ships it with 📦 Make it an app.",
      "questions": [["How should it run?", ["Its own window ⭐", "In the browser", "In the terminal"]]]},
     {"id": "game", "icon": "🎮", "label": "Game", "use": "💻 coding", "robot": "play", "ship": [],
-     "words": ["game", "tetris", "mario", "pidima", "level", "platformer", "puzzle", "arcade", "snake", "pong", "player", "score"],
+     "words": ["game", "tetris", "mario", "pidima", "level", "platformer", "puzzle", "arcade", "snake", "pong", "player", "score",
+               "godot", "starfall"],
      "guide": "A game: a start button the robot can find (Start / Play), keyboard keys on desktop, touch buttons on a phone that fit "
-              "on one screen with the play area. The robot presses start and some keys — the screen must move.",
-     "questions": [["Controls?", ["Keys + touch buttons ⭐", "Touch only", "Keys only"]],
+              "on one screen with the play area. The robot presses start and some keys — the screen must move. "
+              "🎮 Web or Godot (U4): a project.godot already here, or Scott says Godot / native / Starfall → a Godot game "
+              "(\"starter\" for a new one; test with hermes godot_check → godot_run → godot_shot; the robot runs godot_play). "
+              "Otherwise a web game (index.html, plays anywhere). Not sure and nothing here yet → ask \"Built how?\".",
+     "questions": [["Built how?", ["Web page — plays anywhere ⭐", "Godot — a native phone app"]],
+                   ["Controls?", ["Keys + touch buttons ⭐", "Touch only", "Keys only"]],
                    ["How hard?", ["Easy start, gets harder ⭐", "Hard from the start", "Relaxed, no losing"]]]},
     {"id": "text", "icon": "📝", "label": "Text", "use": "💬 general", "robot": "none", "ship": [],
      "words": ["write", "essay", "letter", "story", "article", "post", "email", "readme", "notes", "summary", "poem",

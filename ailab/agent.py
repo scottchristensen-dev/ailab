@@ -25,6 +25,7 @@ from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 
 from . import batch as batchmod
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
 from . import checkpoint                  # ⏪ save points (Lab upgrade U3.1)
+from . import godot_lane                  # 🎮 game lane: the real Godot while building (Lab upgrade U4)
 from . import codecheck                   # 🔍 plan file + second look (U3.2/U3.3)
 from .mcp_client import HermesRefused
 from .transport import HttpError
@@ -41,6 +42,7 @@ AGENT_TOOLS = ("jobs_list", "job_get", "job_wait", "addon_build", "print3d_submi
                "pidima_status", "pidima_source", "pidima_propose",
                # 2026-11-24 🖼 real pictures through Hermes (OpenRouter Image API)
                "image_make", "image_models")
+AGENT_TOOLS += godot_lane.TOOLS           # 🎮 U4 (2026-12-01): godot_check/run/shot/play/api through Hermes
 MAX_OUT = 4000
 RUN_TIMEOUT_S = 60
 RESTORE_WITHIN_S = 24 * 3600   # 2026-11-24 touch test: runs saved to disk come back after a Lab restart for a day
@@ -49,7 +51,10 @@ STUCK_AFTER_S = 600        # 2026-11-23 fix 5: no new step for this long = stuck
 # Hermes tool results that prove the work (fix 5). Anything else is not a check.
 PROOF_TOOLS = {"mario_level_check": lambda r: r.get("playable") is True,
                "mario_level_make": lambda r: not r.get("error") and r.get("ok", True) is not False,
-               "linux_app_build": lambda r: str(r.get("verdict")) == "pass"}
+               "linux_app_build": lambda r: str(r.get("verdict")) == "pass",
+               # 🎮 U4: the real engine said clean / ran clean / the play robot passed
+               "godot_check": lambda r: r.get("ok") is True, "godot_run": lambda r: r.get("ok") is True,
+               "godot_play": lambda r: r.get("ok") is True}
 CHANGE_ACTIONS = ("write", "edit")
 # 🛠 Lab upgrade U3.4 (2026-12-01): models that can, get the action as ONE forced tool call — the reply is always clean
 # JSON (no prose around it, no broken quotes). The rules above still describe every action; the schema stays loose.
@@ -85,8 +90,9 @@ PHONE AND DESKTOP, always (Scott's rule): everything you build must work on a ph
 (mouse + keyboard, wide window). No sideways scrolling. A game shows its play area AND its controls on ONE phone screen with
 no scrolling: size the board from the screen height (e.g. min(…vh, …vw)), put big touch buttons (≥48 px) under or beside it,
 fold extras (next/hold/stats) into a slim row. Keyboard keys still work on desktop. The robot checks the phone size too.
-Godot projects: there is no Godot here to test. In GDScript give types explicitly (var x: int = …) — `:=` fails when the
-type can't be inferred. Scott's 📦 Make it an app runs the real Godot check."""
+Godot projects: in GDScript give types explicitly (var x: int = …) — `:=` fails when the type can't be inferred.
+In connected mode test with the real engine (hermes godot_check / godot_run / godot_shot — see the Hermes tools); a
+plain "run" here has no Godot. New Godot game: {"action":"starter","folder":"game"} gives a phone-first project to change."""
 # 2026-11-24 (Tetris test run): Scott picks first — questions with choices + a recommended pick, then a plan he OKs.
 ASK_FIRST = """
 Scott chooses before you build. If the task builds something new, or leaves real choices open (look, rules, size, name):
@@ -114,7 +120,18 @@ Pidima game code: pidima_source {} copies engine.js, game.js, index.html, levels
 the file names back, not the text — read what you need). Change the files with "edit". Test with run "node --check game.js" and
 run "node bot.js --js 10" (exit 0 = the test bot finished 10 fresh levels on your engine). When the tests pass:
 pidima_propose {"files":["engine.js","game.js"],"note":"what changed"} sends those files from this folder to Scott as a proposal.
-He applies it; you never do. pidima_status {} -> version, levels, proposals waiting."""
+He applies it; you never do. pidima_status {} -> version, levels, proposals waiting.
+Godot games (the real Godot 4.7.2 on gandalf, $0). The Lab sends the Godot folder for you; "folder" only if there are two:
+godot_api {"class":"Input","member":"is_action_pressed"} -> the real signature, or did_you_mean. Look up any call you are
+  not sure of BEFORE writing it — Godot 3 names (KinematicBody2D, yield, rand_range…) don't exist in 4.
+godot_check {} -> every .gd parsed + imported: ok, bad[{script, errors}]. Run it after each change to a .gd / .tscn.
+godot_run {"seconds":5} -> runs the game with no window: errors while it runs (file:line), crash/hang, last print() lines.
+  Print what you need to see (print("score ", score)). The game gets --lab-run: skip a title screen when you see it.
+godot_shot {"at":[1,4],"points":["Is the board fully on screen?","Are the buttons below the board?"]} -> real frames
+  (phone 390x844 unless project.godot sets a size) saved to lab-shots/, plus a local vision model's yes/no answers.
+godot_play {"seconds":15} -> Web export + a robot plays it in Chrome: verdict pass / weak / fail (takes a few minutes).
+A Godot build is done when godot_check AND godot_run are ok after your last change; use godot_shot for anything you
+changed on screen. The robot runs godot_play by itself at the end."""
 
 
 # Added to the system prompt only when Scott has linked code folders (python3 -m ailab link <name> <folder>).
@@ -409,6 +426,7 @@ class Run:
                 "stage": self.stage_view(), "elapsed_s": int(time.time() - getattr(self, "started", time.time())),
                 "made": self.made_view(), "gate": self.gate_info(), "folder": str(self.root), "batch": batchmod.view(self),
                 "save_start": getattr(self, "save_start", ""),   # ⏪ U3.1
+                "godot": godot_lane.changed_godot(self),         # 🎮 U4.4: a Godot build → 📱 Try on phone
                 "review": self._review_view(), "plan_file": str(codecheck.plan_file(self)),   # 🔍 U3.3 · 📄 U3.2
                 "native": {"used": getattr(self, "native_used", 0), "off": getattr(self, "native_off", False),
                            "on": self._act_tool() is not None}}                                  # 🛠 U3.4
@@ -569,6 +587,12 @@ class Run:
             return None
         page = [st.get("path", "") for st in self.steps if st.get("diff") and not st.get("undone")]
         if not any("/" not in p and p.rsplit(".", 1)[-1].lower() in ("html", "htm", "js", "mjs", "css") for p in page):
+            gr = godot_lane.robot(self)                   # 🎮 U4.3: a Godot build → Web export + the play robot
+            if gr is not None:
+                self.robot_tries += 1
+                self.robot = gr
+                self.last_progress = time.time()
+                return self.robot
             if self.proof_kind == "tool":                 # a Hermes studio test already ran it for real
                 return None
             self.robot = {"ran": False, "ok": False, "level": "yellow", "good": [], "shots": [], "skipped": True,
@@ -968,9 +992,11 @@ class Run:
                 return {"answer": go}
             self.plan, self.plan_names = [], {}
             return {"answer": ans, "note": "Scott wants the plan changed — send a new plan that fits what he said."}
-        if kind in CHANGE_ACTIONS and self.ask_first and not (self.asked or self.plan_ok or self.gate_nudged):
+        if kind in CHANGE_ACTIONS + ("starter",) and self.ask_first and not (self.asked or self.plan_ok or self.gate_nudged):
             self.gate_nudged = True                          # once only: a small exact change goes through on the retry
             return {"error": GATE_NUDGE}
+        if kind == "starter":                                 # 🎮 U4.2: a phone-first Godot project to change
+            return godot_lane.starter(self.root, str(a.get("folder") or "game"))
         if kind == "list":
             return {"files": [f["path"] for f in preview.list_root(self.root)]}
         if kind == "read":
@@ -1028,6 +1054,8 @@ class Run:
                 return {"error": f"{tool!r} isn't on the agent's Hermes list: {', '.join(AGENT_TOOLS)}"}
             args = a.get("args") if isinstance(a.get("args"), dict) else {}
             try:
+                if tool in godot_lane.TOOLS:                  # 🎮 U4: the Lab packs the Godot folder, waits for the job
+                    return godot_lane.call(self, tool, args)
                 if tool == "pidima_propose":                  # file NAMES in, file text read from the project folder
                     names = args.get("files") if isinstance(args.get("files"), list) else []
                     paths = {str(n): self._inside(str(n)) for n in names}

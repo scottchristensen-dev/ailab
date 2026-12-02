@@ -61,6 +61,14 @@ def package(pid: str, folder: str = "") -> dict:
     base = (root / folder).resolve() if folder else root
     if not base.is_relative_to(root) or not base.is_dir():
         raise _err("That folder isn't in the project.", "outside", "🚧")
+    files, total = collect(base)
+    if "index.html" not in files and "project.godot" not in files:
+        raise _err("Needs an index.html (web app) or project.godot (Godot game) at the top of the folder.")
+    return {"files": files, "bytes": total, "name": p.get("name") or pid}
+
+
+def collect(base: Path) -> tuple[dict, int]:
+    """A folder's files as {relative name: text | {"b64": …}} for Hermes (app_ship, and the 🎮 godot_* tools — U4)."""
     files, total = {}, 0
     for f in sorted(base.rglob("*")):
         rel = f.relative_to(base).as_posix()
@@ -78,9 +86,7 @@ def package(pid: str, folder: str = "") -> dict:
             files[rel] = text
         else:
             files[rel] = {"b64": base64.b64encode(data).decode()}
-    if "index.html" not in files and "project.godot" not in files:
-        raise _err("Needs an index.html (web app) or project.godot (Godot game) at the top of the folder.")
-    return {"files": files, "bytes": total, "name": p.get("name") or pid}
+    return files, total
 
 
 HOMES = ("Hermes", "Tools", "Media & fun", "Gifts")      # Hermes library groups (2026-11-24); "" = Hermes decides

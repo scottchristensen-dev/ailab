@@ -897,6 +897,26 @@ function startView() {
       h("p", { class: "note" }, "Hermes builds it on gandalf and puts it on the 🧪 test shelf — find it in Iris 📦 Apps, Hermes Downloads and Drive. Only you can ⬆ Release or share it."),
       h("div", { class: "runbar" }, name, sel, ori), h("div", { class: "runbar" }, home), h("div", { class: "runbar" }, ...boxes), h("div", { class: "runbar" }, go), out);
   }
+  /* 🎮 U4.4: one tap — the Godot folder → an Android test build (same Hermes job as 📦, no form) */
+  async function tryPhone(btn) {
+    btn.disabled = true; shipBox.hidden = false;
+    const out = h("div", {}); shipBox.replaceChildren(h("b", {}, "📱 Try on phone"), out);
+    out.replaceChildren(h("p", { class: "note" }, "⏳ Looking at the project…"));
+    shipBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const o = await api(`/api/ship/options?project=${encodeURIComponent(p.id)}`);
+    const opt = o.ok && (o.options || []).find(x => x.kind === "godot");
+    if (!opt) { out.replaceChildren(h("p", {}, `${o.icon || "⚠️"} ${o.message || "No Godot project (project.godot) found here."}`)); btn.disabled = false; return; }
+    const s = await api("/api/ship/start", { project: p.id, name: opt.name || p.name || "", folder: opt.folder, platforms: ["android"],
+      orientation: "portrait", home_group: "Media & fun" });
+    if (!s.ok) { out.replaceChildren(h("p", {}, `${s.icon || "⚠️"} ${s.message || "Hermes refused."}`)); btn.disabled = false; return; }
+    for (let i = 0; i < 160; i++) {
+      const w = await api("/api/ship/wait", { key: s.key });
+      if (!w.ok) { out.replaceChildren(h("p", {}, `${w.icon || "⚠️"} ${w.message || "Lost the job."}`)); break; }
+      out.replaceChildren(h("p", { class: "note" }, "🔨 " + ((w.notes || []).slice(-1)[0] || "building the Android app…")));
+      if (w.finished) { shipPaint(out, s.app, w, s.home_group); break; }
+    }
+    btn.disabled = false;
+  }
   function shipPaint(out, app, w, homeGroup) {
     const r = w.result || {}, rows = [];
     if (r.godot && r.godot.check) rows.push(h("li", {}, `${r.godot.check.ok ? "✅" : "❌"} Godot check — ${r.godot.check.why || ""}`));
@@ -981,6 +1001,9 @@ function startView() {
     /* 🧩 2026-11-24: the chips said where it goes → that ship target is the ⭐ next step; image/video → their Hermes studio */
     const okEnd = run.state === "done" || run.state === "unproven";
     (run.handoffs || []).forEach(ho => resBtns.append(handoffBtn(ho, okEnd && !open.length)));
+    if (run.godot && okEnd) resBtns.append(h("button", { class: open.length ? "btn" : "btn pri", type: "button",
+      title: "Hermes builds an Android test app of this Godot game onto the 🧪 test shelf (only you see it)",
+      onclick: e => tryPhone(e.currentTarget) }, "📱 Try on phone"));
     const tgt = run.ship || [];
     resBtns.append(tgt.length && okEnd
       ? h("button", { class: open.length ? "btn" : "btn pri", type: "button", title: "Hermes builds it onto the 🧪 test shelf (only you see it)", onclick: () => shipOpen(tgt) },
