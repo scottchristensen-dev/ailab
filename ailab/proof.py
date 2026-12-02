@@ -24,11 +24,13 @@ from pathlib import Path
 from . import config, store
 
 PROOFS = [
-    {"id": "web", "icon": "🌐", "label": "Web app", "ctypes": ["game"], "rule": "robot",
+    # live 19:54: the 🎭 art split made two 3 MB sprites and the coder spent its steps keying them → builder proofs skip
+    # the art split (they test the builder; 🖼 picture and 📖 story test the art side) and get 30 steps
+    {"id": "web", "icon": "🌐", "label": "Web app", "ctypes": ["game"], "rule": "robot", "art": False, "steps": 30,
      "task": "A tiny tap game on one page: a big Start button, then a round dot moves around; tap the dot to score. "
-             "Score at the top. Works on a phone and with a mouse. Keep it small."},
+             "Score at the top. Works on a phone and with a mouse. Plain coloured shapes, no pictures. Keep it small."},
     # live 2026-12-01 19:20: the loose wording ran out of 24 steps before any check → exact steps + 30 steps
-    {"id": "godot", "icon": "🎮", "label": "Godot game", "ctypes": ["game"], "rule": "godot", "steps": 30,
+    {"id": "godot", "icon": "🎮", "label": "Godot game", "ctypes": ["game"], "rule": "godot", "steps": 30, "art": False,
      "task": "Godot game, exact steps, no questions: 1) {\"action\":\"starter\",\"folder\":\"game\"} (if game/project.godot "
              "already exists, use it). 2) In game/main.gd, in _draw_game, change the circle colour to Color(0.2, 0.5, 1.0) "
              "(blue) with one edit. 3) hermes godot_check {}. 4) hermes godot_run {\"seconds\": 3}. 5) hermes godot_shot "
@@ -158,6 +160,8 @@ def run_all(app, why: str = "by hand", only: list[str] | None = None, provider: 
                               batch=_batch(p, app), answers=answers, selftest=getattr(app, "_play_test", None),
                               cap_usd=round(left, 4), step_cap=p.get("steps"))
                 r.is_proof = True
+                if p.get("art") is False:                           # 🎭 no art split: plain shapes, the builder alone
+                    r.split = {"ok": False, "why": "weekly proof — builder only, no art split"}
                 r.loop()
                 ok, why_ = judge(p, r)
                 left -= float(r.usd or 0)
