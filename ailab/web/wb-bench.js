@@ -469,7 +469,7 @@ function recipeRow(kind, getValues, setValues) {
     chips.replaceChildren(...((r.ok && r.recipes) || []).map(x => h("span", { class: "livechip" },
       h("button", { class: "chip", type: "button", title: Object.entries(x.values).map(([k, v]) => `${k}: ${v}`).join(" · "),
         onclick: () => { setValues(x.values); note.textContent = `🧾 “${x.name}” filled in — change anything, then start.`; } }, `${x.icon} ${x.name}`),
-      h("button", { class: "chip", type: "button", "aria-label": `Delete recipe ${x.name}`, title: "Delete this recipe",
+      h("button", { class: "chip", type: "button", "aria-label": `Delete recipe ${x.name}`, title: "Delete this recipe", style: "min-width:44px",
         onclick: async () => { await api("/api/recipes/delete", { id: x.id }); paint(); } }, "✕"))));
   }
   const save = h("button", { class: "btn", type: "button", onclick: async () => {
@@ -1618,7 +1618,13 @@ function askPop(run) {
       const btns = it.choices.map((c, n) => h("button", { class: "btn" + (n === it.best ? " pri" : ""), type: "button", "aria-pressed": String(picks[k] === c),
         onclick: () => { if (items.length === 1) return reply(c + (extra.value.trim() ? " · " + extra.value.trim() : ""));
           picks[k] = c; btns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === c))); }, "data-c": c }, `${n + 1}. ${c}${n === it.best ? " ⭐" : ""}`));
-      return h("div", { class: "qitem" }, h("b", {}, items.length > 1 ? `${k + 1}. ${it.q}` : it.q), h("div", { class: "opts" }, btns),
+      /* 🎞 U5.4 Argus: the storyboard card covered the results it pointed at — the pictures now ride on the card (tap = full size) */
+      const pics = (it.pics || []).length ? h("div", { class: "qpics", style: "display:flex;gap:6px;overflow-x:auto;padding:4px 0" },
+        ...it.pics.map(pc => h("a", { href: `/preview/${encodeURIComponent(run.project)}/${encodeURI(pc.path)}`, target: "_blank", rel: "noopener",
+          title: pc.label, style: "flex:0 0 auto;text-align:center;font-size:15px;color:inherit;text-decoration:none" },
+          h("img", { src: `/preview/${encodeURIComponent(run.project)}/${encodeURI(pc.path)}`, alt: pc.label, loading: "lazy",
+            style: `height:${it.pics.length > 1 ? 120 : 220}px;border-radius:8px;display:block` }), pc.label))) : null;
+      return h("div", { class: "qitem" }, h("b", {}, items.length > 1 ? `${k + 1}. ${it.q}` : it.q), pics, h("div", { class: "opts" }, btns),
         it.best >= 0 ? h("div", { class: "rec" }, `⭐ recommended${it.why ? " — " + it.why : ""}`) : null);
     });
     body = [h("h3", {}, items.length > 1 ? `❓ ${items.length} quick choices before it builds` : "❓ One quick choice"), ...cards, extra,
