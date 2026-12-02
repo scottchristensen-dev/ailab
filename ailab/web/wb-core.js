@@ -672,7 +672,7 @@ function rentBox() {
     if (!r.hosts) { box.replaceChildren("⚠️ Hermes didn't answer about renting (restart hermes-mcp after an update)."); return; }
     const c = r.caps || {};
     box.replaceChildren(
-      h("div", {}, r.ready ? "🔑 A rental key is saved. " : "🔑 No rental key yet. ", r.why || ""),
+      h("div", {}, "🔑 " + (r.why || (r.ready ? "A rental key is saved." : "No rental key yet."))),
       h("ul", {}, ...r.hosts.map(x => h("li", {}, `${x.key_set ? "✅" : "○"} ${x.label}${x.adult_ok ? " — terms allow adult art" : " — safe work only"} · about $${x.usd_hr_4090}/hour `,
         link(x.keys_hash, x.key_set ? "🔑 Open / ✔ Test key ↗" : "🔑 Add the key — steps inside ↗")))),
       h("div", {}, `💲 Today ${"$"}${c.day_used ?? 0} of ${"$"}${c.day_cap ?? 10} paid cloud · this month ${"$"}${c.month_used ?? 0} of ${"$"}${c.month_cap ?? 50} rent.`));
@@ -697,8 +697,8 @@ function videoPathsBox() {
       const lock = !pa.locked ? null : h("button", { class: "btn" + (shut ? " pri" : ""), type: "button", "aria-pressed": shut ? "false" : "true",
         onclick: async () => paint(await api("/api/video_paths", { id: pa.id, unlock: shut })) }, shut ? "🔓 Unlock" : "🔒 Lock again");
       return h("div", { class: "keyrow" }, h("label", { class: "chk" }, on, " ", h("b", {}, (shut ? "🔒 " : "") + pa.label)),
-        h("div", { class: "st" }, (shut ? "Locked — off until you press Unlock. " : "") + pa.what + (pa.kind === "rented" ? "" : (pa.model ? ` · model ${pa.model}` : "")) + (pa.why ? ` — ${pa.why}` : "")),
-        pa.kind === "rented" ? rentBox() : null,
+        h("div", { class: "st" }, (shut ? "Locked — off until you press Unlock. " : "") + pa.what + (pa.kind === "rented" ? "" : (pa.model ? ` · model ${pa.model}` : "")) + (pa.why ? ` — ${pa.why}` : ""),
+          pa.kind === "rented" ? rentBox() : null),   /* inside the text column — as its own child it squeezed the row to one letter wide (U6.5 live) */
         h("div", { class: "acts" }, ...[lock, star].filter(Boolean)));
     }));
   };
