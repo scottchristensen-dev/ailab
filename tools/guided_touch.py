@@ -33,6 +33,9 @@ _phone_boot = phone.boot
 
 
 def _boot_and_mark(*a, **k):
+    if not BOOTED["by_us"]:
+        import atexit                                         # noqa: PLC0415
+        atexit.register(release_phone)    # 12-02: a test that ends early (📵 busy → SystemExit, a crash) never reaches report()
     BOOTED["by_us"] = True
     return _phone_boot(*a, **k)
 
