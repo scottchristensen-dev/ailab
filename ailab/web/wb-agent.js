@@ -1562,7 +1562,7 @@ function agentView(wb) {
   };
   poll();
   /* 🖼 Make another / Change it start a new run from the result pane with these words and chips */
-  async function startWith(text, ids, ask, batch) {
+  async function startWith(text, ids, ask, batch, extra) {   /* extra: 🧾 U5.2 {clip: {...}} — a recipe form's picks */
     const cw = changeWords(text), pend = cw ? { parent: lastShown ? lastShown.id : "", before: chgHint || runFiles(lastShown), change: cw } : null;
     chgHint = null;
     const lk = lookFromText(text); if (lk.length) look.set(lk);      /* 🎨 the Look rides along; the box stays your words */
@@ -1570,7 +1570,7 @@ function agentView(wb) {
     task.value = sceneStrip(lookStrip(text)); task.oninput();
     if (ids) store.set(tkey, { ids, manual: true });
     paintTypes();
-    const r = await api("/api/agent/start", { project: p.id, provider: prov, model: modelSel.value, task: text, ask_first: !!ask, ctypes: ids || typePicked(), batch: batch || null });
+    const r = await api("/api/agent/start", { project: p.id, provider: prov, model: modelSel.value, task: text, ask_first: !!ask, ctypes: ids || typePicked(), batch: batch || null, ...(extra || {}) });
     if (!r.ok) { status.textContent = `${r.icon || "⚠️"} ${r.message || "Didn't start."}`; return r; }
     if (pend) store.set("chg." + r.run.id, pend);                /* 🔁 the Stage asks "did the change work?" when it's done */
     store.set("agrun." + p.id, r.run.id); paint(r.run); return r;

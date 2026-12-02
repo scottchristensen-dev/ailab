@@ -1104,8 +1104,32 @@ class App:
             return bt
         run = self.agents.start(self.lab, self.cfg, proj, str(b.get("provider") or ""), str(b.get("model") or ""),
                                 str(b.get("task") or ""), step_cap=cap, ask_first=bool(b.get("ask_first")) and not live,
-                                selftest=None if live else self._play_test, ctypes=ctypes, batch=bt)
+                                selftest=None if live else self._play_test, ctypes=ctypes, batch=bt,
+                                answers=self._recipe_answers(b) if not live else None)
         return 200, {"ok": True, "run": run.view()}
+
+    def _recipe_answers(self, b: dict) -> dict | None:
+        """🧾 U5.2: a recipe form started this run — its picks answer the run's questions ahead of time."""
+        from . import recipes                                          # noqa: PLC0415
+        if isinstance(b.get("clip"), dict):
+            return recipes.clip_answers(b["clip"], videomod.all_paths())
+        return None
+
+    def recipes_get(self, q: dict) -> tuple[int, dict]:
+        from . import recipes                                          # noqa: PLC0415
+        kind = str((q.get("kind") or [""])[0] if isinstance(q.get("kind"), list) else q.get("kind") or "")
+        return 200, {"ok": True, "recipes": recipes.listing(kind), "kinds": {k: v["icon"] for k, v in recipes.KINDS.items()}}
+
+    def recipes_post(self, leaf: str, b: dict) -> tuple[int, dict]:
+        from . import recipes                                          # noqa: PLC0415
+        try:
+            if leaf == "save":
+                return 200, {"ok": True, "recipe": recipes.save(str(b.get("kind") or ""), str(b.get("name") or ""), b.get("values"))}
+            if leaf == "delete":
+                return 200, {"ok": recipes.delete(str(b.get("id") or ""))}
+        except recipes.RecipeError as e:
+            return 400, {"ok": False, "code": "bad_args", "message": str(e), "icon": "🧾"}
+        return 404, {"ok": False, "code": "not_found"}
 
     def _batch_req(self, b: dict, ctypes: list):
         """🎛 The batch part of a start: cleaned, cost-checked against today's cap, ➕ Make more carries the earlier
@@ -1977,6 +2001,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, fp.read_bytes(), kind)
             if u.path == "/api/now":
                 return self._run(app.now_get, q)
+            if u.path == "/api/recipes":                   # 🧾 U5.2 recipes as forms
+                return self._run(app.recipes_get, q)
             if u.path == "/api/rent_status":               # ☁️ U5.3: Hermes rent_status (key yes/no, caps, Keys link part)
                 return self._run(lambda: (200, {"ok": True, "connected": app.cfg["mode"] == "connected",
                                                 **(videomod.rent_status(app.lab) if app.cfg["mode"] == "connected" else {})}))
@@ -2238,6 +2264,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, LIVE_POST[p]), b)
             if p == "/api/agent/start":
                 return self._run(app.agent_start, b)
+            if p in ("/api/recipes/save", "/api/recipes/delete"):     # 🧾 U5.2
+                return self._run(app.recipes_post, p.rsplit("/", 1)[1], b)
             if p == "/api/video_paths":                    # 🛤 ⚙️ {"id","on"} or {"star": id}
                 return self._run(lambda: (200, videomod.set_path(b)))
             if p == "/api/picture_first":                  # 🏠/🌐 {"first": "local"|"venice"}
