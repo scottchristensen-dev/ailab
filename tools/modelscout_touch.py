@@ -114,6 +114,14 @@ def main() -> int:
         tap("#ms-up1", 0, "👍 again (clear)")
         check("tapping again clears it", wait_for("(()=>{const b=document.querySelector('#ms-gal-body [data-ms-rate^=\"'+window.__msf+'|\"]');"
                                                  " return b && b.getAttribute('aria-pressed')==='false'})()", 15))
+    if check("🏅 picture ranking fold", ev("!!document.querySelector('#ms-picrank > summary')")):
+        ev("document.querySelector('#ms-picrank > summary').id='ms-prsum'")
+        tap("#ms-prsum", 0, "🏅 Picture models by art type")
+        check("ranking rows shown", wait_for("document.getElementById('ms-picrank').open && document.querySelectorAll('#ms-picrank .ms-rank').length>=3", 5))
+        check("🤖 Make-box toggle there", ev("!!document.getElementById('ms-picrank-on')"))
+        layout("picture ranking open")
+        ev("document.getElementById('ms-picrank').open=false")
+
     # 🎞 2026-12-02: weekly test clips fold — money-plan line, ▶ button (not tapped: it spends), players fit, 👍 on a clip
     ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=false; const s=document.querySelector('#ms-clips > summary'); if(s) s.id='ms-clipsum'; return !!s})()")
     if check("🎞 test clips fold is there", ev("!!document.getElementById('ms-clipsum')")):
@@ -132,15 +140,6 @@ def main() -> int:
             check("clip 👍 clears", wait_for("(()=>{const b=document.querySelector('#ms-clips-body [data-ms-crate^=\\\"'+window.__mcf+'|\\\"]'); return b && b.getAttribute('aria-pressed')==='false'})()", 15))
         layout("clips open")
         ev("document.getElementById('ms-clips').open=false")
-        ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=true; return 1})()")
-        wait_for("!!document.querySelector('#ms-picrank > summary') || !/Loading/.test(document.getElementById('ms-gal-body').textContent)", 15)
-    if check("🏅 picture ranking fold", ev("!!document.querySelector('#ms-picrank > summary')")):
-        ev("document.querySelector('#ms-picrank > summary').id='ms-prsum'")
-        tap("#ms-prsum", 0, "🏅 Picture models by art type")
-        check("ranking rows shown", wait_for("document.getElementById('ms-picrank').open && document.querySelectorAll('#ms-picrank .ms-rank').length>=3", 5))
-        check("🤖 Make-box toggle there", ev("!!document.getElementById('ms-picrank-on')"))
-        layout("picture ranking open")
-        ev("document.getElementById('ms-picrank').open=false")
 
     # 🏅🔼 2026-12-02: ranking + step-up ladder fold — opens, fits, a ranking opens, pin → 📌 shows → ↺ back undoes it
     ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=false; const l=document.querySelector('#ms-lad > summary'); if(l) l.id='ms-ladsum'; return !!l})()")
