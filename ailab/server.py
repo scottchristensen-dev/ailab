@@ -1977,6 +1977,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, fp.read_bytes(), kind)
             if u.path == "/api/now":
                 return self._run(app.now_get, q)
+            if u.path == "/api/rent_status":               # ☁️ U5.3: Hermes rent_status (key yes/no, caps, Keys link part)
+                return self._run(lambda: (200, {"ok": True, "connected": app.cfg["mode"] == "connected",
+                                                **(videomod.rent_status(app.lab) if app.cfg["mode"] == "connected" else {})}))
             if u.path == "/api/video_paths":               # 🛤 ⚙️ video paths: switch on/off + ⭐ default (2026-11-24)
                 return self._run(lambda: (200, {"ok": True, "paths": videomod.all_paths(), "kinds": videomod.KINDS}))
             if u.path == "/api/picture_first":             # 🏠/🌐 picture route (local pictures M3, 2026-11-24)
