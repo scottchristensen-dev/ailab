@@ -96,7 +96,8 @@ def judge(p: dict, run) -> tuple[bool, str]:
     rule = p["rule"]
     if rule == "robot":
         ok = st == "done" and rb.get("level") == "green"
-        return ok, ("🤖 robot green" if ok else f"{st} · 🤖 {rb.get('level') or 'did not run'}")
+        robot_why = " ".join(str(x) for x in (rb.get("why") or []))[:160]
+        return ok, ("🤖 robot green" if ok else f"{st} · 🤖 {rb.get('level') or 'did not run'}" + (f" — {robot_why}" if robot_why else ""))
     if rule == "godot":
         tools = {s.get("tool"): (s.get("result") or {}).get("ok") for s in run.steps if s.get("action") == "hermes"}
         ok = st == "done" and tools.get("godot_check") is True and tools.get("godot_run") is True and rb.get("level") != "red"
