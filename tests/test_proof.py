@@ -106,7 +106,10 @@ class NoArt(History):
 
 
 class Tidy(Base):
-    setUp = History.setUp
+    def setUp(self):
+        super().setUp()
+        os.environ["AILAB_FILES"] = os.path.join(self.tmp.name, "files")
+        self.addCleanup(os.environ.pop, "AILAB_FILES", None)
 
     def test_old_proof_projects_move_to_to_delete(self):
         from ailab import config, store
