@@ -46,13 +46,14 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u2.md`. Scott approved the U3 out
 - Scott "1+2": native tools now per model (`db4b564`): `NATIVE_TOOLS` = claude + openrouter/deepseek/deepseek-v4.1-flash,
   openrouter/minimax/minimax-m3.1-flash, openrouter/z-ai/glm-5.3. Add a model only after toolprobe says works:true. **Needs the Lab restart.**
 
+- 16:55 after the Lab restart: deepseek-v4.1-flash build (Scratch footer back to "Made in the Lab") ✅ done, 5 steps,
+  **5 of 5 replies as tool calls**, ⏪ on the edit, second look clear, $0.0037.
+
 ## UNVERIFIED
 - ⭐ Fix these / ✓ Accept anyway on a real gap (no real build produced one; unit-tested).
-- An OpenRouter build through the tool path (after the Lab restart).
 
 ## Scott, on gandalf
 ```owed
-bash ~/hermes/scripts/safe_restart.sh ailab
 python3 ~/hermes/scripts/wt.py drop ailab u3
 python3 ~/hermes/scripts/wt.py drop ailab u3b
 python3 ~/hermes/scripts/wt.py drop ailab u3c
@@ -65,6 +66,7 @@ python3 ~/hermes/scripts/wt.py drop ailab u3e
 python3 ~/hermes/scripts/wt.py drop ailab u3live
 python3 ~/hermes/scripts/wt.py drop ailab native3
 python3 ~/hermes/scripts/wt.py drop ailab u3fin
+python3 ~/hermes/scripts/wt.py drop ailab u3ok
 ```
 
 ## Left
