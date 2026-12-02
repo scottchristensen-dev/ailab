@@ -103,6 +103,30 @@ def main() -> int:
     shot("03-gallery")
     layout("gallery open")
 
+    # 🏅🔼 2026-12-02: ranking + step-up ladder fold — opens, fits, a ranking opens, pin → 📌 shows → ↺ back undoes it
+    ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=false; const l=document.querySelector('#ms-lad > summary'); if(l) l.id='ms-ladsum'; return !!l})()")
+    if check("🏅 ranking fold is there", ev("!!document.getElementById('ms-ladsum')")):
+        tap("#ms-ladsum", 0, "🏅 Ranking & 🔼 step-ups")
+        check("🏅 fold opens", wait_for("document.getElementById('ms-lad').open", 5))
+        check("slots listed with ⭐ default", ev("document.querySelectorAll('#ms-lad > .ms-row').length") >= 3,
+              ev("document.querySelectorAll('#ms-lad > .ms-row').length"))
+        check("a 🔼 step-up is shown", ev("/🔼 step-up/.test(document.getElementById('ms-lad').innerText)"))
+        layout("ranking fold")
+        ev("(()=>{const r=[...document.querySelectorAll('#ms-lad > .ms-row')].find(x=>x.querySelector('details.ms-info [data-ms-pin]'));"
+           " if(!r) return 0; r.id='ms-lad-row'; r.querySelector('details.ms-info > summary').id='ms-rank-sum'; return 1})()")
+        if ev("!!document.getElementById('ms-rank-sum')"):
+            tap("#ms-rank-sum", 0, "🏅 ranking list")
+            check("ranking list opens", wait_for("document.getElementById('ms-rank-sum').parentElement.open", 5))
+            layout("ranking list open")
+            ev("(()=>{const b=document.querySelector('#ms-lad-row [data-ms-pin*=\"|top|\"]'); if(b) b.id='ms-pin-top'; return !!b})()")
+            tap("#ms-pin-top", 0, "🏆 Make top")
+            check("📌 your pick shows", wait_for("/📌 your pick/.test((document.querySelector('#ms-lad')||{}).innerText||'')", 15))
+            ev("(()=>{const b=document.querySelector('[data-ms-unpin]'); if(b) b.id='ms-unpin'; return !!b})()")
+            if ev("!!document.getElementById('ms-unpin')"):
+                tap("#ms-unpin", 0, "↺ Back to Scout's picks")
+                check("↺ back undoes the pin", wait_for("!/📌 your pick/.test((document.querySelector('#ms-lad')||{}).innerText||'')", 15))
+        shot("03b-ladder")
+
     ev("location.hash='#key-artificial_analysis'")
     check("🔑 Artificial Analysis key card opens", wait_for("(()=>{const r=document.getElementById('key-artificial_analysis'); if(!r) return false;"
                                                          " const b=r.getBoundingClientRect(); return b.top<innerHeight && b.bottom>0})()", 20))
