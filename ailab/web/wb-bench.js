@@ -920,8 +920,9 @@ function startView() {
       setTimeout(() => { btn.dataset.armed = ""; btn.classList.remove("pri"); btn.textContent = was; }, 5000); return;
     }
     const a = await api("/api/agent/goback", { project: p.id, sha });
-    note.textContent = a.ok ? `⏪ Back to ${words}.` : `${a.icon || "⚠️"} ${a.message || "Not changed."}`;
-    if (a.ok) { sig = ""; if (curRun) onRun(curRun); if (pv) pv.refresh(); }
+    if (!a.ok) { note.textContent = `${a.icon || "⚠️"} ${a.message || "Not changed."}`; return; }
+    sig = ""; if (curRun) onRun(curRun); if (pv) pv.refresh();
+    navNote(`⏪ Back to ${words}. The way it was is saved — ⏪ again to return.`);   /* a toast: the repaint just wiped the card's note (2026-12-01 Argus) */
   }
   async function undoAll() {
     let run = curRun;
