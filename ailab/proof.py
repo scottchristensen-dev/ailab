@@ -12,11 +12,14 @@ that lane. Each has its own pass rule — read from the finished run, never from
 Results: ~/hermes-data/ailab/_proof/history.jsonl (one row per proof per week) + latest.json (this week vs last).
 A proof that passed last week and fails now is a regression: one 📱 ping, a proposed 📓 Craft Book note, and Hermes's
 decide collector (ailab_proof) shows it as a ✋ card until it passes again.
+Tidy (2026-12-02): after each weekly set, proof projects older than 4 weeks move to <files>/_to_delete/proof/.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import re
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -49,6 +52,7 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DEFAULTS = {"on": True, "day": "sun", "hour": 3, "cap_usd": 0.50, "provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash"}
 EYES_MIN = 80
 TICK_S = 600
+KEEP_WEEKS = 4             # 2026-12-02 (Scott "3"): proof projects older than this move to _to_delete — never rm
 _LOCK = threading.Lock()
 
 
@@ -253,6 +257,34 @@ def due(cfg: dict, now: float | None = None) -> bool:
     return not any(r.get("week") == wk and r.get("why_run") == "weekly" for r in history())
 
 
+def tidy(now: float | None = None, keep_weeks: int = KEEP_WEEKS) -> list[str]:
+    """Move proof projects (proof-<YYYY>-w<NN>…) older than keep_weeks into <files>/_to_delete/proof/ and drop them
+    from the projects list. Nothing is deleted — Scott empties _to_delete himself. Returns the moved ids."""
+    today = dt.date.fromtimestamp(now or time.time())
+    home, moved = config.files_home(), []
+    ids = {p["id"] for p in store.projects()} | ({d.name for d in home.iterdir() if d.is_dir()} if home.is_dir() else set())
+    for pid in sorted(ids):
+        m = re.fullmatch(r"proof-(\d{4})-w(\d{2})(?:-.*)?", pid)
+        if not m:
+            continue
+        try:
+            start = dt.date.fromisocalendar(int(m[1]), int(m[2]), 1)
+        except ValueError:
+            continue
+        if (today - start).days < keep_weeks * 7:
+            continue
+        src = home / pid
+        if src.is_dir():
+            dst = home / "_to_delete" / "proof" / pid
+            if dst.exists():
+                dst = dst.with_name(f"{pid}-{int(time.time())}")
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(dst))
+        moved.append(pid)
+    store.forget(set(moved))
+    return moved
+
+
 class Weekly(threading.Thread):
     """Checks every 10 minutes; runs the set once in the chosen 2-hour window. Waits while one of Scott's runs is live."""
 
@@ -266,6 +298,7 @@ class Weekly(threading.Thread):
                 busy = any(getattr(r, "live", False) and r.state == "running" for r in list(self.app.agents.runs.values()))
                 if not busy and due(self.app.cfg):
                     run_all(self.app, why="weekly")
+                    tidy()                                                # once a week, right after the set
             except Exception:                                             # noqa: BLE001 — never kill the Lab
                 pass
             time.sleep(TICK_S)

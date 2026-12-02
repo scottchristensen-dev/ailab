@@ -103,3 +103,25 @@ class NoArt(History):
             proof.run_all(app, "model check", ["web", "picture"], "openrouter", "m")
         self.assertFalse(seen[0]["ok"])                 # web: split pre-set → content.wanted() is False
         self.assertIsNone(seen[1])                      # picture: untouched
+
+
+class Tidy(Base):
+    setUp = History.setUp
+
+    def test_old_proof_projects_move_to_to_delete(self):
+        from ailab import config, store
+        home = config.files_home()
+        for pid in ("proof-2026-w44", "proof-2026-w44-model-tue-1946", "proof-2026-w48-sun-0300", "whale"):
+            (home / pid).mkdir(parents=True, exist_ok=True)
+            (home / pid / "a.txt").write_text("x")
+            store.ensure(pid, pid)
+        now = dt.datetime(2026, 12, 6, 3, 30).timestamp()           # w49 Sunday → keep w46…w49
+        moved = proof.tidy(now)
+        self.assertEqual(moved, ["proof-2026-w44", "proof-2026-w44-model-tue-1946"])
+        self.assertTrue((home / "_to_delete" / "proof" / "proof-2026-w44" / "a.txt").is_file())
+        self.assertTrue((home / "proof-2026-w48-sun-0300").is_dir())
+        self.assertTrue((home / "whale").is_dir())
+        ids = {p["id"] for p in store.projects()}
+        self.assertNotIn("proof-2026-w44", ids)
+        self.assertIn("proof-2026-w48-sun-0300", ids)
+        self.assertEqual(proof.tidy(now), [])                         # nothing left to move
