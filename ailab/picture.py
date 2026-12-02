@@ -462,8 +462,7 @@ def run(run) -> None:
         _pl = MR.plan("picture", [_rows.get(m) or {"id": m} for m in plan["models"]], folder=_folder, prefer=plan["models"],
                       production=f"lab:{run.project['id']}", pinned=plan["models"][0] if forced else "")
         if _pl.get("pick"):
-            run._record({"action": "route", "why": f"🧭 {_pl['pick']['name']} · {_pl['pick']['side']} · {MR._usd(_pl['pick']['usd'])} — "
-                         + str((_pl.get("recommendation") or {}).get("why") or ""), "result": {"pick": _pl["pick"]["id"]}, "usd": 0.0})
+            run._record({"action": "route", "why": "🧭 Router pick: " + str((_pl.get("recommendation") or {}).get("why") or ""), "result": {"pick": _pl["pick"]["id"]}, "usd": 0.0})
     except Exception:                                        # noqa: BLE001 — a line, never a blocker
         pass
     speed = picture_route.speed(run)                         # ⚡ fast / 🎨 full for local SDXL (2026-11-25)
