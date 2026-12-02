@@ -30,7 +30,7 @@ first · 🆓 clip only (no 🏠 AI clip).
 
 ## Scott, on gandalf (one line, phone-safe)
 ```owed
-systemctl --user restart ailab; for w in "ailab u6fix" "ailab u6fix2" "ailab u6fix3" "ailab u6live" "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab hermes-dashboard; for w in "ailab u64" "ailab u64hand" "hermes scoutproof" "ailab u6fix" "ailab u6fix2" "ailab u6fix3" "ailab u6live" "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
 ## U6.5 live (19:15–19:40) — 6 of 6 pass
@@ -43,9 +43,21 @@ systemctl --user restart ailab; for w in "ailab u6fix" "ailab u6fix2" "ailab u6f
 - ↻ Godot after the restart: ✅ godot check + run ok, 66 s, $0.0046 (project proof-2026-w49-tue-1937).
 - A hand-started Lab run on the broken file fixed the missing `start_btn` itself, then godot_check + godot_run ok — the lane works on messy files too.
 
+## U6.4 Model Scout hook (Scott "1", 19:42) — built + merged, live check after restarts
+- ailab `9c7a2e6`: `POST /api/proof/check {provider, model, only}` runs the chosen proof jobs with a CANDIDATE model in a
+  clean `proof-<week>-model-<stamp>` project and answers {passed, rows}. Rows go to `_proof/model_checks.jsonl` — never the
+  weekly scorecard, no ping. Waits up to 30 min for a running weekly proof first.
+- hermes `a967f7ac0`: Model Scout `apply()` — after the 20-token smoke test, an **AI Lab** chat slot must pass the Lab's
+  proof jobs with the new model before it is written: builders (coding / agent / build / terminal) → 🌐 web + 🎮 Godot,
+  🔓 writers → 📝 doc, others → 🌐 web. Fail or Lab down → the row is ❌ failed with the reason; nothing changes.
+  Settings key `lab_proof` (default on). Hermes config slots and picture/video slots are not gated (they aren't Lab builders).
+- Tests: ailab test_proof +1 (8) · hermes test_modelscout +1 (18).
+
 ## Left
 - Argus look at the 🧪 box · first scheduled run Sunday 2026-12-06 3 am (check the scorecard Monday).
-- U6.4 Model Scout hook. Then the Lab upgrade U0–U6 is complete.
+- Live check of U6.4: after the restarts, `curl -s -X POST localhost:8850/api/proof/check -H 'Content-Type: application/json'
+  -d '{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash","only":["web"]}'` → passed true.
+- **Lab upgrade U0–U6 complete** once that passes. Open: TensorDock sign-up → rent client; Argus look at the 🧪 box.
 
 ```craft
 kind: any
