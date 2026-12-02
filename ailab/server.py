@@ -1734,7 +1734,10 @@ class App:
                 if prefer and prefer in str(x.get("model", "")).lower() and x.get("provider") == "ollama":
                     return x
             return c[0] if c else None
-        for strength in ("quick", "strong"):
+        # 2026-12-02 Creator Studio P2b: a request to PRESS a page's buttons ({"prefer": "strong"}) skips the local quick
+        # model — on a 15 KB act prompt it used most of the browser's 75 s before saying unsure (first chat meme timed out)
+        order = ("strong",) if b.get("prefer") == "strong" else ("quick", "strong")
+        for strength in order:
             pick = first(slots.get(strength) or {}, "qwen" if strength == "quick" else "")
             if not pick:
                 continue
