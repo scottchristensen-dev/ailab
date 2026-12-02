@@ -440,12 +440,28 @@ def run(run) -> None:
                 run._record({"action": "route", "why": why, "result": {"models": order}, "usd": 0.0})
         except Exception:                                    # noqa: BLE001 — a nudge, never a blocker
             pass
+    _folder = ""
+    try:   # 🧭 Creator Studio P3: the one router's content rules — 🧸 Kids never uncensored · 🔒 Private local/permissive
+        from . import media_router as MR
+        _folder = MR.folder_of("lab:" + str(run.project["id"]))
+        if _folder and MR.folder_flag(_folder):
+            _rows = {r.get("id"): r for r in picture_route.rows(run)}
+            _ok = [(m, MR.allowed(_rows.get(m) or {"id": m}, _folder)) for m in plan["models"]]
+            _gone = [(m, w[1]) for m, w in _ok if not w[0]]
+            if _gone:
+                run._record({"action": "route", "why": "🧭 " + _gone[0][1], "result": {"refused": [g[0] for g in _gone]}, "usd": 0.0})
+            plan["models"] = [m for m, w in _ok if w[0]]
+            if not plan["models"]:
+                run.state, run.why = "failed", "🧭 " + _gone[0][1] + " No other picture model fits this folder."
+                return
+    except Exception:                                        # noqa: BLE001 — the rules never crash a run; Hermes checks again
+        pass
     speed = picture_route.speed(run)                         # ⚡ fast / 🎨 full for local SDXL (2026-11-25)
     if plan["models"][0].startswith("local/") and not ed:    # ✏️ edit runs say their real model below (M2 check)
         run._record({"action": "route", "why": f"🏠 {picture_route.WORDS[plan['kind']]} → {plan['models'][0].split('/')[-1]} on gandalf ($0)"
                      + (" · ⚡ fast" if speed == "fast" else " · 🎨 full"),
                      "result": {"models": plan["models"], "first": plan["first"], "speed": speed}, "usd": 0.0})
-    args = {"prompt": prompt, "name": own_words(words)[:40], "task": f"lab-picture:{run.project['id']}",
+    args = {"prompt": prompt, "name": own_words(words)[:40], "task": f"lab-picture:{run.project['id']}", "production": f"lab:{run.project['id']}", "folder": _folder,
             "negative_prompt": scene.negative(words, looks.negative(look, NO_TEXT))}
     asp = aspect_from(shape)
     if asp:
