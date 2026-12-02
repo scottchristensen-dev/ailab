@@ -66,6 +66,8 @@ def row(r: dict, kind: str = "picture") -> dict:
     side = "local" if prov in ("local", "localmusic") else "cloud"
     if side == "local":
         usd = 0.0
+    elif usd == 0:                                       # cloud is never free here (:free is filtered out) — a $0 is a
+        usd = None                                       # price guess that rounded away → unknown → ask, never auto-spend
     content = "permissive" if r.get("uncensored") and prov not in ("local", "localmusic") else PROVIDERS.get(prov, "sfw")
     if side == "local":
         content = "any"
