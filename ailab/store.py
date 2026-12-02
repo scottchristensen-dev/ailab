@@ -81,6 +81,20 @@ def ensure(pid: str, name: str) -> dict:
     return row
 
 
+def forget(pids: set[str]) -> int:
+    """Drop rows from the projects list (their folders are moved by the caller — never deleted here). Returns how many."""
+    if not pids:
+        return 0
+    with _lock("projects"):
+        rows = projects()
+        keep = [r for r in rows if r["id"] not in pids]
+        if len(keep) != len(rows):
+            tmp = _dir() / "projects.tmp"
+            tmp.write_text(json.dumps(keep, indent=1))
+            os.replace(tmp, _dir() / "projects.json")
+    return len(rows) - len(keep)
+
+
 def project(pid: str) -> dict | None:
     return next((p for p in projects() if p["id"] == pid), None)
 
