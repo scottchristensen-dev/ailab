@@ -163,6 +163,12 @@ def robot(agent) -> dict | None:
     if r.get("ok") is None:
         return {"ran": False, "ok": False, "level": "yellow", "good": good, "shots": [], "godot": True,
                 "why": ["🤖 Godot play test couldn't decide: " + "; ".join(str(n) for n in (r.get("notes") or []))[:240]]}
+    if checks.get("no_console_errors") is not False and checks.get("no_stall") is not False:
+        # 2026-12-01 U4.5 live: Starfall opens on its "what's new" settings screen and draws its title on the canvas, so the
+        # robot never "reached start" — no errors and no freeze is not proof of a broken build. Yellow: check it by hand.
+        return {"ran": True, "ok": False, "level": "yellow", "good": good, "shots": [], "godot": True,
+                "why": ["🤖 Godot play test: the robot couldn't get into the game (" + " · ".join(bad) + ") but saw no errors "
+                        "and no freeze — an opening screen or a drawn title can stop it. Play it on the phone to be sure."]}
     return {"ran": True, "ok": False, "level": "red", "good": good, "shots": [], "godot": True,
             "why": [f"🤖 Godot play test: {r.get('verdict')}. " + " · ".join(bad) + " " +
                     "; ".join(str(n) for n in (r.get("notes") or []))[:200]]}

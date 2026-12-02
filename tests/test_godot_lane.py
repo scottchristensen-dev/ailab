@@ -135,3 +135,10 @@ class Robot(Base):
                             "notes": ["stuck"]})
         self.assertEqual((r.robot or {}).get("level"), "red")
         self.assertIn("no stall", " ".join(r.robot["why"]))
+
+    def test_cant_get_in_but_clean_is_yellow(self):
+        r, mcp = self._run({"ok": False, "verdict": "fail", "notes": ["7 inputs, 2 changed the screen"],
+                            "checks": {"reaches_start": False, "responds_to_input": False, "no_stall": True,
+                                       "no_console_errors": True}})
+        self.assertEqual(r.robot["level"], "yellow")
+        self.assertIn("phone", " ".join(r.robot["why"]))
