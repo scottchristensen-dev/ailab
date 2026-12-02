@@ -2017,6 +2017,12 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                                                 **(videomod.rent_status(app.lab) if app.cfg["mode"] == "connected" else {})}))
             if u.path == "/api/video_paths":               # 🛤 ⚙️ video paths: switch on/off + ⭐ default (2026-11-24)
                 return self._run(lambda: (200, {"ok": True, "paths": videomod.all_paths(), "kinds": videomod.KINDS}))
+            if u.path in ("/api/router/catalog", "/api/router/spend"):   # 🧭 Creator Studio P3: one media router
+                from . import media_router as MR           # noqa: PLC0415
+                if u.path == "/api/router/spend":
+                    return self._run(lambda: (200, {"ok": True, **MR.total((q.get("production") or [""])[0])}))
+                kind = (q.get("kind") or ["picture"])[0]
+                return self._run(lambda: (200, {"ok": True, "kind": kind, "rows": MR.catalog(app.lab.mcp.call, kind)}))
             if u.path == "/api/picture_first":             # 🏠/🌐 picture route (local pictures M3, 2026-11-24)
                 from . import picture_route                # noqa: PLC0415
                 return self._run(lambda: (200, {"ok": True, "first": picture_route.first(),
@@ -2265,6 +2271,17 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.keys_test, b)
             if p == "/api/chat":
                 return self._run(app.chat, b)
+            if p in ("/api/router/plan", "/api/router/check"):   # 🧭 Creator Studio P3 (raising a limit is a Hermes owner route)
+                from . import media_router as MR           # noqa: PLC0415
+                def _router():
+                    if p == "/api/router/check":
+                        u2 = b.get("usd")
+                        return 200, {"ok": True, **MR.check(None if u2 is None else float(u2), str(b.get("production") or ""))}
+                    kind = str(b.get("kind") or "picture")
+                    return 200, {"ok": True, **MR.plan(kind, MR.catalog(app.lab.mcp.call, kind), folder=str(b.get("folder") or ""),
+                                                     first=str(b.get("first") or "local"), pinned=str(b.get("pinned") or ""),
+                                                     prefer=list(b.get("prefer") or []), production=str(b.get("production") or ""))}
+                return self._run(_router)
             if p == "/api/hermes/ask":                     # ✦ Ask everywhere M2: Hermes' Ask through the Lab's brains
                 return self._run(app.hermes_ask, b)
             if p == "/api/preview/file":
