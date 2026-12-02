@@ -313,9 +313,12 @@ class Run:
     def __init__(self, lab, cfg: dict, project: dict, provider: str, model: str, task: str,
                  root: Path | None = None, log_dir: Path | None = None, cap_usd: float | None = None,
                  autosave_field: str = "agent-last", step_cap: int | None = None, ask_first: bool = False,
-                 selftest=None, ctypes=None, batch=None):
-        """root/log_dir/cap_usd: ⚖️ Compare (M8) runs one lane in its own copy of the project."""
+                 selftest=None, ctypes=None, batch=None, answers: dict | None = None):
+        """root/log_dir/cap_usd: ⚖️ Compare (M8) runs one lane in its own copy of the project.
+        answers: 🧾 U5.2 a recipe form's picks, keyed like makers.ask keys — those questions are never asked."""
         self.id = uuid.uuid4().hex[:10]
+        if isinstance(answers, dict) and answers:
+            self._kind_answers = {str(k)[:40]: str(v)[:500] for k, v in list(answers.items())[:8]}
         self.lab, self.cfg, self.project = lab, cfg, project
         self.provider, self.model, self.task = provider, model, task.strip()[:4000]
         # 🧩 creation types Scott picked (chips above the task box, 2026-11-24) — steer the agent, robot test and ship
@@ -1450,14 +1453,14 @@ class Agents:
         self.lock = threading.Lock()
 
     def start(self, lab, cfg, project, provider, model, task, step_cap: int | None = None, ask_first: bool = False,
-              selftest=None, ctypes=None, batch=None) -> Run:
+              selftest=None, ctypes=None, batch=None, answers: dict | None = None) -> Run:
         if not task.strip():
             raise ValueError("Tell the agent what to do.")
         with self.lock:
             if not art_request(task, ctypes, batch) and self._build_busy(project["id"]):
                 raise ValueError(BUSY)
             run = Run(lab, cfg, project, provider, model, task, step_cap=step_cap, ask_first=ask_first, selftest=selftest,
-                      ctypes=ctypes, batch=batch)
+                      ctypes=ctypes, batch=batch, answers=answers)
             self.runs[run.id] = run
         threading.Thread(target=run.loop, daemon=True, name=f"agent-{run.id}").start()
         return run

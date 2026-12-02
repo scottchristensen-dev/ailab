@@ -449,9 +449,55 @@ function rebuildBox(p, hooks) {
   }
   box.replaceChildren(castPicker(p, hooks, { id: "rbcast", forWhat: "a video rebuild" }),
     h("div", { class: "trow" }, h("span", {}, "Video:"), src), h("div", { class: "trow" }, mode, level), strip,
-    h("div", { class: "trow" }, audio, voice, clips), h("div", { class: "runbar" }, go, h("button", { class: "btn", type: "button", onclick: paint }, "↻")),
+    h("div", { class: "trow" }, audio, voice, clips),
+    recipeRow("rebuild", () => ({ mode: mode.value, level: +level.value, audio: audio.value, voice: voice.value, clips: clips.value }),
+      v => { for (const [k, el] of [["mode", mode], ["level", level], ["audio", audio], ["voice", voice], ["clips", clips]]) if (k in v) el.value = String(v[k]);
+        strip.hidden = mode.value !== "pick"; }),
+    h("div", { class: "runbar" }, go, h("button", { class: "btn", type: "button", onclick: paint }, "↻")),
     h("div", { class: "trow" }, h("span", {}, "⚖️ Review a rebuild:"), list), review, note);
   paint();
+  return box;
+}
+/* 🧾 U5.2 recipes as forms (2026-12-01): save the form's settings under a name; a recipe chip fills the form back in.
+   One file for the whole Lab (<lab home>/recipes.json) — Creator Studio reads the same format. The idea words are never saved. */
+function recipeRow(kind, getValues, setValues) {
+  const row = h("div", { class: "trow recrow" }), note = h("span", { class: "note", role: "status" });
+  const name = h("input", { type: "text", maxlength: 60, placeholder: "Name these settings, e.g. Spooky short", "aria-label": "Recipe name" });
+  const chips = h("span", {});
+  async function paint() {
+    const r = await api(`/api/recipes?kind=${encodeURIComponent(kind)}`);
+    chips.replaceChildren(...((r.ok && r.recipes) || []).map(x => h("span", { class: "livechip" },
+      h("button", { class: "chip", type: "button", title: Object.entries(x.values).map(([k, v]) => `${k}: ${v}`).join(" · "),
+        onclick: () => { setValues(x.values); note.textContent = `🧾 “${x.name}” filled in — change anything, then start.`; } }, `${x.icon} ${x.name}`),
+      h("button", { class: "chip", type: "button", "aria-label": `Delete recipe ${x.name}`, title: "Delete this recipe",
+        onclick: async () => { await api("/api/recipes/delete", { id: x.id }); paint(); } }, "✕"))));
+  }
+  const save = h("button", { class: "btn", type: "button", onclick: async () => {
+    const r = await api("/api/recipes/save", { kind, name: name.value, values: getValues() });
+    note.textContent = r.ok ? `💾 Saved “${r.recipe.name}” — tap it next time.` : `${r.icon || "⚠️"} ${r.message || "Not saved."}`;
+    if (r.ok) { name.value = ""; paint(); } } }, "💾 Save as recipe");
+  row.append(h("span", {}, "🧾 Recipes:"), chips, name, save, note);
+  paint();
+  return row;
+}
+/* 🎞 U5.2 One clip as a form: the 🎬 video run's questions (length · shape · start from) picked here, so it never stops to
+   ask them. The 🎞 storyboard tap (U5.1) still comes before the clip is made. */
+function clipBox(p, hooks) {
+  const box = h("div", { class: "clipbox", id: "clipbox" }), note = h("span", { class: "note", role: "status" });
+  const idea = h("textarea", { rows: 2, placeholder: "What happens in the clip, in your words", "aria-label": "Clip idea" });
+  const sel = (label, pairs, pick) => h("select", { "aria-label": label }, ...pairs.map(([k, v]) => h("option", { value: k, selected: k === pick }, v + (k === pick ? " ⭐" : ""))));
+  const length = sel("Length", [["5 seconds", "5 seconds"], ["8 seconds", "8 seconds"], ["10 seconds", "10 seconds"]], "5 seconds");
+  const shape = sel("Shape", [["Tall (phone)", "Tall (phone)"], ["Wide (screen)", "Wide (screen)"], ["Square", "Square"]], "Tall (phone)");
+  const path = h("select", { "aria-label": "Start from" });
+  api("/api/video_paths").then(r => { const on = (r.paths || []).filter(x => x.on);
+    path.replaceChildren(...on.map(x => h("option", { value: x.id, selected: x.star }, x.label + (x.star ? " ⭐" : "")))); });
+  const values = () => ({ length: length.value, shape: shape.value, path: path.value });
+  const setValues = v => { if (v.length) length.value = v.length; if (v.shape) shape.value = v.shape; if (v.path) path.value = v.path; };
+  const go = h("button", { class: "btn pri", type: "button", onclick: () => {
+    if (!idea.value.trim()) { note.textContent = "✍️ Say what happens first."; idea.focus(); return; }
+    hooks.clip(idea.value.trim(), values());
+    note.textContent = "🎞 Making the first frame — you'll get a tap before the clip."; } }, "▶ Make the clip");
+  box.append(idea, h("div", { class: "trow" }, length, shape, path), recipeRow("clip", values, setValues), h("div", { class: "runbar" }, go), note);
   return box;
 }
 function storyBox(p, hooks) {
@@ -499,6 +545,8 @@ function storyBox(p, hooks) {
       h("div", { class: "note" }, "2 · ✍️ The idea"), idea,
       h("div", { class: "trow", style: "flex-wrap:wrap" }, form, clips),
       h("div", { class: "trow", style: "flex-wrap:wrap" }, h("label", { class: "chk" }, narr, " 🎙 Narrator voice"), h("label", { class: "chk" }, fresh, " 🆕 New story")),
+      recipeRow("story", () => ({ form: form.value, clips: clips.value, narrate: narr.checked }),
+        v => { if (v.form) form.value = v.form; if (v.clips) clips.value = v.clips; if ("narrate" in v) narr.checked = !!v.narrate; clips.disabled = form.value === "words"; }),
       h("div", { class: "runbar" }, go), note, bibleFold, chapList);
   }
   box.refresh = paint;
@@ -1197,6 +1245,8 @@ function startView() {
       S.flags.live ? h("button", { class: "btn", type: "button", id: "golive", onclick: () => go("live"), title: "See a running page, say what to change, see Now beside New" }, "🪞 Show & change a page") : null),
     ag ? h("details", { class: "optfold", id: "wbstory", ontoggle: e => { if (e.target.open && !e.target.querySelector(".storybox")) e.target.append(storyBox(p, libHooks)); } },
       h("summary", {}, "📖 Story — short video, long chapters, or words")) : null,
+    ag ? h("details", { class: "optfold", id: "wbclip", ontoggle: e => { if (e.target.open && !e.target.querySelector(".clipbox")) e.target.append(clipBox(p, libHooks)); } },
+      h("summary", {}, "🎞 One clip — a short form, then a tap before the clip")) : null,
     ag ? h("details", { class: "optfold", id: "wbrebuild", ontoggle: e => { if (e.target.open && !e.target.querySelector(".rbbox")) e.target.append(rebuildBox(p, libHooks)); } },
       h("summary", {}, "🎬 Rebuild a video with my cast")) : null,
     ag ? h("details", { class: "optfold", id: "wbrecipes", ontoggle: e => { if (e.target.open && !e.target.querySelector(".captools")) e.target.append(recipesBox()); } },
@@ -1230,6 +1280,7 @@ function startView() {
     make: task => { if (ag) ag.startWith(task, ["image"], false); },
     castDesign: (n, forWhat) => { if (ag) ag.startWith(`Design a cast of ${n} people` + (forWhat ? ` for: ${forWhat}` : ""), ["image"], false, { cast: { n } }); },
     story: (idea, opts) => { if (ag) ag.startWith(idea, ["image"], false, { story: opts }); },
+    clip: (idea, vals) => { if (ag) ag.startWith(idea, ["video"], true, null, { clip: vals }); },   /* 🧾 U5.2 · ask on = the 🎞 tap */
     rebuild: (title, opts) => { if (ag) ag.startWith(title, ["image"], false, { rebuild: opts }); },
     motionFill: fill => { if (ag) ag.startWith(fill.mode === "result" ? "🏃 Save the motion of this result" : "🏃 Pull a motion from a video", ["image"], false, { fill }); }, ship: () => shipOpen(), where: showWhere, fresh: newProject };
   const lib = libraryBox(p, libHooks);

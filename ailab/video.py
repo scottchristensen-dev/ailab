@@ -45,6 +45,8 @@ KINDS = {
     "free": "🆓 slow pan-and-zoom of your newest picture, made on this computer (ffmpeg) — no AI motion, $0",
     "local": "🏠 a first picture, then real AI motion made on this computer's own graphics card — $0, private, slow",
     "last_frame": "⛓ carries on from the last frame of your newest video in this project (chain clips into a longer one)",
+    "rented": "☁️ heavy clips on a rented graphics card (TensorDock / Vast.ai) inside your caps — $10/day all paid cloud, "
+              "$50/month rent. Needs a key in Hermes 🔑 Keys; until renting is on, the clip is made 🏠 on this computer",
 }
 DEFAULT_PATHS = [
     {"id": "picture_first", "label": "Make a picture first, then bring it to life", "kind": "picture_first", "on": True, "star": True,
@@ -62,6 +64,10 @@ DEFAULT_PATHS = [
     # ⛓ 2026-11-25 (Motion Presets M5; eyes+story+rip M2 plan: "switches, off by default"). Faces drift after a few links.
     {"id": "last_frame", "label": "⛓ Carry on from my newest video's last frame", "kind": "last_frame", "on": False,
      "why": "chains clips into a longer video; after 3–4 links start a fresh picture so faces don't drift"},
+    # ☁️ Lab upgrade U5.3 (2026-12-01, Scott: "be sure the system is ready to accept the api key and has a link with
+    # instructions"): the switch is here now; Hermes rent_status says whether a key is saved. Off by default.
+    {"id": "rented", "label": "☁️ Rented graphics card (heavy clips)", "kind": "rented", "model": "local/wan22-5b", "on": False,
+     "why": "sign up, paste the key in Hermes 🔑 Keys, ✔ Test key — renting turns on after that; until then 🏠 this computer"},
 ]
 PATH_KEYS = ("id", "label", "kind", "on", "star", "model", "why", "locked", "unlocked")
 LOCAL_WAIT_S = 65 * 60                          # Hermes gives a local clip 60 min on the 6 GB card
@@ -103,6 +109,14 @@ def all_paths() -> list[dict]:
         r["star"] = r["id"] == star
         r["what"] = KINDS[r["kind"]]
     return rows
+
+
+def rent_status(lab) -> dict:
+    """☁️ Hermes rent_status (U5.3): hosts with a key (yes/no), both caps, the Keys link part. {} when Hermes can't say."""
+    try:
+        return lab.mcp.call("rent_status") if lab is not None and getattr(lab, "mcp", None) else {}
+    except Exception:                                    # noqa: BLE001 — Hermes down / older Hermes: the page says so
+        return {}
 
 
 def set_path(body: dict) -> dict:
@@ -301,18 +315,37 @@ def run(run) -> None:
             return _fail(run, f"Couldn't take the last frame of {clip.name} (ffmpeg).")
         pic = run.root / rel
         run._record({"action": "route", "why": f"⛓ starting from the last frame of {clip.name}", "result": {"from": clip.name}, "usd": 0.0})
-    elif path["kind"] in ("picture_first", "local"):
+    elif path["kind"] == "rented":                               # ☁️ U5.3: not renting yet → the 🏠 local path, said plainly
+        st = rent_status(run.lab) if run.connected else {}
+        run._record({"action": "route", "usd": 0.0, "result": {"rent": st},
+                     "why": "☁️ " + (st.get("why") or "Rented GPU needs connected mode.") + " — this clip is made 🏠 on this computer."})
+        path = {**path, "kind": "local"}
+    if path["kind"] in ("picture_first", "local") and pic is None:
         if not run.connected:
             return _fail(run, "🔌 Pictures are made by Hermes — switch the Lab to connected mode.")
         p = picture.write_prompt(run, scene.for_writer(words) + f"\nShape: {ch.get('shape', '')}")
         p = with_look(p, picture.own_words(words), look)             # first frame: medium/style up front, mood/light at the end
         p, _si = scene.apply(p, picture.own_words(words), words)     # 🎬 the first frame is set by the crew answers too
         p = handles.apply(run, p, picture.own_words(words), raw_words)[0]
-        made = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
-                                   "the first frame")
-        if made.get("error"):
-            return _fail(run, f"The first picture failed: {made['error']}")
-        pic = run.root / made["path"]
+        from . import storyboard                                     # 🎞 U5.1: the first frame, then a tap, then the clip
+        tries: dict = {"err": "", "made": 0}
+
+        def make() -> str:
+            m = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
+                                    "the first frame")
+            if m.get("error"):
+                tries["err"] = str(m["error"])
+                return ""
+            tries["made"] += 1
+            return m["path"]
+        rel = storyboard.first_frame(run, f"video-{run.id}", make)
+        if not rel and not tries["made"]:
+            return _fail(run, f"The first picture failed: {tries['err']}")
+        if not rel:                                                  # 🖼 he kept the picture — no clip, nothing spent on motion
+            run.state, run.why = "done", "🖼 Kept the first picture only — no clip made (🎞 storyboard)."
+            picture.stage(run, "✅", "Done")
+            return None
+        pic = run.root / rel
     run._check_stop()
     if not run.connected:                                    # only the free path works without Hermes
         return _free(run, pic, secs, aspect, words)

@@ -634,6 +634,24 @@ function pictureRouteBox() {
 /* 🛤 Video paths (2026-11-24, Scott: "plan for other paths … so as future methods are found they can be added as a
    switch/toggle"): every way the Lab can make a video, each switched on/off, one ⭐ default. New paths show up here
    by themselves (added in <lab home>/video_paths.json or in code). */
+/* ☁️ U5.3 (2026-12-01): rented-GPU readiness under its path — which host has a key, both caps, and the Hermes 🔑 Keys
+   row (sign-up button, steps, key page link, ✔ Test key) one tap away. The Lab never sees the key. */
+function rentBox() {
+  const box = h("div", { class: "note" }, "⏳ Asking Hermes about rented graphics cards…");
+  api("/api/rent_status").then(r => {
+    const base = (homeUrl() || "").replace(/\/+$/, "");
+    const link = (hash, label) => base ? h("a", { class: "btn", href: base + "/" + hash, target: "_blank", rel: "noopener" }, label) : h("span", { class: "note" }, "(open Hermes → Settings → 🔑 Keys)");
+    if (!r.ok || !r.connected) { box.replaceChildren("🔌 Rented graphics cards go through Hermes — switch the Lab to connected mode."); return; }
+    if (!r.hosts) { box.replaceChildren("⚠️ Hermes didn't answer about renting (restart hermes-mcp after an update)."); return; }
+    const c = r.caps || {};
+    box.replaceChildren(
+      h("div", {}, r.ready ? "🔑 A rental key is saved. " : "🔑 No rental key yet. ", r.why || ""),
+      h("ul", {}, ...r.hosts.map(x => h("li", {}, `${x.key_set ? "✅" : "○"} ${x.label}${x.adult_ok ? " — terms allow adult art" : " — safe work only"} · about $${x.usd_hr_4090}/hour `,
+        link(x.keys_hash, x.key_set ? "🔑 Open / ✔ Test key ↗" : "🔑 Add the key — steps inside ↗")))),
+      h("div", {}, `💲 Today ${"$"}${c.day_used ?? 0} of ${"$"}${c.day_cap ?? 10} paid cloud · this month ${"$"}${c.month_used ?? 0} of ${"$"}${c.month_cap ?? 50} rent.`));
+  });
+  return box;
+}
 function videoPathsBox() {
   const box = h("section", { class: "keys", "aria-label": "Video paths" }, h("h3", {}, "🎬 Video paths"),
     h("p", { class: "note" }, "Ways the Lab can make your videos. Switch each on or off; ⭐ is used when you don't pick. The ones that are on show up on the \"Start from?\" card."));
@@ -652,7 +670,8 @@ function videoPathsBox() {
       const lock = !pa.locked ? null : h("button", { class: "btn" + (shut ? " pri" : ""), type: "button", "aria-pressed": shut ? "false" : "true",
         onclick: async () => paint(await api("/api/video_paths", { id: pa.id, unlock: shut })) }, shut ? "🔓 Unlock" : "🔒 Lock again");
       return h("div", { class: "keyrow" }, h("label", { class: "chk" }, on, " ", h("b", {}, (shut ? "🔒 " : "") + pa.label)),
-        h("div", { class: "st" }, (shut ? "Locked — off until you press Unlock. " : "") + pa.what + (pa.model ? ` · model ${pa.model}` : "") + (pa.why ? ` — ${pa.why}` : "")),
+        h("div", { class: "st" }, (shut ? "Locked — off until you press Unlock. " : "") + pa.what + (pa.kind === "rented" ? "" : (pa.model ? ` · model ${pa.model}` : "")) + (pa.why ? ` — ${pa.why}` : "")),
+        pa.kind === "rented" ? rentBox() : null,
         h("div", { class: "acts" }, ...[lock, star].filter(Boolean)));
     }));
   };
