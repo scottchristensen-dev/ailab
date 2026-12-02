@@ -1370,6 +1370,9 @@ function agentView(wb) {
   const askFirst = h("input", { type: "checkbox", id: "agaskfirst", checked: !!store.get("askfirst", true), onchange: e => store.set("askfirst", e.target.checked) });
   const askRow = h("label", { class: "askrow", title: "The AI asks 1–3 quick choices (with its ⭐ pick) and shows a plan before it builds. Small exact changes skip this." }, askFirst, "❓ Ask me first");
   const stopBtn = h("button", { class: "btn", id: "agstop", disabled: true }, "⏹ Stop");
+  /* 🔼 2026-12-02 (Scott): push this job to the next, stronger (pricier) model on its ladder — running or ended */
+  const upBtn = h("button", { class: "btn", id: "agup", type: "button", hidden: true, title: "Switch this run to the stronger model on its ladder (Settings → 🆕 Model Scout → 🏅 Ranking)" }, "🔼 Try a smarter model");
+  const climbChip = h("span", { class: "faint", id: "agclimb", hidden: true });
   /* 🆕 New (2026-11-24, Scott: "clear the fields to work on a new build/image/doc"): empties the task box, Look chips,
      Change it box and result — keeps the project, the model and past runs (they stay in history and on disk) */
   const newBtn = h("button", { class: "btn", id: "agnew", type: "button", title: "Clear the screen for the next build, picture or doc — keeps the project, model and past runs" }, "🆕 New");
@@ -1464,6 +1467,11 @@ function agentView(wb) {
     const running = run.state === "running";
     /* 🏃 art runs share a project: ▶ Start stays on (the Lab says no if a second build would clash) */
     startBtn.disabled = false; stopBtn.disabled = !running; newBtn.disabled = running && !run.art;
+    upBtn.hidden = !!run.art || !run.step_up_to || run.state === "done";
+    if (!upBtn.hidden) { upBtn.textContent = `🔼 Try a smarter model (${String(run.step_up_to).split("/").pop()})`; upBtn.dataset.run = run.id; }
+    const cl = run.climbs || [];
+    climbChip.hidden = !cl.length;
+    climbChip.textContent = cl.length ? `${cl.length > 1 ? "🏆" : "🔼"} on ${String(run.model).split("/").pop()} — climbed ${cl.length}× (${cl[cl.length - 1].why})` : "";
     final.hidden = running || !run.why || !!wb; final.replaceChildren(run.why || "");   /* 🧹 M1: the Stage says it once */
     if (run.can_continue) final.append(" ", h("button", { class: "btn pri", type: "button", title: "Give it more steps and carry on from where it stopped", onclick: () => more(run) }, "▶ Continue ⭐"));
     if (run.can_resume) final.append(" ", h("button", { class: "btn pri", type: "button", title: "The Lab restarted mid-run — carry on from the last step", onclick: () => more(run, "resume") }, "▶ Resume ⭐"));
@@ -1556,6 +1564,15 @@ function agentView(wb) {
     if (!r.ok) { startBtn.disabled = false; status.textContent = `${r.icon || "⚠️"} ${r.message || "Didn't start."}`; return; }
     store.set("agrun." + p.id, r.run.id); paint(r.run); paintLive();
   };
+  upBtn.onclick = async () => {
+    const id = upBtn.dataset.run || store.get("agrun." + p.id, null); if (!id) return;
+    upBtn.disabled = true;
+    const a = await api("/api/agent/stepup", { id });
+    upBtn.disabled = false;
+    if (!a.ok) { status.textContent = `${a.icon || "⚠️"} ${a.message || a.error || "Could not switch the model."}`; return; }
+    status.textContent = `🔼 Now on ${String(a.run.model).split("/").pop()} — the stronger model carries on.`;
+    store.set("agrun." + p.id, a.run.id); paint(a.run);
+  };
   stopBtn.onclick = async () => {
     const id = store.get("agrun." + p.id, null); if (!id) return;
     stopBtn.disabled = true; const r = await api("/api/agent/stop", { id }); if (r.ok) paint(r.run);
@@ -1575,10 +1592,10 @@ function agentView(wb) {
     if (pend) store.set("chg." + r.run.id, pend);                /* 🔁 the Stage asks "did the change work?" when it's done */
     store.set("agrun." + p.id, r.run.id); paint(r.run); return r;
   }
-  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, lora.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow, paint };   /* paint: 🔍 U3.3 ⭐ Fix these restarts the run view */
+  if (wb) return { startWith, typeRow, improve: impRow, censor: cenCard, picker: h("div", { class: "picker" }, provSel, modelSel, legend), task: h("div", {}, growBox(task, "task box"), src.strip, prod.row, look.row, motion.row, lora.row, hint), srcBtn: src.btn, goals, repoRow, startBtn, stopBtn, upBtn, climbChip, newBtn, askRow, held, status, liveRow, final, steps, more, batchRow, paint };   /* paint: 🔍 U3.3 ⭐ Fix these restarts the run view */
   return [projectRow(), h("section", { class: "agent" },
     typeRow, h("div", { class: "picker" }, provSel, modelSel), legend, task, src.strip, impRow, prod.row, look.row, motion.row, lora.row, hint, batchRow, repoRow, goals,
-    h("div", { class: "runbar" }, startBtn, src.btn, stopBtn, newBtn, askRow, held,
+    h("div", { class: "runbar" }, startBtn, src.btn, stopBtn, upBtn, newBtn, askRow, held, climbChip,
       S.flags.preview ? h("button", { class: "btn", onclick: () => go("preview") }, "👁 Preview") : null),
     cenCard, liveRow, status, final, steps,
     h("details", {}, h("summary", {}, "ℹ️ Limits"),

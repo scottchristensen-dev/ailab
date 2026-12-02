@@ -1234,7 +1234,7 @@ function startView() {
   if (impBtn) { impBtn.classList.add("btn"); impBtn.textContent = "🪄 Improve"; impBtn.setAttribute("aria-label", "Improve my prompt"); }
   if (ag) { ag.picker.addEventListener("change", optSync); new MutationObserver(optSync).observe(ag.picker, { childList: true, subtree: true }); }
   const agentPane = h("div", { class: "pane wbagent agent", "data-pane": "agent" }, paneBar("agent", "🤖 Make", sec, panes),
-    ...(ag ? [ag.task, ag.typeRow, ag.batchRow, h("div", { class: "runbar" }, ag.startBtn, impBtn, ag.srcBtn, ag.stopBtn, ag.held), ag.improve, ag.censor, ag.status, ag.liveRow, ag.final,
+    ...(ag ? [ag.task, ag.typeRow, ag.batchRow, h("div", { class: "runbar" }, ag.startBtn, impBtn, ag.srcBtn, ag.stopBtn, ag.upBtn, ag.held, ag.climbChip), ag.improve, ag.censor, ag.status, ag.liveRow, ag.final,
       h("details", { class: "optfold", id: "agstepsfold", open: !!store.get("wbsteps", false), ontoggle: e => store.set("wbsteps", e.target.open) }, h("summary", {}, "📜 Steps"), ag.steps), options]
       : [offCard("agent", "🤖", "Agent")]),
     h("details", {}, h("summary", {}, "🧰 More tools"), tools, h("button", { class: "btn", type: "button", onclick: wbResetLayout, title: "Put the two panes back to the standard size and order" }, "🧱 Reset pane layout")));
