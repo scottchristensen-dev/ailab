@@ -94,3 +94,8 @@ def test_catalog_from_hermes_lists():
     assert R.catalog(lambda *a: 1 / 0, "picture") == []
     with pytest.raises(R.RouterError):
         R.catalog(call, "3d")
+
+
+def test_cloud_zero_price_is_unknown():
+    assert R.row({"id": "google/gemini-2.5-flash-image", "usd_per_image": 0.0})["usd"] is None
+    assert R.row({"id": "local/flux2-klein-4b"})["usd"] == 0.0
