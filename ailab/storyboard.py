@@ -35,10 +35,11 @@ def gate(run, key: str, shots, redo: Callable[[int], None]) -> bool:
             return False
         redo_choices = [f"🔁 Remake shot {s['k'] + 1}" for s in shots][:MAX_REDO_CHOICES]
         picture.stage(run, "🎞", f"Storyboard ready — {len(have)} of {len(shots)} pictures. Your tap before any clip is made")
-        q = (f"🎞 Storyboard: {len(have)} picture(s) are in the results. Clips are the slow / paid part — make them from these?"
+        q = (f"🎞 Storyboard: {len(have)} picture(s). Clips are the slow / paid part — make them from these?"
              + ("" if len(have) == len(shots) else f" ({len(shots) - len(have)} shot(s) have no picture and are left out.)"))
         ans = makers.ask(run, f"{key}-board-{rnd}", [{"q": q, "choices": [GO, *redo_choices, STOP], "best": 0,
-                                                      "why": "look at the pictures first — nothing is spent before this"}],
+                                                      "why": "look at the pictures first — nothing is spent before this",
+                                                      "pics": [{"path": s["still"], "label": f"shot {s['k'] + 1}"} for s in have][:MAX_REDO_CHOICES]}],
                          always=True)
         pick = next(iter(ans.values()), GO)
         if pick == STOP:
@@ -63,9 +64,10 @@ def first_frame(run, key: str, make: Callable[[], str]) -> str:
         return rel
     for rnd in range(MAX_ROUNDS):
         picture.stage(run, "🎞", "First frame ready — your tap before the clip is made")
-        ans = makers.ask(run, f"{key}-frame-{rnd}", [{"q": "🎞 The first frame is in the results. Bring it to life?",
+        ans = makers.ask(run, f"{key}-frame-{rnd}", [{"q": "🎞 The first frame — bring it to life?",
                                                       "choices": [GO_ONE, AGAIN, KEEP], "best": 0,
-                                                      "why": "the clip is the slow / paid part — check the picture first"}],
+                                                      "why": "the clip is the slow / paid part — check the picture first",
+                                                      "pics": [{"path": rel, "label": "first frame"}]}],
                          always=True)
         pick = next(iter(ans.values()), GO_ONE)
         if pick in (KEEP, STOP):
