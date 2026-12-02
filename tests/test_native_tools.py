@@ -96,3 +96,16 @@ class Probe(Srv):
         self.assertFalse(d["works"])                                              # the fake lab takes no tool → a clear "no"
         code, d, _ = self.req("/api/agent/toolprobe?provider=openrouter")
         self.assertEqual(code, 400)
+
+
+def test_per_model_switch():
+    from ailab import config
+    class R:                                                                  # just enough of a Run for _act_tool
+        _act_tool = agent.Run._act_tool
+        native_off = False
+        cfg = config.load({})
+    r = R()
+    for prov, model, on in [("claude", "anything", True), ("openrouter", "deepseek/deepseek-v4.1-flash", True),
+                            ("openrouter", "z-ai/glm-5.3", True), ("openrouter", "some/other-model", False), ("ollama", "qwen3.5:9b", False)]:
+        r.provider, r.model = prov, model
+        assert (r._act_tool() is not None) is on, (prov, model)

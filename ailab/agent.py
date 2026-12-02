@@ -57,7 +57,10 @@ ACT_TOOL = {"name": "act", "description": "Your ONE next action, exactly as the 
             "ask, plan, repo, memory, hermes, done …). Put every field of the action in this object.",
             "input_schema": {"type": "object", "properties": {"action": {"type": "string"}}, "required": ["action"],
                              "additionalProperties": True}}
-NATIVE_TOOLS = ("claude",)              # providers that get it by default; cfg "native_tools" overrides (probe others first)
+# a provider ("claude") or one model ("openrouter/<model id>"); cfg "native_tools" overrides. Add a model only after
+# /api/agent/toolprobe says works:true for it. Probed 2026-12-01: these three ✅ (forced tool), Claude 5.5 ✅ (auto).
+NATIVE_TOOLS = ("claude", "openrouter/deepseek/deepseek-v4.1-flash", "openrouter/minimax/minimax-m3.1-flash",
+                "openrouter/z-ai/glm-5.3")
 SYSTEM = """You are the AI Lab agent. You work on ONE small web project folder. Reply with exactly ONE JSON
 object per turn and nothing else. Actions:
 {"action":"list"}
@@ -1167,7 +1170,8 @@ class Run:
         """🛠 U3.4: the forced "act" tool for this run, or None (plain JSON in the reply, as before)."""
         if getattr(self, "native_off", False):
             return None
-        return ACT_TOOL if self.provider in tuple(self.cfg.get("native_tools", NATIVE_TOOLS)) else None
+        on = tuple(self.cfg.get("native_tools", NATIVE_TOOLS))
+        return ACT_TOOL if self.provider in on or f"{self.provider}/{self.model}" in on else None
 
     def _chat(self, msgs: list[dict], n: int, left: float, task: str):
         tool = self._act_tool()
