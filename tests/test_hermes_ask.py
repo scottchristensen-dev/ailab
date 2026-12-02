@@ -56,6 +56,14 @@ class HermesAsk(unittest.TestCase):
         self.assertEqual((code, r["text"], r["strength"], r["brain"]), (200, "cloud answer", "strong", "Grok 4"))
         self.assertEqual(r["tried"], ["Llama 3 (gandalf): unsure"])
 
+    def test_prefer_strong_skips_the_local_model(self):
+        # 2026-12-02 Creator Studio P2b: pressing a page's buttons goes straight to the strong slot (the local one timed out)
+        lab = Lab("Press Download.")
+        with mock.patch.object(brains, "catalog", return_value=SLOTS):
+            code, r = self._app(lab).hermes_ask({"system": "s", "prompt": "make a meme", "prefer": "strong"})
+        self.assertEqual((code, r["strength"]), (200, "strong"))
+        self.assertEqual([c[0] for c in lab.calls], ["openrouter"])
+
     def test_router_flag_off_and_empty_prompt(self):
         code, r = self._app(Lab("x"), router=False).hermes_ask({"prompt": "x"})
         self.assertNotEqual(code, 200)
