@@ -103,6 +103,25 @@ def main() -> int:
     shot("03-gallery")
     layout("gallery open")
 
+    # 🏅🖼 2026-12-02: 👍 a test picture → pressed; tap again clears it; 🏅 art-type ranking fold opens with rows + 🤖 toggle
+    if check("👍/👎 under the pictures", ev("!!document.querySelector('#ms-gal-body .ms-thumbs [data-ms-rate]')")):
+        ev("(()=>{const b=document.querySelector('#ms-gal-body .ms-thumbs [data-ms-rate]'); b.id='ms-up1';"
+           " window.__msf=b.getAttribute('data-ms-rate').split('|')[0]; return 1})()")
+        tap("#ms-up1", 0, "👍 first picture")
+        check("👍 sticks", wait_for("(()=>{const b=document.querySelector('#ms-gal-body [data-ms-rate^=\"'+window.__msf+'|\"]');"
+                                   " return b && b.getAttribute('aria-pressed')==='true'})()", 15))
+        ev("(()=>{const b=document.querySelector('#ms-gal-body [data-ms-rate^=\"'+window.__msf+'|\"]'); b.id='ms-up1'; return 1})()")
+        tap("#ms-up1", 0, "👍 again (clear)")
+        check("tapping again clears it", wait_for("(()=>{const b=document.querySelector('#ms-gal-body [data-ms-rate^=\"'+window.__msf+'|\"]');"
+                                                 " return b && b.getAttribute('aria-pressed')==='false'})()", 15))
+    if check("🏅 picture ranking fold", ev("!!document.querySelector('#ms-picrank > summary')")):
+        ev("document.querySelector('#ms-picrank > summary').id='ms-prsum'")
+        tap("#ms-prsum", 0, "🏅 Picture models by art type")
+        check("ranking rows shown", wait_for("document.getElementById('ms-picrank').open && document.querySelectorAll('#ms-picrank .ms-rank').length>=3", 5))
+        check("🤖 Make-box toggle there", ev("!!document.getElementById('ms-picrank-on')"))
+        layout("picture ranking open")
+        ev("document.getElementById('ms-picrank').open=false")
+
     # 🏅🔼 2026-12-02: ranking + step-up ladder fold — opens, fits, a ranking opens, pin → 📌 shows → ↺ back undoes it
     ev("(()=>{const d=document.getElementById('ms-gal'); if(d) d.open=false; const l=document.querySelector('#ms-lad > summary'); if(l) l.id='ms-ladsum'; return !!l})()")
     if check("🏅 ranking fold is there", ev("!!document.getElementById('ms-ladsum')")):
