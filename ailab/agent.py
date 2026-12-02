@@ -21,6 +21,7 @@ import uuid
 from pathlib import Path
 
 from . import access, config, memory, picture, preview, repos, secretscan, store, creation
+from . import stepup                                   # 🔼 12-02 step-up ladder
 from . import content as artsplit, docrun, video as videomod   # 🎭 🎬 📝 art in every form (2026-11-24)
 from . import batch as batchmod
 from . import mind                        # 🧠 shared Mind M1 (2026-11-27)
@@ -413,11 +414,19 @@ class Run:
         self.shutting_down = False
 
     # ---- public view ----
+    def _step_up_to(self) -> str:
+        """🔼 the model a 'Try a smarter model' tap would switch to ('' = none higher on the ladder)."""
+        try:
+            return stepup.next_model(self.provider, self.model)
+        except Exception:  # noqa: BLE001
+            return ""
+
     def view(self) -> dict:
         return {"id": self.id, "state": self.state, "why": self.why, "task": self.task, "steps": self.steps,
                 "step_cap": self.step_cap, "usd": round(self.usd, 6), "cap_usd": self.cap_usd,
                 "tokens_in": self.tokens_in, "tokens_out": self.tokens_out,
                 "project": self.project["id"], "provider": self.provider, "model": self.model,
+                "climbs": getattr(self, "climb_log", None) or [], "step_up_to": self._step_up_to(),
                 "proved": self.proof_ok(), "changed": bool(self.changed), **self.stuck_info(), "art": art_run(self),
                 "memory_used": self.memory_used, "memory_saved": self.memory_saved,
                 "plan": self.plan_view(), "question": self.question,
@@ -629,6 +638,31 @@ class Run:
         self.state, self.why, self.cap_kind = "running", "", ""
         self.stop_flag.clear()
         self.last_progress = time.time()
+
+    def step_up(self) -> bool:
+        """🔼 Scott tapped 'Try a smarter model'. Running → the next turn uses the stronger model. Ended → the stronger
+        model picks the same conversation up. → True when the caller must start the loop again."""
+        if self.msgs is None:
+            raise ValueError("This run hasn't started talking yet — try again in a moment.")
+        new = stepup.climb(self, "you tapped 🔼 Try a smarter model", by_scott=True)
+        if not new:
+            raise ValueError("No stronger model on this job's ladder yet — Model Scout fills 🔼 step-up / 🏆 top weekly "
+                             "(Settings → 🆕 Model Scout → 🏅 Ranking), or pin one there.")
+        self.bad_row, self.refused_done, self.long_next = 0, 0, False
+        if self.state == "running":
+            return False
+        note = ("Scott tapped 🔼 Try a smarter model: you are a stronger model taking over this run. Read what was done, "
+                "finish the task (or improve it), run a check that exits 0, then say done.")
+        if self.msgs and self.msgs[-1]["role"] == "user":
+            self.msgs[-1]["content"] += "\n" + note
+        else:
+            self.msgs.append({"role": "user", "content": note})
+        if self.state == "capped" and self.cap_kind == "steps":
+            self.step_cap += max(1, int(self.cfg.get("agent_more_steps", 12)))
+        self.state, self.why, self.cap_kind = "running", "", ""
+        self.stop_flag.clear()
+        self.last_progress = time.time()
+        return True
 
     def answer(self, text: str) -> None:
         """Scott answered the on-screen question."""
@@ -1267,6 +1301,9 @@ class Run:
             self.bad_row += 1
             self._record({"action": "bad_reply", "why": "", "result": res, "usd": r.usd})
             msgs.append({"role": "user", "content": "RESULT: " + json.dumps(res)})
+            if self.bad_row >= BAD_ROW_MAX and stepup.climb(self, f"{BAD_ROW_MAX} replies in a row the Lab can't read"):
+                self.bad_row = 0                                      # 🔼 12-02: a stronger model gets the next turn
+                return None, None
             if self.bad_row >= BAD_ROW_MAX:
                 self.state = "failed"
                 self.why = (f"⚠️ This model sent {BAD_ROW_MAX} replies in a row the Lab can't read"
@@ -1323,6 +1360,7 @@ class Run:
                 artsplit.prepare(self)
                 if getattr(self, "split", None) and self.split.get("ok"):
                     self.msgs = msgs = self._start_msgs()
+            self._coding = True
             while True:
                 self._check_stop()
                 a, r = self._replay, None
@@ -1375,6 +1413,14 @@ class Run:
                         msgs.append({"role": "user", "content": "RESULT: " + json.dumps(res, default=str)})
                         continue
                     self.refused_done += 1
+                    if self.refused_done >= 2 and stepup.climb(self, "said done twice with no passing check"):
+                        self.refused_done = 0                        # 🔼 12-02: a stronger model takes over the same work
+                        res = {"error": "Not accepted: no check passed after the last change (step "
+                                        f"{self.changed}). You are a stronger model taking over this run — read what was "
+                                        "done, run a check that exits 0, fix what fails, then say done."}
+                        step["result"] = res
+                        msgs.append({"role": "user", "content": "RESULT: " + json.dumps(res, default=str)})
+                        continue
                     if self.refused_done >= 2:                       # asked twice without a passing check: say so, never ✅
                         self.state = "unproven"
                         self.why = ("⚠️ The model says it finished, but no check passed after its last change. "
@@ -1402,6 +1448,8 @@ class Run:
             self.state, self.why = "failed", guide.explain(e, where=f"run {self.id} · {self.project.get('name', '')}")
         finally:
             self.live = False
+            if getattr(self, "_coding", False) and self.state in ("done", "failed", "unproven"):   # 🏅 Hermes' own record
+                stepup.record(self.model, self.state == "done")
             self.save()
             store.autosave(self.project["id"], self.autosave_field, json.dumps(self.view())[:100_000])
 
@@ -1497,6 +1545,17 @@ class Agents:
                 raise ValueError(BUSY)
             r.more(n)
         threading.Thread(target=r.loop, daemon=True, name=f"agent-{r.id}").start()
+        return r
+
+    def step_up(self, rid: str) -> Run:
+        """🔼 Try a smarter model (Scott, 2026-12-02)."""
+        r = self.get(rid)
+        with self.lock:
+            if r.state != "running" and not art_run(r) and self._build_busy(r.project["id"], but=r.id):
+                raise ValueError(BUSY)
+            again = r.step_up()
+        if again:
+            threading.Thread(target=r.loop, daemon=True, name=f"agent-{r.id}").start()
         return r
 
     def review_fix(self, rid: str) -> Run:

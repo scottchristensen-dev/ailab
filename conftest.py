@@ -14,3 +14,7 @@ _GIT_POINTERS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 _dropped = [k for k in _GIT_POINTERS if os.environ.pop(k, None) is not None]
 if _dropped:
     print(f"conftest: dropped {', '.join(_dropped)} for the test run — tests must not touch a real repo", file=sys.stderr)
+
+# 2026-12-02: runs feed Hermes' model ladder (ailab/stepup.py → ~/hermes-data/modelscout/own.json, climbs.jsonl).
+# Tests must never write Scott's real model record — stepup is off unless a test turns it on itself.
+os.environ["AILAB_NO_LADDER"] = "1"

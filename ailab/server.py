@@ -2349,6 +2349,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(app.agent_more, b)
             if p == "/api/agent/resume":
                 return self._run(app.agent_resume, b)
+            if p == "/api/agent/stepup":                     # 🔼 2026-12-02 Try a smarter model
+                return self._run(lambda: (200, {"ok": True, "run": app.agents.step_up(str(b.get("id") or "")).view()}))
             if p == "/api/agent/answer":
                 return self._run(app.agent_answer, b)
             if p == "/api/agent/stop":
