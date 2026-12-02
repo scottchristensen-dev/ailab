@@ -14,6 +14,11 @@ def _ld():
     import os  # noqa: PLC0415
     if os.environ.get("AILAB_NO_LADDER"):                     # the test suite (conftest) — never Scott's real record
         return None
+    import sys  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+    hp = os.environ.get("HERMES_DIR") or str(Path.home() / "hermes")   # the Lab service has no ~/hermes on its path (12-02 live)
+    if Path(hp, "forge").is_dir() and hp not in sys.path:
+        sys.path.insert(0, hp)
     try:
         from forge.modelscout import ladder as LD  # noqa: PLC0415
         return LD
