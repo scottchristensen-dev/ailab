@@ -49,7 +49,12 @@
       chip = document.createElement('button'); chip.id = 'hdb-chip'; chip.type = 'button';
       chip.setAttribute('data-do', 'ui.desk_buddy'); chip.setAttribute('data-ui', 'desk-buddy-chip');
       chip.setAttribute('aria-label', 'Make a desk buddy from this'); chip.innerHTML = '🎭 <span>Desk buddy</span>';
-      chip.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (cur) offer(cur.currentSrc || cur.src, cur.tagName === 'VIDEO' ? 'video' : 'picture'); });
+      chip.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation(); if (!cur) return;
+        var el = cur, t = target(el);
+        if (t.kind) { offer(t.src, t.kind, t.preview); return; }
+        kindOf(t.src).then(function (k) { offer(t.src, k, t.preview); });   // a tile's full file: video or picture?
+      });
       chip.addEventListener('pointerenter', function () { clearTimeout(hideT); });
       chip.addEventListener('pointerleave', soon);
       document.body.appendChild(chip);
@@ -62,6 +67,30 @@
     clearTimeout(hideT);
   }
   function hide() { if (chip) chip.style.display = 'none'; cur = null; }
+
+  /* 2026-12-02 live: a Web Harvest video tile is a small preview picture (…file?id=…&thumb=1) — the chip made a still
+     from the 19 KB thumbnail. Now: a page can name the real file (data-buddy-src / data-buddy-kind on the element or a
+     parent), else a ?thumb= address is swapped for the full file and its type asked from the server. */
+  function target(el) {
+    var src = el.currentSrc || el.src || '', box = el.closest && el.closest('[data-buddy-src]');
+    if (box) return { src: box.getAttribute('data-buddy-src'), kind: box.getAttribute('data-buddy-kind') || '', preview: src };
+    if (el.tagName === 'VIDEO') return { src: src, kind: 'video', preview: src };
+    try {
+      var u = new URL(src, location.href);
+      if (u.searchParams.has('thumb') || u.searchParams.has('thumbnail')) {
+        u.searchParams.delete('thumb'); u.searchParams.delete('thumbnail');
+        return { src: u.href, kind: '', preview: src };
+      }
+    } catch (e) {}
+    return { src: src, kind: 'picture', preview: src };
+  }
+  function kindOf(src) {
+    return fetch(src, { method: 'GET', headers: { Range: 'bytes=0-0' }, credentials: 'same-origin' }).then(function (r) {
+      var ct = r.headers.get('content-type') || '';
+      try { r.body && r.body.cancel && r.body.cancel(); } catch (e) {}
+      return /^video\//.test(ct) ? 'video' : 'picture';
+    }).catch(function () { return 'picture'; });
+  }
   function soon(ms) { clearTimeout(hideT); hideT = setTimeout(hide, typeof ms === 'number' ? ms : 700); }
 
   document.addEventListener('pointerover', function (e) {
@@ -95,8 +124,9 @@
   }
   function studioUrl(q) { return (REMOTE ? BASE : '') + '/studio/media?tool=buddy&' + q; }
 
-  function offer(src, kind) {
+  function offer(src, kind, preview) {
     if (!src) return;
+    preview = preview || src;
     css(); hide();
     if (!sheet) {
       sheet = document.createElement('dialog'); sheet.id = 'hdb-sheet'; sheet.setAttribute('closedby', 'any'); sheet.setAttribute('aria-labelledby', 'hdb-t');
@@ -108,7 +138,8 @@
     }
     var pic = kind !== 'video';
     sheet.innerHTML = '<h2 id="hdb-t">🎭 Desk buddy</h2>' +
-      (pic ? '<img alt="" src="' + src.replace(/"/g, '&quot;') + '">' : '<video muted autoplay loop playsinline src="' + src.replace(/"/g, '&quot;') + '"></video>') +
+      (pic || preview !== src ? '<img alt="" src="' + preview.replace(/"/g, '&quot;') + '">' : '<video muted autoplay loop playsinline src="' + src.replace(/"/g, '&quot;') + '"></video>') +
+      (pic ? '' : '<p style="margin:0 0 6px">🎬 <b>Video</b> — the character acts out the clip itself (up to 60 s).</p>') +
       '<p style="margin:0">A looping, see-through character for your screen.</p>' +
       (pic ? '<label for="hdb-w">What should it do? (empty = a still buddy)</label><textarea id="hdb-w" rows="2" maxlength="600" placeholder="e.g. munches the carrot, then tips his hat and takes it off"></textarea>' +
              '<label for="hdb-p">Things it holds or wears (comma)</label><input id="hdb-p" placeholder="e.g. carrot, hat, shirt">' : '') +
@@ -137,5 +168,5 @@
     sheet.showModal();
   }
 
-  window.HermesBuddy = { offer: offer };
+  window.HermesBuddy = { offer: offer, target: target };
 })();
