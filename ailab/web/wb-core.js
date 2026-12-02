@@ -597,7 +597,7 @@ function settingsView() {
         inp, h("div", { class: "acts" }, save, test, rm), msg));
     });
   });
-  return [box, pictureRouteBox(), videoPathsBox()];
+  return [box, pictureRouteBox(), videoPathsBox(), proofBox()];
 }
 /* 🏠 Picture route (local pictures M3, 2026-11-24, Scott 1): local-first (gandalf's card, $0) or Venice-first.
    Saved in <lab home>/picture_route.json; a picture_first line in the config file overrides it (shown here). */
@@ -634,6 +634,29 @@ function pictureRouteBox() {
 /* 🛤 Video paths (2026-11-24, Scott: "plan for other paths … so as future methods are found they can be added as a
    switch/toggle"): every way the Lab can make a video, each switched on/off, one ⭐ default. New paths show up here
    by themselves (added in <lab home>/video_paths.json or in code). */
+/* 🧪 U6 (2026-12-01): the weekly proof — six small jobs, one per lane, every week; this week vs last, ▶ Run now. */
+function proofBox() {
+  const box = h("section", { class: "keys", "aria-label": "Weekly proof" }, h("h3", {}, "🧪 Weekly proof"),
+    h("p", { class: "note" }, "Six small jobs — one per kind of work — run by themselves each week, so you hear about a break before you need it."));
+  const body = h("div", {}, h("p", { class: "note" }, "⏳")), note = h("span", { class: "note", role: "status" });
+  const mark = v => v === true ? "✅" : v === false ? "❌" : v === null ? "⏭" : "·";
+  const paint = r => {
+    if (!r.ok) { body.replaceChildren(h("p", {}, "⚠️ " + (r.message || "Couldn't load the weekly proof"))); return; }
+    const s = r.settings || {};
+    body.replaceChildren(
+      h("p", { class: "st" }, `${s.on ? "On" : "Off"} · ${String(s.day || "sun").toUpperCase()} ${s.hour ?? 3}:00 · cap $${(s.cap_usd ?? 0.5).toFixed(2)} a week · ${r.week ? "latest " + r.week + " ($" + (r.usd_week ?? 0) + ")" : "not run yet"}`),
+      (r.regressions || []).length ? h("p", { class: "note", style: "color:var(--accent)" }, "✋ Broke since last week: " + r.regressions.map(x => `${x.label} — ${x.why}`).join(" · ")) : "",
+      h("ul", { style: "list-style:none;padding:0;margin:4px 0" }, ...(r.table || []).map(t => h("li", { style: "padding:6px 0;border-bottom:1px solid var(--line)" },
+        h("b", {}, `${t.icon} ${t.label} `), h("span", { title: "last 8 weeks" }, (t.last8 || []).map(mark).join(" ")), " ",
+        h("span", { class: "note" }, t.now ? `${mark(t.now.ok)} ${t.now.why} · ${t.now.secs}s · $${t.now.usd}` : "not run")))),
+      h("div", { class: "acts" }, h("button", { class: "btn pri", type: "button", disabled: r.running,
+        onclick: async () => { const x = await api("/api/proof/run", {}); note.textContent = x.ok ? "🧪 Running — one job after another, about 15–30 minutes. Come back later." : `${x.icon || "⚠️"} ${x.message || "Didn't start."}`; } },
+        r.running ? "⏳ Running…" : "▶ Run now"), note));
+  };
+  box.append(body);
+  api("/api/proof").then(paint);
+  return box;
+}
 /* ☁️ U5.3 (2026-12-01): rented-GPU readiness under its path — which host has a key, both caps, and the Hermes 🔑 Keys
    row (sign-up button, steps, key page link, ✔ Test key) one tap away. The Lab never sees the key. */
 function rentBox() {

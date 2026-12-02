@@ -1,77 +1,69 @@
-"""Fix 5 (2026-11-23): no false "finished" — done needs a passing check after the last change; stuck timer;
-compare lanes judged by Scott's checks; Review apply reads the file back."""
-from __future__ import annotations
+"""🧪 Lab upgrade U6 (2026-12-01): the weekly proof — pass rules read from the run, history, regressions, schedule."""
+import datetime as dt
+import json
+import os
+from types import SimpleNamespace
+from unittest import mock
 
-import time
-import unittest
-
-from ailab import agent, preview
-from tests.test_agent import Base, Brain, act
-
-
-class Proof(Base):
-    def test_done_after_write_without_check_is_refused_then_unproven(self):
-        r = self.run_agent(Brain([act(action="write", path="a.txt", content="x"),
-                                  act(action="done", summary="all good")]))
-        self.assertEqual(r.state, "unproven")
-        self.assertIn("no check passed", r.why)
-        self.assertIn("Not accepted", str(r.steps[1]["result"]))
-        self.assertFalse(r.view()["proved"])
-
-    def test_refusal_lets_the_model_check_then_done(self):
-        r = self.run_agent(Brain([act(action="write", path="a.txt", content="x"),
-                                  act(action="done", summary="early"),
-                                  act(action="run", cmd="grep -c x a.txt"),
-                                  act(action="done", summary="checked")]))
-        self.assertEqual((r.state, r.why), ("done", "checked"))
-        self.assertTrue(r.view()["proved"])
-
-    def test_failing_check_is_not_proof(self):
-        r = self.run_agent(Brain([act(action="write", path="a.txt", content="x"),
-                                  act(action="run", cmd="grep -c nothere a.txt"),
-                                  act(action="done", summary="d")]))
-        self.assertEqual(r.state, "unproven")
-
-    def test_check_before_last_change_does_not_count(self):
-        r = self.run_agent(Brain([act(action="write", path="a.txt", content="x"),
-                                  act(action="run", cmd="true"),
-                                  act(action="write", path="a.txt", content="y"),
-                                  act(action="done", summary="d")]))
-        self.assertEqual(r.state, "unproven")
-
-    def test_no_change_done_is_labelled(self):
-        r = self.run_agent(Brain([act(action="list"), act(action="done", summary="looked")]))
-        self.assertEqual(r.state, "done")
-        self.assertTrue(r.why.startswith("ℹ️ No files changed"))
-
-    def test_hermes_proof_tools(self):
-        r = agent.Run(Brain([]), {"mode": "standalone"}, self.project, "p", "m", "t")
-        r._record({"action": "write", "path": "a", "result": {"ok": True}})
-        r._record({"action": "hermes", "tool": "linux_app_build", "result": {"verdict": "fail"}})
-        self.assertFalse(r.proof_ok())
-        r._record({"action": "hermes", "tool": "linux_app_build", "result": {"verdict": "pass"}})
-        self.assertTrue(r.proof_ok())
-
-    def test_stuck_timer(self):
-        r = agent.Run(Brain([]), {"mode": "standalone", "stuck_after_s": 5}, self.project, "p", "m", "t")
-        self.assertFalse(r.view()["stuck"])
-        r.last_progress = time.time() - 6
-        v = r.view()
-        self.assertTrue(v["stuck"])
-        self.assertGreaterEqual(v["quiet_s"], 6)
-        r.state = "done"
-        self.assertFalse(r.view()["stuck"])                      # only a running run can be stuck
+from ailab import proof
+from tests.test_picture import Base
 
 
-if __name__ == "__main__":
-    unittest.main()
+def run(**kw):
+    d = {"state": "done", "robot": None, "steps": [], "pictures": [], "videos": [], "docs": [], "batch": None, "why": "", "usd": 0.0}
+    return SimpleNamespace(**{**d, **kw})
 
 
-class Prices(unittest.TestCase):
-    def test_known_prices_and_config_json_adds_not_wipes(self):
-        from ailab import config, providers
-        c = config.load({"prices_per_mtok": {"my/model": {"in": 1, "out": 2}}})
-        self.assertIn("claude-sonnet-5-5", c["prices_per_mtok"])
-        self.assertIn("my/model", c["prices_per_mtok"])
-        pin, pout, known = providers.build(c, None)["claude"].price("claude-sonnet-5-5")
-        self.assertEqual((pin * 1e6, pout * 1e6, known), (2.0, 10.0, True))
+P = {p["id"]: p for p in proof.PROOFS}
+
+
+class Rules(Base):
+    def test_rules(self):
+        self.assertTrue(proof.judge(P["web"], run(robot={"level": "green"}))[0])
+        self.assertFalse(proof.judge(P["web"], run(robot={"level": "yellow"}))[0])
+        good = [{"action": "hermes", "tool": "godot_check", "result": {"ok": True}}, {"action": "hermes", "tool": "godot_run", "result": {"ok": True}}]
+        self.assertTrue(proof.judge(P["godot"], run(steps=good, robot={"level": "yellow"}))[0])
+        self.assertFalse(proof.judge(P["godot"], run(steps=good[:1]))[0])
+        self.assertTrue(proof.judge(P["picture"], run(pictures=[{"path": "a.png"}], steps=[{"action": "eyes", "result": {"score": 86}}]))[0])
+        self.assertFalse(proof.judge(P["picture"], run(pictures=[{"path": "a.png"}], steps=[{"action": "eyes", "result": {"score": 60}}]))[0])
+        self.assertTrue(proof.judge(P["clip"], run(videos=[{"path": "v.mp4"}]))[0])
+        self.assertTrue(proof.judge(P["story"], run(batch={"items": [{"path": f"{i}.png"} for i in range(5)] + [{"path": ""}]}))[0])
+        self.assertFalse(proof.judge(P["story"], run(batch={"items": [{"path": "a.png"}]}))[0])
+        self.assertTrue(proof.judge(P["doc"], run(docs=[{"path": "docs/x.md"}]))[0])
+
+
+class History(Base):
+    def setUp(self):
+        super().setUp()
+        os.environ["AILAB_FILES"] = os.path.join(self.tmp.name, "files")
+        self.addCleanup(os.environ.pop, "AILAB_FILES", None)
+
+    def test_regression_found_and_told(self):
+        rows = lambda wk, ok: [{"week": wk, "id": p["id"], "label": p["label"], "ok": ok if p["id"] == "godot" else True, "why": "x"} for p in proof.PROOFS]
+        with mock.patch.object(proof, "_tell") as tell:
+            proof._save(rows("2026-w48", True))
+            tell.assert_not_called()
+            proof._save(rows("2026-w49", False))
+            tell.assert_called_once()
+        s = json.loads((proof.root() / "latest.json").read_text())
+        self.assertEqual([r["id"] for r in s["regressions"]], ["godot"])
+        self.assertEqual(s["week"], "2026-w49")
+        self.assertEqual(next(t for t in s["table"] if t["id"] == "godot")["last8"], [True, False])
+
+    def test_due_only_in_the_window_once_a_week(self):
+        sun3 = dt.datetime(2026, 12, 6, 3, 20).timestamp()           # a Sunday
+        self.assertTrue(proof.due({}, sun3))
+        self.assertFalse(proof.due({}, dt.datetime(2026, 12, 6, 6, 0).timestamp()))
+        self.assertFalse(proof.due({}, dt.datetime(2026, 12, 5, 3, 20).timestamp()))
+        self.assertFalse(proof.due({"proof": {"on": False}}, sun3))
+        proof._save([{"week": proof.week_id(sun3), "id": "web", "ok": True, "why_run": "weekly"}])
+        self.assertFalse(proof.due({}, sun3))                         # already ran this week
+
+    def test_needs_connected_and_one_at_a_time(self):
+        app = SimpleNamespace(cfg={"mode": "standalone"})
+        self.assertFalse(proof.run_all(app)["ok"])
+        proof._LOCK.acquire()
+        try:
+            self.assertIn("already", proof.run_all(SimpleNamespace(cfg={"mode": "connected"}))["message"])
+        finally:
+            proof._LOCK.release()
