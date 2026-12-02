@@ -41,11 +41,33 @@ systemctl --user restart ailab                # storyboard, recipes, ☁️ path
 python3 ~/hermes/scripts/wt.py drop hermes rentkeys
 python3 ~/hermes/scripts/wt.py drop ailab u5
 python3 ~/hermes/scripts/wt.py drop ailab u5hand
+systemctl --user restart hermes-mcp           # 🎙 narrate is back (b3dceaf2e)
+systemctl --user restart hermes-dashboard     # TensorDock sign-up button
+systemctl --user restart ailab                # first-frame wording, Keys link
+python3 ~/hermes/scripts/wt.py drop ailab u5fix
+python3 ~/hermes/scripts/wt.py drop ailab u5live
+python3 ~/hermes/scripts/wt.py drop hermes signup
+python3 ~/hermes/scripts/wt.py drop hermes narrate
 ```
 
+## U5.4 live (18:35–18:55, after Scott's restarts)
+- **🔑 Keys** (Hermes :8780, `#key-tensordock`): row opens, ○ no key, ✍ Sign up, 4 steps, key page link, docs note. ✔ Test key
+  shows once a key is saved (not seen — no key yet). Sign-up button now dashboard.tensordock.com (hermes `c51e6e30a`; /register
+  was unchecked). Lab `/api/rent_status` live: both hosts ○, $0.37 of $10 today, $0 of $50.
+- **🎞 One clip** (project `u5-media-proof`, form picks via `clip:{…}` + ask_first): no length/shape/start questions; first-frame
+  card came up; ✅ → 🏠 Wan 2.2 5B clip, 5 s, **531 s, $0**, 👁 100%. (First frame was Venice lustify $0.01 — the existing picture route.)
+- **📖 ⚡ Short** (🆓 clips): 6 shots → **board card** (✅ · 🔁 shot 1–6 · 🖼) → 🔁 shot 1 (it showed a basket of extra puppies) →
+  remade locally $0, 👁 100% → board again → ✅ → 18 s film, $0.022 total.
+- **🧾 recipe in the UI**: 🎞 One clip form → 8 s · Wide · 🏠 5B → 💾 "Wide 8s local" → changed the form → tapped the chip → all three back.
+- Fixes from the run: ailab `849f28e` (first-frame card says 🖼 Keep the picture only; ☁️ Keys link falls back to Hermes on
+  :8780 when `hermes_url` is empty — it was, so the box showed text instead of a button).
+- **Found + fixed, older bug:** every 📖 Story film was silent — Voice profile V2 (`56b24bc36`) rewrote `mcp_voice.py` and dropped
+  `t_narrate`. Restored (hermes `b3dceaf2e`); test_mcp_voice 3/3 (was one of the "voice" fails on master). **Needs hermes-mcp restart.**
+- Slow spot (not a bug): the Story's 👁 checks waited ~4 min while the 🏠 clip held the 6 GB card — run media one at a time.
+- **Argus touch test of the forms still owed.**
+
 ## Left
-- **U5.4 live proof** (after the restarts): 🎞 One clip form → first frame tap → 🏠 clip; 📖 ⚡ Short → board tap → 🆓 clips → film;
-  💾 save a recipe and refill; ⚙️ Video paths ☁️ box + Hermes #key-tensordock row; Argus touch test.
+- Argus touch test (🎞 One clip form, board card, recipe chips) · a Story with narration after the hermes-mcp restart.
 - Then U6 weekly proof prompts.
 
 ```craft
