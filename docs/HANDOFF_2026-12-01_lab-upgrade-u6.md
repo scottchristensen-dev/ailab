@@ -30,11 +30,21 @@ first · 🆓 clip only (no 🏠 AI clip).
 
 ## Scott, on gandalf (one line, phone-safe)
 ```owed
-systemctl --user restart ailab; for w in "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab; for w in "ailab u6fix" "ailab u6fix2" "ailab u6fix3" "ailab u6live" "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
+## U6.5 live (19:15–19:40) — 6 of 6 pass
+- First ▶ Run now (Settings button, real click): 🌐 web ✅ robot green 98 s $0.021 · 🖼 picture ✅ 👁 100 % 55 s · 🎞 clip ✅ 2 s $0 ·
+  📖 story ✅ 6/6 stills 314 s $0.0015 · 📝 doc ✅ 4 s · 🎮 Godot ❌ capped at 24 steps before any check. Week total $0.037.
+- Fixes: ailab `66d119a` (Godot proof = exact steps + 30 steps; a failure keeps its last 6 steps → "what happened" on the
+  scorecard; ↻ re-runs one proof) · `49d851e` (every run gets a clean project `proof-<week>-<day>-<hhmm>` — the re-run had
+  inherited the first run's half-edited game/main.gd with a parse error) · `79d1920` (☁️ rented box sat as its own grid column
+  and squeezed the Video paths row to one letter wide; doubled "No rental key yet" text).
+- ↻ Godot after the restart: ✅ godot check + run ok, 66 s, $0.0046 (project proof-2026-w49-tue-1937).
+- A hand-started Lab run on the broken file fixed the missing `start_btn` itself, then godot_check + godot_run ok — the lane works on messy files too.
+
 ## Left
-- **U6.5 live**: ⚙️ Settings → 🧪 Weekly proof → ▶ Run now; check all six rows and the scorecard; Argus look at the box.
+- Argus look at the 🧪 box · first scheduled run Sunday 2026-12-06 3 am (check the scorecard Monday).
 - U6.4 Model Scout hook. Then the Lab upgrade U0–U6 is complete.
 
 ```craft
