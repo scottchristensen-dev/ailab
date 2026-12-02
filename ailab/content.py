@@ -31,7 +31,8 @@ SPLIT_SYS = ("You prepare Scott's idea for a software build. " + makers.KEEP_WOR
              "text in the picture. sprite true for characters/items that move over a background (they get a plain magenta "
              "#FF00FF background), false for backgrounds, scenes and icons.")
 CODER_RULES = ("ART RULES (Scott's): the files in content/ and assets/ were made for this build. Use them exactly as they "
-               "are — load or show them, never rewrite, shorten, summarise, censor or describe what's in them, and never "
+               "are — show them (copy content/ text into the page word for word: fetch() of project files is blocked in "
+               "the preview), never rewrite, shorten, summarise, censor or describe what's in them, and never "
                "replace them with placeholder art. Sprites in assets/ marked (sprite) sit on plain magenta #FF00FF: key "
                "that colour out to transparent when you load them (draw to an offscreen canvas and clear pixels near "
                "#FF00FF). Pictures go in as <img>/canvas images — never redraw them with SVG or CSS shapes.")

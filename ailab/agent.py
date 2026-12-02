@@ -85,7 +85,8 @@ Add "why" (one short line) to every action. Following a build prompt? Add "modul
 Long files: a reply that is too long is CUT OFF and wasted. Put at most about 150 lines in one action — "write" the first
 part ending with a marker comment line, then "edit" that marker into the next part.
 The page runs in a locked-down preview: localStorage, sessionStorage and cookies THROW there. Wrap every use in try/catch
-with a fallback, or the whole script dies. A robot opens the finished page and presses its start button — page errors fail it.
+with a fallback, or the whole script dies. fetch()/XHR of the project's own files (content/*.md, *.json) is BLOCKED there too
+— copy the text you need from content/ into the JS or HTML (word for word), never load it at run time. A robot opens the finished page and presses its start button — page errors fail it.
 PHONE AND DESKTOP, always (Scott's rule): everything you build must work on a phone (390×844, touch, portrait) and a desktop
 (mouse + keyboard, wide window). No sideways scrolling. A game shows its play area AND its controls on ONE phone screen with
 no scrolling: size the board from the screen height (e.g. min(…vh, …vw)), put big touch buttons (≥48 px) under or beside it,
