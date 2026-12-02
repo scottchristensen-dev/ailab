@@ -83,7 +83,7 @@ class ModelCheck(History):
         with mock.patch("ailab.agent.Run", side_effect=run_cls), mock.patch.object(proof.store, "ensure", return_value={"id": "p"}):
             r = proof.run_all(app, "model check", ["web"], "openrouter", "new/model-x")
         self.assertTrue(r["passed"])
-        self.assertEqual(made, [("openrouter", "new/model-x", None)])
+        self.assertEqual(made, [("openrouter", "new/model-x", 30)])
         self.assertFalse((proof.root() / "history.jsonl").exists())        # the weekly scorecard is untouched
         self.assertTrue((proof.root() / "model_checks.jsonl").is_file())
 
