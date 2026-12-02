@@ -2270,6 +2270,15 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, LIVE_POST[p]), b)
             if p == "/api/agent/start":
                 return self._run(app.agent_start, b)
+            if p == "/api/proof/check":                    # 🧪 U6.4: Model Scout tries a candidate model (waits — minutes)
+                from . import proof                        # noqa: PLC0415
+                if not str(b.get("model") or "").strip():
+                    return self._send(400, {"ok": False, "code": "bad_args", "message": "model is required", "icon": "🧪"})
+                ids = [str(x) for x in (b.get("only") or []) if str(x) in {q["id"] for q in proof.PROOFS}] or ["web"]
+                if not proof._LOCK.acquire(timeout=1800):              # a weekly run is going: wait for it, then try
+                    return self._send(409, {"ok": False, "code": "busy", "message": "A proof run is still going.", "icon": "🧪"})
+                proof._LOCK.release()
+                return self._run(lambda: (200, proof.run_all(app, f"model check", ids, str(b.get("provider") or ""), str(b["model"]))))
             if p == "/api/proof/run":                      # 🧪 U6: run the set now (in the background)
                 from . import proof                        # noqa: PLC0415
                 if proof._LOCK.locked():
