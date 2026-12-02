@@ -31,7 +31,8 @@ class Claude(Provider):
             body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
         if tool:                                                  # 🛠 U3.4 forced tool
             body["tools"] = [{"name": tool["name"], "description": tool.get("description", ""), "input_schema": tool["input_schema"]}]
-            body["tool_choice"] = {"type": "tool", "name": tool["name"]}
+            body["tool_choice"] = {"type": "auto"}              # 5.5 models 400 on a forced choice (2026-12-01 live)
+            body.setdefault("system", []).append({"type": "text", "text": f"Answer by calling the {tool['name']} tool once."})
         r = self.t("POST", f"{self.base_url}/messages", self._headers(key), body)
         u = r.get("usage") or {}
         ti, to = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
