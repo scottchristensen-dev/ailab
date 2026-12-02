@@ -119,8 +119,10 @@ def judge(p: dict, run) -> tuple[bool, str]:
     return False, "unknown rule"
 
 
-def run_all(app, why: str = "by hand", only: list[str] | None = None) -> dict:
-    """The whole set, one job after another (no GPU fights). Returns this week's rows."""
+def run_all(app, why: str = "by hand", only: list[str] | None = None, provider: str = "", model: str = "") -> dict:
+    """The whole set, one job after another (no GPU fights). Returns this week's rows.
+    provider/model (U6.4 Model Scout): try a candidate model instead — rows go to model_checks.jsonl, never into the
+    weekly scorecard, and nothing is told (Model Scout decides from the answer)."""
     from . import agent                                              # noqa: PLC0415
     if not _LOCK.acquire(blocking=False):
         return {"ok": False, "message": "A proof run is already going."}
@@ -132,8 +134,11 @@ def run_all(app, why: str = "by hand", only: list[str] | None = None) -> dict:
         # a clean project every run (live 2026-12-01: a re-run inherited the first run's half-edited game/main.gd and
         # spent its steps on that file's parse error instead of the proof)
         stamp = time.strftime("%a-%H%M").lower()
-        pid = f"proof-{wk}-{stamp}"
-        project = store.ensure(pid, f"🧪 Weekly proof {wk} {stamp}")
+        trial = bool(model)
+        if trial:
+            s = {**s, "provider": provider or s["provider"], "model": model}
+        pid = f"proof-{wk}-{'model-' if trial else ''}{stamp}"
+        project = store.ensure(pid, f"🧪 {'Model check' if trial else 'Weekly proof'} {wk} {stamp}")
         left, rows = float(s["cap_usd"]), []
         for p in PROOFS:
             if only and p["id"] not in only:
@@ -165,6 +170,12 @@ def run_all(app, why: str = "by hand", only: list[str] | None = None) -> dict:
             except Exception as e:                                       # noqa: BLE001 — one broken lane never stops the rest
                 rows.append({**row, "ok": False, "why": f"crashed: {type(e).__name__}: {str(e)[:160]}", "usd": 0.0,
                              "secs": int(time.time() - t0)})
+        if trial:
+            with open(root() / "model_checks.jsonl", "a") as fh:
+                for r in rows:
+                    fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+            return {"ok": True, "week": wk, "rows": rows, "model": f"{s['provider']}/{s['model']}",
+                    "passed": all(r.get("ok") is True for r in rows)}
         _save(rows)
         return {"ok": True, "week": wk, "rows": rows, **summary()}
     finally:

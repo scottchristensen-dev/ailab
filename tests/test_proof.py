@@ -67,3 +67,22 @@ class History(Base):
             self.assertIn("already", proof.run_all(SimpleNamespace(cfg={"mode": "connected"}))["message"])
         finally:
             proof._LOCK.release()
+
+
+class ModelCheck(History):
+    def test_trial_rows_stay_out_of_the_scorecard(self):
+        import types
+        fake = types.SimpleNamespace(state="done", robot={"level": "green"}, steps=[], pictures=[], videos=[], docs=[],
+                                     batch=None, why="", usd=0.01, id="r1")
+        fake.loop = lambda: None
+        made = []
+        def run_cls(*a, **k):
+            made.append((a[3], a[4], k.get("step_cap")))
+            return fake
+        app = types.SimpleNamespace(cfg={"mode": "connected"}, lab=None, _play_test=None)
+        with mock.patch("ailab.agent.Run", side_effect=run_cls), mock.patch.object(proof.store, "ensure", return_value={"id": "p"}):
+            r = proof.run_all(app, "model check", ["web"], "openrouter", "new/model-x")
+        self.assertTrue(r["passed"])
+        self.assertEqual(made, [("openrouter", "new/model-x", None)])
+        self.assertFalse((proof.root() / "history.jsonl").exists())        # the weekly scorecard is untouched
+        self.assertTrue((proof.root() / "model_checks.jsonl").is_file())
