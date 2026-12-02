@@ -39,13 +39,20 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u2.md`. Scott approved the U3 out
   Rig note: the touch helper takes ~4 s per tap (screen dump), longer than the 5 s arm window — send the 2nd tap straight to the same spot.
 - Scratch restored to its state after the test build.
 
+## After the hermes-mcp restart (16:45)
+- Toolprobe: claude-sonnet-5-5 ✅ · claude-opus-5-5 ✅ (auto choice, ~$0.0025, ~1.1 s).
+- Real Claude build (sonnet-5-5, Scratch footer text): ✅ done, 4 steps, $0.09, ⏪ on the edit, second look clear; 2 of 4 replies
+  came as tool calls (auto lets Claude answer in text too — parse_action reads both).
+- Scott "1+2": native tools now per model (`db4b564`): `NATIVE_TOOLS` = claude + openrouter/deepseek/deepseek-v4.1-flash,
+  openrouter/minimax/minimax-m3.1-flash, openrouter/z-ai/glm-5.3. Add a model only after toolprobe says works:true. **Needs the Lab restart.**
+
 ## UNVERIFIED
 - ⭐ Fix these / ✓ Accept anyway on a real gap (no real build produced one; unit-tested).
-- Claude through the forced-tool path after the `hermes-mcp` restart — re-run the probe: `/api/agent/toolprobe?provider=claude&model=claude-sonnet-5-5`.
+- An OpenRouter build through the tool path (after the Lab restart).
 
 ## Scott, on gandalf
 ```owed
-bash ~/hermes/scripts/safe_restart.sh hermes-mcp
+bash ~/hermes/scripts/safe_restart.sh ailab
 python3 ~/hermes/scripts/wt.py drop ailab u3
 python3 ~/hermes/scripts/wt.py drop ailab u3b
 python3 ~/hermes/scripts/wt.py drop ailab u3c
@@ -56,6 +63,8 @@ python3 ~/hermes/scripts/wt.py drop hermes llmtool2
 python3 ~/hermes/scripts/wt.py drop ailab u3d
 python3 ~/hermes/scripts/wt.py drop ailab u3e
 python3 ~/hermes/scripts/wt.py drop ailab u3live
+python3 ~/hermes/scripts/wt.py drop ailab native3
+python3 ~/hermes/scripts/wt.py drop ailab u3fin
 ```
 
 ## Left
