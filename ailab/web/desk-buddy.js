@@ -112,6 +112,7 @@
       '<p style="margin:0">A looping, see-through character for your screen.</p>' +
       (pic ? '<label for="hdb-w">What should it do? (empty = a still buddy)</label><textarea id="hdb-w" rows="2" maxlength="600" placeholder="e.g. munches the carrot, then tips his hat and takes it off"></textarea>' +
              '<label for="hdb-p">Things it holds or wears (comma)</label><input id="hdb-p" placeholder="e.g. carrot, hat, shirt">' : '') +
+      '<label for="hdb-c">Characters, if more than one (comma — they interact)</label><input id="hdb-c" placeholder="e.g. Rabbit, Duck, Hunter">' +
       '<div class="row"><button type="button" class="go" data-do="ui.desk_buddy_quick" data-k="quick">⚡ Quick make</button>' +
       '<button type="button" data-do="ui.desk_buddy_edit" data-k="edit">✋ Pick + edit</button>' +
       '<button type="button" data-do="ui.desk_buddy_close" data-k="close">Close</button></div><div class="msg" role="status"></div>';
@@ -121,12 +122,13 @@
       if (k === 'close') { sheet.close(); return; }
       var words = pic ? sheet.querySelector('#hdb-w').value.trim() : '';
       var props = pic ? sheet.querySelector('#hdb-p').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
-      if (REMOTE) { open(studioUrl('src=' + encodeURIComponent(new URL(src, location.href).href) + (k === 'quick' ? '&quick=1&prompt=' + encodeURIComponent(words) + '&props=' + encodeURIComponent(props.join(',')) : '')), '_blank'); sheet.close(); return; }
+      var cast = sheet.querySelector('#hdb-c').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (REMOTE) { open(studioUrl('src=' + encodeURIComponent(new URL(src, location.href).href) + (k === 'quick' ? '&quick=1&prompt=' + encodeURIComponent(words) + '&props=' + encodeURIComponent(props.join(',')) + '&cast=' + encodeURIComponent(cast.join(',')) : '')), '_blank'); sheet.close(); return; }
       msg.textContent = '⏳ Sending…';
       importIt(src, kind).then(function (j) {
         var id = j.buddy.id;
         if (k === 'edit') { (window.top || window).location.href = studioUrl('buddy=' + id); return; }
-        var body = { id: id, prompt: words, props: props.map(function (n) { return { name: n }; }), desk: { on: true } };
+        var body = { id: id, prompt: words, cast: cast, props: props.map(function (n) { return { name: n }; }), desk: { on: true } };
         return api('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
           .then(function () { return api('make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) }); })
           .then(function () { msg.innerHTML = '✅ Making it now — it goes on your desk when done. <a href="' + studioUrl('buddy=' + id) + '" target="_top" style="color:#c9a35a">Watch it</a>'; });
