@@ -30,7 +30,7 @@ first · 🆓 clip only (no 🏠 AI clip).
 
 ## Scott, on gandalf (one line, phone-safe)
 ```owed
-systemctl --user restart ailab hermes-dashboard; for w in "ailab u64" "ailab u64hand" "hermes scoutproof" "ailab u6fix" "ailab u6fix2" "ailab u6fix3" "ailab u6live" "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab hermes-dashboard; for w in "ailab u64fix" "ailab u64fix2" "ailab u64h2" "ailab u6done" "ailab u64" "ailab u64hand" "hermes scoutproof" "ailab u6fix" "ailab u6fix2" "ailab u6fix3" "ailab u6live" "ailab u5touch" "ailab u6" "ailab u6hand" "hermes proofcards" "ailab u5fix" "ailab u5live" "hermes signup" "hermes narrate"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
 ## U6.5 live (19:15–19:40) — 6 of 6 pass
@@ -60,11 +60,15 @@ systemctl --user restart ailab hermes-dashboard; for w in "ailab u64" "ailab u64
   page word for word; a failed web proof's why now carries the robot's own words. NOT done: opening /preview to cross-origin
   fetch (ACAO) — it would let any website read project files from localhost. Needs ailab restart, then re-run the check.
 
+- **Live 19:54:** fetch gone (fix worked) but the web proof capped at 24 steps: the 🎭 art split made two 3 MB sprites and the
+  coder spent its steps keying them. Fix ailab `27d46a8`: builder proofs (web, Godot) skip the art split, plain shapes, 30 steps.
+- **Live 20:03 — ✅ passed:** `/api/proof/check` deepseek-v4.1-flash, web + Godot → 🌐 robot green 225 s $0.042 · 🎮 godot
+  check + run ok 53 s $0.003 (project proof-2026-w49-model-tue-2003). **Lab upgrade U0–U6 complete.**
+
 ## Left
 - Argus look at the 🧪 box · first scheduled run Sunday 2026-12-06 3 am (check the scorecard Monday).
-- Live check of U6.4: after the restarts, `curl -s -X POST localhost:8850/api/proof/check -H 'Content-Type: application/json'
-  -d '{"provider":"openrouter","model":"deepseek/deepseek-v4.1-flash","only":["web"]}'` → passed true.
-- **Lab upgrade U0–U6 complete** once that passes. Open: TensorDock sign-up → rent client; Argus look at the 🧪 box.
+- Open: TensorDock sign-up → rent client · Argus look at the 🧪 box · Monday 2026-12-07: read the first scheduled scorecard.
+- Old proof projects pile up (proof-<week>-…): a tidy step after a few weeks (move to _to_delete, never rm).
 
 ```craft
 kind: any
