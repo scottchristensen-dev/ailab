@@ -7,6 +7,7 @@ Without --spend it stops at the ✋ spend card and taps "No" (nothing is paid). 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -23,6 +24,32 @@ OUT = HOME / "hermes-data" / "_tmp" / "touch-guided"
 HINT = "8850"   # which phone tab ev()/shot() talk to — Hermes pages (8780) set GT.HINT = "8780" (2026-11-29)
 SPEND = "--spend" in sys.argv
 RES: list[tuple[str, bool, str]] = []
+
+# 📱 2026-12-02 (Scott, "my machine is limited"): a touch test that STARTED the Argus phone stops it again in report()
+# (~5 GB of RAM + swap back). A phone that was already running is left alone. HERMES_TOUCH_KEEP_PHONE=1 keeps it
+# (back-to-back tests: set it for all but the last). Every *_touch.py boots through GT.phone.boot and ends in report().
+BOOTED = {"by_us": False}
+_phone_boot = phone.boot
+
+
+def _boot_and_mark(*a, **k):
+    BOOTED["by_us"] = True
+    return _phone_boot(*a, **k)
+
+
+phone.boot = _boot_and_mark
+
+
+def release_phone() -> bool:
+    if not BOOTED["by_us"] or os.environ.get("HERMES_TOUCH_KEEP_PHONE"):
+        return False
+    BOOTED["by_us"] = False
+    try:
+        TG._adb("emu", "kill", timeout=20)
+        print("   📱 test phone stopped (this test started it) — HERMES_TOUCH_KEEP_PHONE=1 keeps it on", flush=True)
+        return True
+    except Exception:  # noqa: BLE001 — never fail a test run over cleanup
+        return False
 
 
 class Ctl:
@@ -224,6 +251,7 @@ def main() -> int:
 def report() -> int:
     bad = [r for r in RES if not r[1]]
     print(f"\n🧭 Guided touch test: {len(RES) - len(bad)}/{len(RES)} pass · pictures in {OUT}")
+    release_phone()
     return 1 if bad else 0
 
 
