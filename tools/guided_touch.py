@@ -46,10 +46,16 @@ def release_phone() -> bool:
     BOOTED["by_us"] = False
     try:
         TG._adb("emu", "kill", timeout=20)
-        print("   📱 test phone stopped (this test started it) — HERMES_TOUCH_KEEP_PHONE=1 keeps it on", flush=True)
-        return True
     except Exception:  # noqa: BLE001 — never fail a test run over cleanup
-        return False
+        pass
+    time.sleep(6)
+    try:                                   # `emu kill` can leave a stuck qemu holding ~5 GB (seen 12-02) — end it too
+        if phone.end_wedged() if not TG._argus_up() else False:
+            print("   📱 (the emulator ignored 'emu kill' — ended it)", flush=True)
+    except Exception:  # noqa: BLE001
+        pass
+    print("   📱 test phone stopped (this test started it) — HERMES_TOUCH_KEEP_PHONE=1 keeps it on", flush=True)
+    return True
 
 
 class Ctl:
