@@ -674,7 +674,7 @@ function rentBox() {
     const c = r.caps || {};
     box.replaceChildren(
       h("div", {}, "🔑 " + (r.why || (r.ready ? "A rental key is saved." : "No rental key yet."))),
-      h("ul", {}, ...r.hosts.map(x => h("li", {}, `${x.key_set ? "✅" : "○"} ${x.label}${x.adult_ok ? " — terms allow adult art" : " — safe work only"} · about $${x.usd_hr_4090}/hour `,
+      h("ul", {}, ...r.hosts.map(x => h("li", {}, `${x.key_set ? "✅" : "○"} ${x.label}${x.adult_ok ? " — terms allow adult art" : " — safe work only"} · ${x.usd_hr_4090 == null ? "price shows in your account" : "about $" + x.usd_hr_4090 + "/hour"} `,
         link(x.keys_hash, x.key_set ? "🔑 Open / ✔ Test key ↗" : "🔑 Add the key — steps inside ↗")))),
       h("div", {}, `💲 Today ${"$"}${c.day_used ?? 0} of ${"$"}${c.day_cap ?? 10} paid cloud · this month ${"$"}${c.month_used ?? 0} of ${"$"}${c.month_cap ?? 50} rent.`));
   });
