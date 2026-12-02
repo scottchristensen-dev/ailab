@@ -694,7 +694,25 @@ def run(run) -> None:
 
     if form != "words":
         _stills(run, chap, ch_n, bib, cast)
-        clips = _clips(run, chap, ch_n, st["clips"])
+        mode, stopped = st["clips"], False
+        if mode != "none" and not chap.get("board_ok"):          # 🎞 U5.1: the pictures first, then a tap, then clips
+            from . import storyboard
+
+            def redo(k: int) -> None:
+                for sh in chap["shots"]:
+                    if sh["k"] == k:
+                        sh.pop("still", None)
+                        sh.pop("eyes", None)
+                b["items"] = [x for x in b.get("items", []) if x.get("k") != k]
+                _stills(run, chap, ch_n, bib, cast)
+            ok = storyboard.gate(run, f"story-{ch_n}", lambda: [{"k": sh["k"], "still": sh.get("still", "")} for sh in chap["shots"]], redo)
+            chap["board_ok"] = True
+            if not ok:
+                mode, stopped = "none", True
+                chap["board_stop"] = True
+            save_chapter(root, ch_n, chap)
+        stopped = stopped or bool(chap.get("board_stop"))
+        clips = False if stopped else _clips(run, chap, ch_n, mode)
         if clips:
             _film(run, chap, ch_n, bib, st["narrate"])
 

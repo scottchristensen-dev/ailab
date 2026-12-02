@@ -327,11 +327,25 @@ def run(run) -> None:
         p = with_look(p, picture.own_words(words), look)             # first frame: medium/style up front, mood/light at the end
         p, _si = scene.apply(p, picture.own_words(words), words)     # 🎬 the first frame is set by the crew answers too
         p = handles.apply(run, p, picture.own_words(words), raw_words)[0]
-        made = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
-                                   "the first frame")
-        if made.get("error"):
-            return _fail(run, f"The first picture failed: {made['error']}")
-        pic = run.root / made["path"]
+        from . import storyboard                                     # 🎞 U5.1: the first frame, then a tap, then the clip
+        tries: dict = {"err": "", "made": 0}
+
+        def make() -> str:
+            m = makers.make_picture(run, p, aspect, f"pictures/{makers.stamp()}-{makers.slug(words, default='picture')}",
+                                    "the first frame")
+            if m.get("error"):
+                tries["err"] = str(m["error"])
+                return ""
+            tries["made"] += 1
+            return m["path"]
+        rel = storyboard.first_frame(run, f"video-{run.id}", make)
+        if not rel and not tries["made"]:
+            return _fail(run, f"The first picture failed: {tries['err']}")
+        if not rel:                                                  # 🖼 he kept the picture — no clip, nothing spent on motion
+            run.state, run.why = "done", "🖼 Kept the first picture only — no clip made (🎞 storyboard)."
+            picture.stage(run, "✅", "Done")
+            return None
+        pic = run.root / rel
     run._check_stop()
     if not run.connected:                                    # only the free path works without Hermes
         return _free(run, pic, secs, aspect, words)

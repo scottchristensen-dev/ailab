@@ -106,6 +106,9 @@ class VideoRun(Base):
         t = threading.Thread(target=r.loop); t.start()
         self.assertTrue(wait_for(lambda: r.question is not None))
         r.answer("Length? → 8 seconds · Shape? → Wide (screen) · Start from? → Make a picture first, then bring it to life")
+        self.assertTrue(wait_for(lambda: r.question is not None and "first frame" in r.question["text"]))   # 🎞 U5.1
+        self.assertNotIn("video_make", mcp.calls)
+        r.answer("✅ Bring it to life")
         self.assertTrue(wait_for(lambda: r.question is not None and "costs" in r.question["text"]))
         r.answer(r.question["choices"][0]); t.join(5)
         self.assertEqual(r.state, "done", r.why)
