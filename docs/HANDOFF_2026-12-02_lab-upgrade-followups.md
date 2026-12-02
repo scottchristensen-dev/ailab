@@ -36,14 +36,29 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u6.md` (U0–U6 complete).
 - Tests: hermes test_service_key_test_20261201 +1, test_service_keys, forge/rent (8) — all pass.
 - Next once his Lightning key ✔ Tests: read its GPU price list + Studio/job API on the account, then the client (shadow first, caps).
 
+## 5 · TensorDock = Lightning AI; SaladCloud = the adult-art host (Scott "1", 03:39)
+- Scott: TensorDock's sign-up lands on Lightning AI's log-in. Confirmed: Voltage Park bought TensorDock 2025-03, Lightning AI
+  merged with Voltage Park 2026-01 (runs as Lightning AI). TensorDock's 2024 AUP no longer relied on.
+- Lightning's log-in email never arrived (Gmail search of the connected account, 2 days, found nothing; spam not searchable).
+- hermes `2c2907d81` (merge `f0e672a`): 🔑 Keys — **tensordock row removed**, Lightning row = "Lightning AI / TensorDock"
+  (grey, safe work), **salad row** (`#key-salad`): organization name + API key, ✔ Test key = `Salad-Api-Key` header →
+  `GET https://api.salad.com/api/public/organizations/{org}/gpu-classes` (docs.salad.com — UNVERIFIED until his test).
+  `forge/rent/hosts.py`: salad `nude_ok=True` (ToS 2026-09-29 bans CSAM only; Salad runs an opt-in adult-workload node type),
+  ORDER_B = salad, ORDER_SFW = lightning → salad → vastai. Vast.ai stays grey ("obscene" undefined, ToS 2026-09-01).
+- ailab `4873880`: 🎬 rented path text names Lightning AI / SaladCloud / Vast.ai, adult art only on SaladCloud.
+- Salad trade-off: jobs run in isolated containers on other people's gaming PCs — less private than a data centre; private
+  content still stays on gandalf (place() rule).
+- Tests: hermes test_service_key_test_20261201 (+1 salad), test_service_keys, forge/rent (8) · ailab test_rent_path — pass.
+- Next once a Salad key ✔ Tests: container-group client (ComfyUI/Wan image → job → fetch → delete group), shadow first, caps.
+
 ## Scott, on gandalf
 ```owed
-systemctl --user restart ailab hermes-dashboard hermes-mcp; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand" "ailab u7hand2" "ailab rentlit" "hermes lightning"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab hermes-dashboard hermes-mcp; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand" "ailab u7hand2" "ailab rentlit" "hermes lightning" "hermes salad" "ailab salad" "ailab u7hand3"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
 ## Left
-- Lightning: log in (email link) → Settings → Keys → User ID + new API key "Hermes" → Hermes 🔑 Keys → Lightning AI → Save → ✔ Test key.
-- TensorDock: closed to new sign-ups — retry later (Lane B only host).
+- Lightning (= TensorDock, safe work only): log in (email link — check spam / resend) → Settings → Keys → User ID + new API key "Hermes" → Hermes 🔑 Keys → Lightning AI → Save → ✔ Test key.
+- SaladCloud: portal.salad.com → organization → credit → API key → Hermes 🔑 Keys → SaladCloud (org + key) → Save → ✔ Test key.
 - Monday 2026-12-07: read the first scheduled scorecard (⚙️ → 🧪 Weekly proof).
 
 Continue: `continue Lab upgrade from the 2026-12-02 handoff`
