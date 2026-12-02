@@ -456,12 +456,23 @@ def run(run) -> None:
                 return
     except Exception:                                        # noqa: BLE001 — the rules never crash a run; Hermes checks again
         pass
+    try:   # 🧭 P3 M4: the router's recommendation line on the picture card (what it picked, what it costs, a cheaper one)
+        from . import media_router as MR
+        _rows = {r.get("id"): r for r in picture_route.rows(run)}
+        _pl = MR.plan("picture", [_rows.get(m) or {"id": m} for m in plan["models"]], folder=_folder, prefer=plan["models"],
+                      production=f"lab:{run.project['id']}", pinned=plan["models"][0] if forced else "")
+        if _pl.get("pick"):
+            run._record({"action": "route", "why": f"🧭 {_pl['pick']['name']} · {_pl['pick']['side']} · {MR._usd(_pl['pick']['usd'])} — "
+                         + str((_pl.get("recommendation") or {}).get("why") or ""), "result": {"pick": _pl["pick"]["id"]}, "usd": 0.0})
+    except Exception:                                        # noqa: BLE001 — a line, never a blocker
+        pass
     speed = picture_route.speed(run)                         # ⚡ fast / 🎨 full for local SDXL (2026-11-25)
     if plan["models"][0].startswith("local/") and not ed:    # ✏️ edit runs say their real model below (M2 check)
         run._record({"action": "route", "why": f"🏠 {picture_route.WORDS[plan['kind']]} → {plan['models'][0].split('/')[-1]} on gandalf ($0)"
                      + (" · ⚡ fast" if speed == "fast" else " · 🎨 full"),
                      "result": {"models": plan["models"], "first": plan["first"], "speed": speed}, "usd": 0.0})
     args = {"prompt": prompt, "name": own_words(words)[:40], "task": f"lab-picture:{run.project['id']}", "production": f"lab:{run.project['id']}", "folder": _folder,
+            **({} if forced else {"spend_quiet": True}),   # 🧭 the route's own climbs never post a ✋ spend card
             "negative_prompt": scene.negative(words, looks.negative(look, NO_TEXT))}
     asp = aspect_from(shape)
     if asp:

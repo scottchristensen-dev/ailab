@@ -134,7 +134,7 @@ class LookRun(Base):
         self.assertIn("Look: Watercolor", b.calls[0])                    # the writer sees the Look as a choice
         self.assertEqual(r.pictures[0]["look"], ["Watercolor", "Serene", "Golden hour"])
         self.assertEqual(looks.saved()["last"], ["Watercolor", "Serene", "Golden hour"])
-        self.assertEqual([s["action"] for s in r.steps], ["prompt", "look", "picture", "eyes"])   # 👁 M1
+        self.assertEqual([s["action"] for s in r.steps], ["prompt", "look", "route", "picture", "eyes"])   # 👁 M1
         self.assertEqual(args["negative_prompt"], "text, words, letters, writing, caption, subtitles, labels, table, chart, document, "
                          "watermark, signature, logo, username, frame, border, " + looks.NOT_PHOTO)
 
@@ -171,7 +171,7 @@ class LookRun(Base):
         mcp = PicMCP()
         r, _ = self.make(mcp, "a cabin\nStyle: Photo-real")
         r.loop()
-        self.assertEqual([s["action"] for s in r.steps], ["prompt", "picture", "eyes"])   # 👁 M1: the look after the picture
+        self.assertEqual([s["action"] for s in r.steps], ["prompt", "route", "picture", "eyes"])   # 👁 M1: the look after the picture
         self.assertEqual(r.pictures[0]["look"], [])
 
 
