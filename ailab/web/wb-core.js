@@ -639,7 +639,8 @@ function pictureRouteBox() {
 function rentBox() {
   const box = h("div", { class: "note" }, "⏳ Asking Hermes about rented graphics cards…");
   api("/api/rent_status").then(r => {
-    const base = (homeUrl() || "").replace(/\/+$/, "");
+    /* no hermes_url set (the usual case on gandalf) → Hermes's own dashboard on this machine, port 8780 */
+    const base = (homeUrl() || `${location.protocol}//${location.hostname}:8780`).replace(/\/+$/, "");
     const link = (hash, label) => base ? h("a", { class: "btn", href: base + "/" + hash, target: "_blank", rel: "noopener" }, label) : h("span", { class: "note" }, "(open Hermes → Settings → 🔑 Keys)");
     if (!r.ok || !r.connected) { box.replaceChildren("🔌 Rented graphics cards go through Hermes — switch the Lab to connected mode."); return; }
     if (!r.hosts) { box.replaceChildren("⚠️ Hermes didn't answer about renting (restart hermes-mcp after an update)."); return; }
