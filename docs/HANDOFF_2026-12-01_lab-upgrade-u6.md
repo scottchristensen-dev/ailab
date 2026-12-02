@@ -53,6 +53,13 @@ systemctl --user restart ailab hermes-dashboard; for w in "ailab u64" "ailab u64
   Settings key `lab_proof` (default on). Hermes config slots and picture/video slots are not gated (they aren't Lab builders).
 - Tests: ailab test_proof +1 (8) · hermes test_modelscout +1 (18).
 
+- **Live 19:46:** `/api/proof/check` deepseek-v4.1-flash, web → endpoint ✅, rows in model_checks.jsonl, weekly history untouched
+  (8 rows) — but the web proof was ❌ robot red: the coder `fetch("content/game.md")` and the locked-down preview (origin null)
+  blocks fetch → console error → red. Real lane bug the check caught (the 19:15 web proof passed only because that coder didn't fetch).
+  Fix ailab `2096d75`: builder SYSTEM + 🎭 CODER_RULES say fetch() of project files is blocked — copy content/ text into the
+  page word for word; a failed web proof's why now carries the robot's own words. NOT done: opening /preview to cross-origin
+  fetch (ACAO) — it would let any website read project files from localhost. Needs ailab restart, then re-run the check.
+
 ## Left
 - Argus look at the 🧪 box · first scheduled run Sunday 2026-12-06 3 am (check the scorecard Monday).
 - Live check of U6.4: after the restarts, `curl -s -X POST localhost:8850/api/proof/check -H 'Content-Type: application/json'
