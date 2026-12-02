@@ -102,4 +102,5 @@ def test_page_has_the_buttons():
     from tests._web import workbench
     w = workbench()
     assert "⏪ Back to here" in w and "⏪ Before this run" in w and "/api/agent/goback" in w
+    assert "navNote(`⏪ Back to ${words}." in w                                   # confirmation survives the repaint
     assert "⏪ Tap again to go back" in w and "confirm(`Put the whole project" not in w     # two taps, no pop-up
