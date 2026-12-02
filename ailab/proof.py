@@ -27,9 +27,12 @@ PROOFS = [
     {"id": "web", "icon": "🌐", "label": "Web app", "ctypes": ["game"], "rule": "robot",
      "task": "A tiny tap game on one page: a big Start button, then a round dot moves around; tap the dot to score. "
              "Score at the top. Works on a phone and with a mouse. Keep it small."},
-    {"id": "godot", "icon": "🎮", "label": "Godot game", "ctypes": ["game"], "rule": "godot",
-     "task": "Godot game: start one with the starter in folder game, make the player circle blue, then check it with "
-             "hermes godot_check, godot_run and godot_shot."},
+    # live 2026-12-01 19:20: the loose wording ran out of 24 steps before any check → exact steps + 30 steps
+    {"id": "godot", "icon": "🎮", "label": "Godot game", "ctypes": ["game"], "rule": "godot", "steps": 30,
+     "task": "Godot game, exact steps, no questions: 1) {\"action\":\"starter\",\"folder\":\"game\"} (if game/project.godot "
+             "already exists, use it). 2) In game/main.gd, in _draw_game, change the circle colour to Color(0.2, 0.5, 1.0) "
+             "(blue) with one edit. 3) hermes godot_check {}. 4) hermes godot_run {\"seconds\": 3}. 5) hermes godot_shot "
+             "{\"at\": [1]}. 6) done. Change nothing else."},
     {"id": "picture", "icon": "🖼", "label": "Picture", "ctypes": ["image"], "rule": "eyes",
      "task": "A lighthouse on a rocky coast at sunset, painted"},
     {"id": "clip", "icon": "🎞", "label": "Clip (🆓 pan-and-zoom)", "ctypes": ["video"], "rule": "video",
@@ -144,13 +147,18 @@ def run_all(app, why: str = "by hand", only: list[str] | None = None) -> dict:
                     answers = recipes.clip_answers(p["clip"], video.all_paths())
                 r = agent.Run(app.lab, app.cfg, project, s["provider"], s["model"], p["task"], ctypes=p["ctypes"],
                               batch=_batch(p, app), answers=answers, selftest=getattr(app, "_play_test", None),
-                              cap_usd=round(left, 4))
+                              cap_usd=round(left, 4), step_cap=p.get("steps"))
                 r.is_proof = True
                 r.loop()
                 ok, why_ = judge(p, r)
                 left -= float(r.usd or 0)
                 rows.append({**row, "ok": ok, "why": why_, "usd": round(float(r.usd or 0), 4), "secs": int(time.time() - t0),
-                             "run": r.id, "state": r.state, "model": f"{s['provider']}/{s['model']}"})
+                             "run": r.id, "state": r.state, "model": f"{s['provider']}/{s['model']}",
+                             # a failure carries its last steps, so the scorecard says what happened (no log digging)
+                             **({} if ok else {"tail": [f"{x.get('action')}{(' ' + str(x.get('tool') or x.get('path') or '')).rstrip()}: "
+                                                         f"{str(x.get('why') or '')[:90]}"
+                                                         + (f" ✗ {str((x.get('result') or {}).get('error'))[:90]}" if (x.get('result') or {}).get('error') else "")
+                                                         for x in r.steps[-6:]]})})
             except Exception as e:                                       # noqa: BLE001 — one broken lane never stops the rest
                 rows.append({**row, "ok": False, "why": f"crashed: {type(e).__name__}: {str(e)[:160]}", "usd": 0.0,
                              "secs": int(time.time() - t0)})

@@ -648,7 +648,10 @@ function proofBox() {
       (r.regressions || []).length ? h("p", { class: "note", style: "color:var(--accent)" }, "✋ Broke since last week: " + r.regressions.map(x => `${x.label} — ${x.why}`).join(" · ")) : "",
       h("ul", { style: "list-style:none;padding:0;margin:4px 0" }, ...(r.table || []).map(t => h("li", { style: "padding:6px 0;border-bottom:1px solid var(--line)" },
         h("b", {}, `${t.icon} ${t.label} `), h("span", { title: "last 8 weeks" }, (t.last8 || []).map(mark).join(" ")), " ",
-        h("span", { class: "note" }, t.now ? `${mark(t.now.ok)} ${t.now.why} · ${t.now.secs}s · $${t.now.usd}` : "not run")))),
+        h("span", { class: "note" }, t.now ? `${mark(t.now.ok)} ${t.now.why} · ${t.now.secs}s · $${t.now.usd}` : "not run"),
+        t.now && (t.now.tail || []).length ? h("details", {}, h("summary", { class: "note" }, "what happened"), h("ol", { class: "note" }, ...t.now.tail.map(x => h("li", {}, x)))) : "",
+        h("button", { class: "btn", type: "button", style: "margin-left:6px", title: `Run only the ${t.label} proof again`,
+          onclick: async e => { const x = await api("/api/proof/run", { only: [t.id] }); e.target.textContent = x.ok ? "⏳ running…" : "⚠️ busy"; } }, "↻")))),
       h("div", { class: "acts" }, h("button", { class: "btn pri", type: "button", disabled: r.running,
         onclick: async () => { const x = await api("/api/proof/run", {}); note.textContent = x.ok ? "🧪 Running — one job after another, about 15–30 minutes. Come back later." : `${x.icon || "⚠️"} ${x.message || "Didn't start."}`; } },
         r.running ? "⏳ Running…" : "▶ Run now"), note));
