@@ -45,7 +45,7 @@ KINDS = {
     "free": "🆓 slow pan-and-zoom of your newest picture, made on this computer (ffmpeg) — no AI motion, $0",
     "local": "🏠 a first picture, then real AI motion made on this computer's own graphics card — $0, private, slow",
     "last_frame": "⛓ carries on from the last frame of your newest video in this project (chain clips into a longer one)",
-    "rented": "☁️ heavy clips on a rented graphics card (TensorDock / Vast.ai) inside your caps — $10/day all paid cloud, "
+    "rented": "☁️ heavy clips on a rented graphics card (Lightning AI / SaladCloud / Vast.ai; adult art only on SaladCloud) inside your caps — $10/day all paid cloud, "
               "$50/month rent. Needs a key in Hermes 🔑 Keys; until renting is on, the clip is made 🏠 on this computer",
 }
 DEFAULT_PATHS = [
