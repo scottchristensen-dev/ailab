@@ -108,7 +108,11 @@ def main() -> int:
                                                          " const b=r.getBoundingClientRect(); return b.top<innerHeight && b.bottom>0})()", 20))
     ev("(()=>{const s=document.querySelector('#key-artificial_analysis details.how > summary'); if(s) s.id='aa-how'; return !!s})()")
     if ev("!!document.getElementById('aa-how')"):
-        tap("#aa-how", 0, "How to get this key")
+        time.sleep(2.0)                        # the key jump re-scrolls at 0.5 s / 1.5 s — let it settle before measuring
+        if not tap("#aa-how", 0, "How to get this key"):
+            GT.RES.pop()                       # one retry: a late scroll moved it between measure and tap (12-02 flake)
+            time.sleep(1.0)
+            tap("#aa-how", 0, "How to get this key (again)")
         check("how-to steps visible", wait_for("[...document.querySelectorAll('#key-artificial_analysis details.how li')].some(l=>l.offsetParent)", 5),
               ev("document.querySelectorAll('#key-artificial_analysis details.how li').length"))
     else:
