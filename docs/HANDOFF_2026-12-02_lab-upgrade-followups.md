@@ -51,9 +51,34 @@ Continues `docs/HANDOFF_2026-12-01_lab-upgrade-u6.md` (U0–U6 complete).
 - Tests: hermes test_service_key_test_20261201 (+1 salad), test_service_keys, forge/rent (8) · ailab test_rent_path — pass.
 - Next once a Salad key ✔ Tests: container-group client (ComfyUI/Wan image → job → fetch → delete group), shadow first, caps.
 
+## 6 · SaladCloud key + client S1/S2 (Scott "1", 04:12)
+- Salad account: organization `erasmus`; key saved in 🔑 Keys; ✔ Test key ✅ 200 at 04:09 (after hermes `17ffdef`: the org box
+  refused 7-letter names — `_NAME` pattern). First paste was the wrong key kind → 401; the account key starts `salad_cloud_user_`.
+- hermes `fca4308`: `forge/rent/salad.py` + 11 tests (forge/rent 19 pass).
+  S1 `snapshot()` read-only: gpu-classes → cheapest single-GPU ≥ 24 GB at the chosen priority (high-demand last), quotas,
+  projects (path UNVERIFIED) → `~/hermes-data/rent/salad_snapshot.json`; `rent.status()` shows its price + GPU in ☁️.
+  S2 `run_clip()`: plan only unless `salad_settings.json` armed=true or live=True; caps (budget.check) before any POST;
+  container group = image + bash boot (Python downloads the Wan 5B files → ComfyUI --listen 0.0.0.0:8188), gateway auth on,
+  readiness /system_stats; same graph as gandalf (`video.build`); short polls (gateway 100 s limit); **DELETE in finally**;
+  `reap()` deletes leftover hermes-clip-* first; spend recorded from running time × price. Lane B needs `lane_b` too; only
+  wan22-5b on rented cards (the adult 14B GGUF needs ComfyUI-GGUF on the card — S4).
+- Facts used (docs.salad.com 2026-12-02): GPU price includes vCPU/RAM; no charge while allocating/downloading the image;
+  per-second while running. UNVERIFIED: projects list path, DELETE path, image tag, /opt/ComfyUI inside it — S3 checks them.
+- Blocked here: Hermes's /api/term/run from this session was refused by the auto-safety check → Scott runs the live steps.
+
+## S3 · live proof — Scott runs (stopped here for his credit check)
+```s3
+cd ~/hermes && python3 -m forge.rent.salad check          # $0 — prices, quotas, project 'hermes', image tag
+# if it prints a newer base tag:  python3 -m forge.rent.salad image <tag>
+# Salad portal: Billing & Usage → add ~$5; create project "hermes" if check says False
+cd ~/hermes && python3 -m forge.rent.salad proof --yes    # one 3 s safe clip, ≤ the plan's est_usd_max, then deletes
+cd ~/hermes && python3 -m forge.rent.salad reap           # should say nothing of ours was running
+```
+If `check` says "No SaladCloud key" from a plain terminal, Vault isn't reachable there — give Claude that line.
+
 ## Scott, on gandalf
 ```owed
-systemctl --user restart ailab hermes-dashboard hermes-mcp; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand" "ailab u7hand2" "ailab rentlit" "hermes lightning" "hermes salad" "ailab salad" "ailab u7hand3"; do python3 ~/hermes/scripts/wt.py drop $w; done
+systemctl --user restart ailab hermes-dashboard hermes-mcp; for w in "ailab proofui" "ailab prooftidy" "ailab u7hand" "ailab u7hand2" "ailab rentlit" "hermes lightning" "hermes salad" "ailab salad" "ailab u7hand3" "hermes saladorg" "hermes saladclient" "ailab u7hand4"; do python3 ~/hermes/scripts/wt.py drop $w; done
 ```
 
 ## Left
