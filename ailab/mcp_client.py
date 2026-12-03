@@ -11,6 +11,33 @@ class HermesRefused(Exception):
         super().__init__(f"Hermes refused ({code}): {message}" + (f" — {fix}" if fix else ""))
 
 
+MAKE_TOOLS = ("image_make", "video_make")
+
+
+def with_production(args: dict) -> dict:
+    """🧭 Creator Studio P3 M5: every Lab make (picture, story, batch, agent, rebuild, video) carries its Production
+    ("lab:<project>") and Content-tree folder, so Hermes' one gate counts it toward the $5 and applies the folder
+    rules. The project comes from the task tag every maker already sends ("lab-video:<id>", "lab-art:<id>" …)."""
+    if args.get("production"):
+        return args
+    task = str(args.get("task") or "")
+    if not task.startswith("lab-") or ":" not in task:
+        return args
+    pid = task.split(":", 1)[1].strip()
+    if not pid:
+        return args
+    out = {**args, "production": f"lab:{pid}"}
+    if not out.get("folder"):
+        try:
+            from . import media_router as MR
+            f = MR.folder_of(f"lab:{pid}")
+            if f:
+                out["folder"] = f
+        except Exception:                            # noqa: BLE001 — Hermes reads the folder itself too
+            pass
+    return out
+
+
 class HermesMCP:
     def __init__(self, url: str, token_file: str, transport):
         self.url, self.token_file, self.t = url, Path(token_file), transport
@@ -26,6 +53,8 @@ class HermesMCP:
         return self.token_file.read_text().strip()
 
     def call(self, tool: str, args: dict | None = None) -> dict:
+        if tool in MAKE_TOOLS:
+            args = with_production(args or {})
         msg = {"jsonrpc": "2.0", "id": next(self._ids), "method": "tools/call",
                "params": {"name": tool, "arguments": args or {}}}
         r = self.t("POST", self.url, {"Authorization": f"Bearer {self._token()}"}, msg)
