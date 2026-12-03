@@ -20,3 +20,10 @@ def test_call_injects_only_for_make_tools():
     c.call("image_make", {"task": "lab-picture:p1"})
     c.call("job_get", {"task": "lab-picture:p1"})
     assert sent[0]["arguments"]["production"] == "lab:p1" and "production" not in sent[1]["arguments"]
+
+
+def test_agent_never_passes_a_spend_approval():
+    import inspect
+    from ailab import agent
+    src = inspect.getsource(agent)
+    assert '"owner_tap", "spend_ok", "spend_quiet"' in src
