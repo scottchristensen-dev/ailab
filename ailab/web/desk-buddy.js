@@ -12,6 +12,7 @@
   var BASE = (window.HERMES_BUDDY_BASE || '').replace(/\/$/, '');            // '' = this Hermes origin
   var REMOTE = !!BASE && BASE !== location.origin;
   var MIN_W = 140, MIN_H = 100;
+  var TILE_MIN = 64;   // 2026-12-02 live: album tiles are 114 px — a library tile (…?thumb= / data-buddy-src) gets the chip from 64 px
   var chip, sheet, cur = null, hideT = 0, OWNER = REMOTE;                   // partners never see the chip (the API is owner-only too)
   if (!REMOTE) fetch('/api/owner/status', { credentials: 'same-origin' }).then(function (r) { OWNER = r.ok; }, function () {});
 
@@ -38,8 +39,9 @@
     if (!el || (el.tagName !== 'IMG' && el.tagName !== 'VIDEO')) return false;
     if (el.closest && el.closest('[data-no-buddy],#hdb-sheet,#hdb-chip')) return false;
     var r = el.getBoundingClientRect();
-    if (r.width < MIN_W || r.height < MIN_H) return false;
     var src = el.currentSrc || el.src || '';
+    var tile = /[?&]thumb(nail)?=/.test(src) || !!(el.closest && el.closest('[data-buddy-src]'));
+    if (tile ? (r.width < TILE_MIN || r.height < TILE_MIN) : (r.width < MIN_W || r.height < MIN_H)) return false;
     return !!src && !/\.svg(\?|$)/i.test(src) && !/^data:image\/svg/i.test(src);
   }
 
@@ -61,8 +63,9 @@
     }
     cur = el;
     var r = el.getBoundingClientRect();
+    chip.querySelector('span').hidden = r.width < 150;               // small tile: just the 🎭 (still a 48 px target)
     chip.style.display = 'flex';
-    chip.style.top = Math.max(4, r.top + 8) + 'px';
+    chip.style.top = Math.max(4, r.top + (r.width < 150 ? 4 : 8)) + 'px';
     chip.style.left = Math.max(4, Math.min(innerWidth - chip.offsetWidth - 4, r.right - chip.offsetWidth - 8)) + 'px';
     clearTimeout(hideT);
   }
