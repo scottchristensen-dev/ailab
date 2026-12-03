@@ -43,6 +43,31 @@ def layout(name: str) -> None:
         print(f"   ℹ fold titles under 44 px tall (info): {lay['sumSmall']}")
 
 
+def guard_pin(slot: str) -> None:
+    """🏆 The test pins a real slot, then taps ↺ back. 12-02: the phone dropped out between the two and the pin stayed
+    on "Claude · default" — so remember the slot's own pin now and put it back at exit, whatever happens."""
+    if not slot:
+        return
+    import atexit  # noqa: PLC0415
+    sys.path.insert(0, str(Path.home() / "hermes"))
+    try:
+        from forge.modelscout import ladder as LD  # noqa: PLC0415
+        before = (LD.load().get(slot) or {}).get("pinned", {}).get("top")
+    except Exception as e:  # noqa: BLE001
+        print(f"   ⚠ can't read the ladder ({e}) — the 🏆 pin is undone only by the ↺ tap")
+        return
+
+    def put_back() -> None:
+        try:
+            now = (LD.load().get(slot) or {}).get("pinned", {}).get("top")
+            if now != before:
+                LD.pin(slot, "top", before)
+                print(f"   ↺ put {slot}'s 🏆 pin back ({before or 'none'}) — the ↺ tap didn't")
+        except Exception as e:  # noqa: BLE001
+            print(f"   ⚠ couldn't put {slot}'s 🏆 pin back: {e} — clear it in Settings → 🏅 Ranking")
+    atexit.register(put_back)
+
+
 def main() -> int:
     GT.OUT.mkdir(parents=True, exist_ok=True)
     if not GT.TG._argus_up():
@@ -156,7 +181,9 @@ def main() -> int:
             tap("#ms-rank-sum", 0, "🏅 ranking list")
             check("ranking list opens", wait_for("document.getElementById('ms-rank-sum').parentElement.open", 5))
             layout("ranking list open")
-            ev("(()=>{const b=document.querySelector('#ms-lad-row [data-ms-pin*=\"|top|\"]'); if(b) b.id='ms-pin-top'; return !!b})()")
+            pin = ev("(()=>{const b=document.querySelector('#ms-lad-row [data-ms-pin*=\"|top|\"]'); if(!b) return '';"
+                     " b.id='ms-pin-top'; return b.getAttribute('data-ms-pin')})()") or ""
+            guard_pin(str(pin).split("|")[0])          # 12-02: put the pin back even if the phone drops out mid-test
             tap("#ms-pin-top", 0, "🏆 Make top")
             check("📌 your pick shows", wait_for("/📌 your pick/.test((document.querySelector('#ms-lad')||{}).innerText||'')", 15))
             ev("(()=>{const b=document.querySelector('[data-ms-unpin]'); if(b) b.id='ms-unpin'; return !!b})()")
