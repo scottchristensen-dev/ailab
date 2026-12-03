@@ -402,6 +402,8 @@ def run(run) -> None:
             if pick.startswith("🆓"):
                 return _free(run, pic, secs, aspect, words)
             run.cap_usd = max(run.cap_usd, run.usd + usd + 0.05)
+            # 🧭 Scott 2026-12-02: his tap on this price card IS the spend ✓ — Hermes doesn't post a second ✋ card
+            args = {**args, "owner_tap": f"video-price:{run.id}:{str(args.get('model') or q.get('model') or '')[:40]}"}
         picture.stage(run, "🎬", "Asking Hermes to make the video")
         try:
             st = run.lab.mcp.call("video_make", args)

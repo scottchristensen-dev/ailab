@@ -1101,6 +1101,8 @@ class Run:
                     if not names or missing:
                         return {"error": "files must be a list of file names in this project" + (f"; not found: {missing}" if missing else "")}
                     args = {"files": {n: p.read_text(errors="replace") for n, p in paths.items()}, "note": str(args.get("note") or "")}
+                if isinstance(args, dict):                    # 🧭 P3: spend approvals come from Scott's taps, never from model-written args
+                    args = {k: v for k, v in args.items() if k not in ("owner_tap", "spend_ok", "spend_quiet")}
                 if tool == "image_make":                      # 🏠 M2 check 2026-11-27: local first, labelled, paid only if allowed
                     args = self._picture_args(args)
                     if args.get("error"):
