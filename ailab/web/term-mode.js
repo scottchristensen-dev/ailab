@@ -364,6 +364,7 @@
       var hd = openHeredoc(cmd);                                 /* v16 */
       if (hd) { say(new Error('⛔ Not run — this has a here-doc (<<' + hd + ') but no line that is just ' + hd + '. The command got squashed onto one line, so it would sit waiting forever. Ask the AI to send it again as a file write, or put ' + hd + ' on its own line.')); return null; }
       if (live || foreign) { say(new Error('Still running: ' + progName((live && live.cmd) || foreign) + ' — type your answer in the box + Enter, or tap ^C to stop it.')); return null; }
+      var autoOn = !on;                                          /* 🗼 bd-v2 V0: a ▶ button turns the mode on only for its own run */
       if (!on) { on = true; try { localStorage.setItem(key, '1'); } catch (e) {} paint(); }
       o.send.disabled = true;
       try {
@@ -380,7 +381,10 @@
         if (d.status === 'running') { setLive(d); o.send.disabled = false; m = await waitDone(d.rid, guard); }
         if (m) done(m); else setLive(null);
         return m;
-      } catch (e) { say(e); setLive(null); return null; } finally { o.send.disabled = false; }
+      } catch (e) { say(e); setLive(null); return null; } finally {
+        o.send.disabled = false;
+        if (autoOn && on && !live && !foreign) { on = false; try { localStorage.setItem(key, '0'); } catch (e) {} paint(); }   /* next typed words stay chat */
+      }
     }
     var pendingQueue = null;
     /* v11: typed input for whatever is running. Text → typed + Enter; empty → a bare Enter (accepts a [default]). */
