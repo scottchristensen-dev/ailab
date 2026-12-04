@@ -125,12 +125,12 @@
     return 'ask';
   }
   const STEP = s => s.what === 'brief' ? (s.writer ? '🎬 art brief' + (s.concept ? ' · idea → pictures' : '') : '🎬 writing the art brief…') :
-    s.what === 'try' ? '🖌 making it…' : s.what === 'check' ? (s.score != null ? '👁 checked ' + s.score + '/100' : '👁 check skipped') :
+    s.what === 'try' ? '🖌 ' + (s.model ? s.model.split('/').pop() : 'making it') : s.what === 'check' ? (s.score != null ? '👁 ' + s.score + '/100' : '👁 checking') :
     s.what === 'fix' ? '🔁 fixed the misses: ' + s.score + '/100' : s.what === 'variant' ? '🧠 second take: ' + s.score + '/100' :
     s.what === 'kept best' ? '🏆 kept the best' : s.what === 'refused' ? '↪ refused — trying the next tier' : s.what === 'done' ? '✅ done' : '';
   function fileUrl(p, k) { return k === 'picture' ? '/api/guided/find/thumb?path=' + encodeURIComponent(p) : '/api/guided/make/file?path=' + encodeURIComponent(p); }
   async function make(text, k) {
-    const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    const t0 = Date.now(); const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
     let job;
     try {
       const models = cmp ? await pickModels(k) : [];
@@ -140,8 +140,9 @@
     } catch (e) { st.textContent = '⚠ ' + e.message; return; }
     const tick = async () => {
       let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(job)); } catch (e) { st.textContent = '⚠ ' + e.message; return; }
-      const steps = (d.out && d.out.steps) || d.steps || []; const last = steps.map(STEP).filter(Boolean).pop();
-      if (last) st.textContent = last;
+      /* 2026-12-04: the whole trail + seconds (it sat on "making it…" for 70 s with no sign of what was happening) */
+      const steps = (d.out && d.out.steps) || d.steps || []; const trail = steps.map(STEP).filter(Boolean).slice(-4);
+      if (trail.length && d.state !== 'done') st.textContent = trail.join(' → ') + ' · ' + Math.round((Date.now() - t0) / 1000) + ' s';
       if (d.state === 'failed') { st.textContent = '⚠ ' + ((d.out && d.out.error) || 'It didn\'t work.'); return; }
       if (d.state !== 'done') return setTimeout(tick, 1500);
       const o = d.out; st.textContent = (o.gate && o.gate.score != null ? '👁 ' + o.gate.score + '/100 · ' : '') + (o.model || '').split('/').pop() + (o.usd ? ' · $' + Number(o.usd).toFixed(3) : ' · $0');
@@ -202,12 +203,14 @@
     if (!kind && multi(text)) { $('box').value = ''; grow(); if (await plan(text)) return; $('box').value = text; grow(); }
     const k = kind || guess(text);
     $('thread').append(el('div', 'me', text)); $('chips').classList.add('hide');
-    $('box').value = ''; grow(); setKind('');
+    $('box').value = ''; try { localStorage.removeItem('onebox.draft'); } catch (e) {} grow(); setKind('');
     if (k === 'picture' || k === 'video') make(text, k); else toGuided(text, k);
   }
   function grow() { const b = $('box'); b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, innerHeight * 0.4) + 'px'; $('send').disabled = !b.value.trim(); }
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => setKind(kind === c.dataset.k ? '' : c.dataset.k));
   $('box').addEventListener('input', grow);
+  /* 💾 autosave (Scott's standing rule — everything typed survives a reload or power cut): the draft lives in this browser */
+  $('box').addEventListener('input', () => { try { localStorage.setItem('onebox.draft', $('box').value); } catch (e) {} });
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); send(); } });
   $('send').onclick = send;
   $('mode').onclick = () => { mode = mode === 'fast' ? 'expert' : 'fast'; try { localStorage.setItem('onebox.mode', mode); } catch (e) {} paintMode(); };
@@ -236,6 +239,7 @@
   document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; takeFile(f); });
   $('box').addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])][0]; if (f) { e.preventDefault(); takeFile(f); } });
   paintMode();
+  try { const dr = localStorage.getItem('onebox.draft'); if (dr && !$('box').value) { $('box').value = dr; grow(); } } catch (e) {}
   { const qk = new URLSearchParams(location.search).get('kind'); if (qk === 'picture' || qk === 'video') setKind(qk); }   // ✦ Ask → /make?kind=picture
 })();
 </script>
