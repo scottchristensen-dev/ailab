@@ -174,3 +174,13 @@ class RouterOn(Srv):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_hermes_url_falls_back_to_live_app():
+    """2026-12-03 desk-buddy test: no hermes_url in config.json → /api/state sent "" → no 🎭 chip on Lab pictures."""
+    from ailab import server
+    app = server.App.__new__(server.App)
+    app.cfg = {"hermes_url": "", "live_apps": {"hermes": {"url": "http://127.0.0.1:8780/"}}}
+    assert app.hermes_url() == "http://127.0.0.1:8780"
+    app.cfg = {"hermes_url": "http://h:1"}
+    assert app.hermes_url() == "http://h:1"
