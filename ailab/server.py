@@ -117,9 +117,14 @@ class App:
             spent = None
         return {"today_usd": spent, "cap_usd": cap}
 
+
+    def hermes_url(self) -> str:
+        """Where Hermes is. 2026-12-03 desk-buddy test: config.json had none, so /api/state sent "" and the 🎭 Desk buddy
+        chip never loaded on AI Lab pictures. Fall back to the Hermes live app's address (live_apps.hermes.url)."""
+        return str(self.cfg.get("hermes_url") or ((self.cfg.get("live_apps") or {}).get("hermes") or {}).get("url") or "").rstrip("/")
     def state(self) -> dict:
         return {"ok": True, "version": __version__, "mode": self.cfg["mode"], "flags": self.cfg["flags"],
-                "spend": self.spend(), "projects": store.projects(), "hermes_url": self.cfg.get("hermes_url") or "", "repos": sorted(repos.linked(self.cfg)), "programs": repos.programs(self.cfg), "sandbox": preview.sandbox_kind(),
+                "spend": self.spend(), "projects": store.projects(), "hermes_url": self.hermes_url(), "repos": sorted(repos.linked(self.cfg)), "programs": repos.programs(self.cfg), "sandbox": preview.sandbox_kind(),
                 "prompt_writer": self.cfg.get("prompt_writer") or [],
                 "providers": [{"id": n, "icon": PROVIDER_ICONS.get(n, "◆"), "local": n == "ollama", **({"off": True} if n in self._hermes_off() else {})}
                               for n in sorted(NAMES, key=lambda n: n != "ollama")],
@@ -170,7 +175,7 @@ class App:
     def keys(self, q: dict) -> tuple[int, dict]:
         from .keys import ENV_NAMES                                # noqa: PLC0415
         hosted = [n for n in NAMES if n != "ollama"]
-        out = {"ok": True, "mode": self.cfg["mode"], "hermes_url": self.cfg.get("hermes_url") or "", "providers": []}
+        out = {"ok": True, "mode": self.cfg["mode"], "hermes_url": self.hermes_url(), "providers": []}
         if self.cfg["mode"] == "connected":
             known = {}
             try:

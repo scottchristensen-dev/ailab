@@ -22,13 +22,13 @@ GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline", "worktabs",
-        "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
+        "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "make/helpers", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "tier", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "worktabs", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
-         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/op", "make/remake", "make/send", "make/rate", "make/keep", "make/upload", "projects/finishline/tick", "projects/finishline/off",
+         "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/compare", "make/op", "make/remake", "make/send", "make/rate", "make/keep", "make/upload", "projects/finishline/tick", "projects/finishline/off",
          "plan/split", "plan/approve", "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.

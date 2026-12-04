@@ -39,6 +39,8 @@
   .box { background:var(--panel); border:1px solid var(--line); border-radius:28px; padding:14px 14px 10px; }
   textarea { width:100%; min-height:56px; max-height:40vh; resize:none; border:none; outline:none; background:transparent; color:var(--text); font:inherit; font-size:19px; line-height:1.45; }
   .bar { display:flex; align-items:center; gap:10px; margin-top:6px; }
+  figure { margin:0 0 10px; } figcaption.note { margin-top:4px; }
+  .pill.on { border-color:var(--accent); color:var(--accent); }
   .pill { min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font:inherit; font-size:17px; cursor:pointer; }
   .grow { flex:1; }
   #send { width:56px; height:56px; border-radius:50%; border:none; background:var(--text); color:var(--bg); font-size:24px; cursor:pointer; }
@@ -74,6 +76,8 @@
       <textarea id="box" rows="1" placeholder="Say what you want — or paste a plan / drop a .md" aria-label="Say what you want"></textarea>
       <div class="bar">
         <button class="pill" id="mode" aria-label="Fast or Expert">⚡ Fast</button>
+        <button class="pill" id="shape" aria-label="Picture shape">📐 Auto</button>
+        <button class="pill" id="cmp" aria-label="Compare models" aria-pressed="false">⚖ One</button>
         <span class="grow"></span>
         <button class="round" id="mic" aria-label="Talk">🎤</button>
         <button id="send" aria-label="Send" disabled>↑</button>
@@ -87,6 +91,9 @@
   const $ = id => document.getElementById(id);
   const KINDS = { ask: '💬 Ask', picture: '🎨 Image', video: '🎬 Video', build: '🛠 Build app' };
   let kind = '', mode = localStorage.getItem('onebox.mode') || 'fast';
+  /* 📐 + ⚖ (2026-12-03 desk-buddy test: the box made a wide picture for a tall buddy and only ever tried one model) */
+  const SHAPES = [['', '📐 Auto'], ['9:16', '📐 Tall'], ['16:9', '📐 Wide'], ['1:1', '📐 Square']];
+  let shape = localStorage.getItem('onebox.shape') || '', cmp = localStorage.getItem('onebox.cmp') === '1', cmpModels = null;
   try { document.documentElement.dataset.theme = localStorage.getItem('onebox.theme') || 'dark'; } catch (e) {}
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
   async function api(method, path, body) {
@@ -95,7 +102,17 @@
     if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
     return d;
   }
-  function paintMode() { $('mode').textContent = mode === 'expert' ? '🧠 Expert' : '⚡ Fast'; }
+  function paintMode() { $('mode').textContent = mode === 'expert' ? '🧠 Expert' : '⚡ Fast';
+    $('shape').textContent = (SHAPES.find(x => x[0] === shape) || SHAPES[0])[1];
+    $('cmp').textContent = cmp ? '⚖ Compare 4' : '⚖ One'; $('cmp').setAttribute('aria-pressed', cmp ? 'true' : 'false'); $('cmp').classList.toggle('on', cmp); }
+  /* ⚖ one model from each tier first (🏛 licensed · 🎸 indie · 🏴 local), then fill to 4 — so local models get a lane too */
+  async function pickModels(k) {
+    if (!cmpModels) { try { cmpModels = (await api('GET', 'make/helpers')).compare || {}; } catch (e) { cmpModels = {}; } }
+    const all = cmpModels[k] || [], out = [], seen = new Set();
+    for (const t of ['licensed', 'indie', 'underground']) { const m = all.find(x => x.tier === t); if (m && !seen.has(m.model)) { out.push(m.model); seen.add(m.model); } }
+    for (const m of all) { if (out.length >= 4) break; if (!seen.has(m.model)) { out.push(m.model); seen.add(m.model); } }
+    return out.slice(0, 4);
+  }
   function setKind(k) { kind = k; document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.k === k));
     $('kind').textContent = k ? KINDS[k] + ' — tap again to clear' : ''; $('box').focus(); }
   // what kind when no chip is picked: plain words decide
@@ -113,7 +130,12 @@
   async function make(text, k) {
     const card = el('div', 'card'); const st = el('p', 'steps', '✦ starting…'); card.append(st); $('thread').append(card); card.scrollIntoView({ block: 'end', behavior: 'smooth' });
     let job;
-    try { job = (await api('POST', 'make', { prompt: text, kind: k, mode })).job; } catch (e) { st.textContent = '⚠ ' + e.message; return; }
+    try {
+      const models = cmp ? await pickModels(k) : [];
+      if (cmp && models.length >= 2) { st.textContent = '⚖ ' + models.map(m => m.split('/').pop()).join(' · ');
+        job = (await api('POST', 'make/compare', { prompt: text, kind: k, models, shape })).job; }
+      else job = (await api('POST', 'make', { prompt: text, kind: k, mode, shape })).job;
+    } catch (e) { st.textContent = '⚠ ' + e.message; return; }
     const tick = async () => {
       let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(job)); } catch (e) { st.textContent = '⚠ ' + e.message; return; }
       const steps = (d.out && d.out.steps) || d.steps || []; const last = steps.map(STEP).filter(Boolean).pop();
@@ -121,8 +143,15 @@
       if (d.state === 'failed') { st.textContent = '⚠ ' + ((d.out && d.out.error) || 'It didn\'t work.'); return; }
       if (d.state !== 'done') return setTimeout(tick, 1500);
       const o = d.out; st.textContent = (o.gate && o.gate.score != null ? '👁 ' + o.gate.score + '/100 · ' : '') + (o.model || '').split('/').pop() + (o.usd ? ' · $' + Number(o.usd).toFixed(3) : ' · $0');
-      if (k === 'picture') { const im = el('img'); im.alt = text; im.src = fileUrl(o.path, k); im.onclick = () => { $('bigimg').src = im.src; $('big').showModal(); }; card.append(im); }
-      else { const v = el('video'); v.controls = true; v.src = fileUrl(o.path, k); card.append(v); }
+      /* 🎭 data-buddy-src = the FULL file (the chip took the thumbnail → a buddy named "thumb" from a small copy) */
+      const show = (path, label) => { const w = el('figure'); w.dataset.buddySrc = '/api/guided/make/file?path=' + encodeURIComponent(path); w.dataset.buddyKind = k;
+        if (k === 'picture') { const im = el('img'); im.alt = text; im.src = fileUrl(path, k); im.onclick = () => { $('bigimg').src = '/api/guided/make/file?path=' + encodeURIComponent(path); $('big').showModal(); }; w.append(im); }
+        else { const v = el('video'); v.controls = true; v.src = fileUrl(path, k); w.append(v); }
+        if (label) w.append(el('figcaption', 'note', label)); card.append(w); };
+      const lanes = o.lanes || [];
+      if (lanes.length > 1) lanes.forEach(l => l.path ? show(l.path, '⚖ ' + String(l.model || '').split('/').pop() + (l.gate && l.gate.score != null ? ' · 👁 ' + l.gate.score : '') + (l.usd ? ' · $' + Number(l.usd).toFixed(3) : ''))
+                                                : card.append(el('p', 'note', '⚠ ' + String(l.model || '').split('/').pop() + ' — ' + (l.error || l.state || 'no picture'))));
+      else show(o.path, '');
       if (o.brief) { const det = el('details'); det.append(el('summary', null, '🎬 How it was directed')); det.append(el('p', null, o.brief.scene)); card.append(det); }
       const row = el('div', 'row');
       const again = el('button', 'btn', '🔁 Another'); again.onclick = () => make(text, k);
@@ -180,6 +209,8 @@
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); send(); } });
   $('send').onclick = send;
   $('mode').onclick = () => { mode = mode === 'fast' ? 'expert' : 'fast'; try { localStorage.setItem('onebox.mode', mode); } catch (e) {} paintMode(); };
+  $('shape').onclick = () => { const i = SHAPES.findIndex(x => x[0] === shape); shape = SHAPES[(i + 1) % SHAPES.length][0]; try { localStorage.setItem('onebox.shape', shape); } catch (e) {} paintMode(); };
+  $('cmp').onclick = () => { cmp = !cmp; try { localStorage.setItem('onebox.cmp', cmp ? '1' : ''); } catch (e) {} paintMode(); };
   $('menuBtn').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
   document.addEventListener('click', () => $('menu').classList.remove('open'));
   $('themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('onebox.theme', t); } catch (e) {} };
@@ -200,6 +231,7 @@
   document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; takeFile(f); });
   $('box').addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])][0]; if (f) { e.preventDefault(); takeFile(f); } });
   paintMode();
+  { const qk = new URLSearchParams(location.search).get('kind'); if (qk === 'picture' || qk === 'video') setKind(qk); }   // ✦ Ask → /make?kind=picture
 })();
 </script>
 <script src="/desk-buddy-lab.js" defer></script><!-- 🎭 2026-12-02 Desk buddy chip on media -->
