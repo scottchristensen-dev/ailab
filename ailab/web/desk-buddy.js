@@ -2,7 +2,8 @@
    of media from any studio or connected app such as Iris or ailab. even in settings when i preview a test image".
    Loaded on every Hermes page by hermes-nav.js (and copied into the AI Lab as /desk-buddy.js). Point at, or tap, any
    picture or video big enough to be "a piece of media" → a 🎭 chip appears on its corner → a small sheet:
-     ⚡ Quick make   the biggest character, your words (pictures) → straight onto the pipeline, goes on the desk when done
+     ➕ Add to buddy queue  the biggest character, your words (pictures) → into the 🧵 build line (one at a time); keep
+                    browsing and adding — each one goes on the desk to test when done (2026-12-03, was ⚡ Quick make)
      ✋ Pick + edit  opens Media ▸ 🎭 Desk buddy with it loaded, to tap the character / props and plan the beats
    Hermes pages send the file itself (fetched here, same sign-in). Other apps (AI Lab) pass the address and Hermes fetches
    it from this computer. Opt out on an element with data-no-buddy. window.HermesBuddy.offer(src, kind) opens the sheet. */
@@ -114,8 +115,17 @@
   function nameOf(src) { try { return decodeURIComponent(new URL(src, location.href).pathname.split('/').pop()) || 'media'; } catch (e) { return 'media'; } }
 
   function importIt(src, kind) {
-    var abs = new URL(src, location.href).href;
+    var u = new URL(src, location.href), abs = u.href;
     if (REMOTE) return Promise.reject(new Error('remote'));
+    /* 2026-12-03 "work with these larger files": a file Hermes serves is picked up by Hermes itself, by its path —
+       no download into the browser and back, no 400 MB limit. The old way stays as the fallback. */
+    var json = { method: 'POST', headers: { 'Content-Type': 'application/json' } };
+    if (u.origin === location.origin && !/^blob:/.test(src))
+      return api('import_url', Object.assign({ body: JSON.stringify({ hermes_path: u.pathname + u.search, name: nameOf(abs), source: location.pathname }) }, json))
+        .catch(function () { return viaBrowser(abs, kind); });
+    return viaBrowser(abs, kind);
+  }
+  function viaBrowser(abs, kind) {
     return fetch(abs, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
       .then(function (b) {
         var n = nameOf(abs); if (!/\.\w{2,4}$/.test(n)) n += (kind === 'video' ? '.mp4' : '.png');
@@ -142,12 +152,12 @@
     var pic = kind !== 'video';
     sheet.innerHTML = '<h2 id="hdb-t">🎭 Desk buddy</h2>' +
       (pic || preview !== src ? '<img alt="" src="' + preview.replace(/"/g, '&quot;') + '">' : '<video muted autoplay loop playsinline src="' + src.replace(/"/g, '&quot;') + '"></video>') +
-      (pic ? '' : '<p style="margin:0 0 6px">🎬 <b>Video</b> — the character acts out the clip itself (up to 60 s).</p>') +
+      (pic ? '' : '<p style="margin:0 0 6px">🎬 <b>Video</b> — the character acts out the clip itself (up to 5 min).</p>') +
       '<p style="margin:0">A looping, see-through character for your screen.</p>' +
       (pic ? '<label for="hdb-w">What should it do? (empty = a still buddy)</label><textarea id="hdb-w" rows="2" maxlength="600" placeholder="e.g. munches the carrot, then tips his hat and takes it off"></textarea>' +
              '<label for="hdb-p">Things it holds or wears (comma)</label><input id="hdb-p" placeholder="e.g. carrot, hat, shirt">' : '') +
       '<label for="hdb-c">Characters, if more than one (comma — they interact)</label><input id="hdb-c" placeholder="e.g. Rabbit, Duck, Hunter">' +
-      '<div class="row"><button type="button" class="go" data-do="ui.desk_buddy_quick" data-k="quick">⚡ Quick make</button>' +
+      '<div class="row"><button type="button" class="go" data-do="ui.desk_buddy_quick" data-k="quick">➕ Add to buddy queue</button>' +
       '<button type="button" data-do="ui.desk_buddy_edit" data-k="edit">✋ Pick + edit</button>' +
       '<button type="button" data-do="ui.desk_buddy_close" data-k="close">Close</button></div><div class="msg" role="status"></div>';
     var msg = sheet.querySelector('.msg');
@@ -162,10 +172,17 @@
       importIt(src, kind).then(function (j) {
         var id = j.buddy.id;
         if (k === 'edit') { (window.top || window).location.href = studioUrl('buddy=' + id); return; }
-        var body = { id: id, prompt: words, cast: cast, props: props.map(function (n) { return { name: n }; }), desk: { on: true } };
+        if (j.existing && (j.buddy.state === 'ready' || j.buddy.locked)) {   // already made → nothing to build again
+          msg.innerHTML = '✅ You already have this one (“' + j.buddy.name.replace(/</g, '&lt;') + '”). <a href="' + studioUrl('buddy=' + id) + '" target="_top" style="color:#c9a35a">Open it</a>'; return;
+        }
+        var body = { id: id, prompt: words, cast: cast, props: props.map(function (n) { return { name: n }; }) };
         return api('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-          .then(function () { return api('make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) }); })
-          .then(function () { msg.innerHTML = '✅ Making it now — it goes on your desk when done. <a href="' + studioUrl('buddy=' + id) + '" target="_top" style="color:#c9a35a">Watch it</a>'; });
+          .then(function () { return api('queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) }); })
+          .then(function (q) {
+            var L = q.line || {}, pos = (L.next || []).map(function (b) { return b.id; }).indexOf(id);
+            msg.innerHTML = (L.now && L.now.id === id ? '⏳ Building it now' : '🧵 In the build line' + (pos >= 0 ? ' (#' + (pos + 1) + ')' : '')) +
+              ' — keep browsing; it goes on your desk to test when done. <a href="' + studioUrl('buddy=' + id) + '" target="_top" style="color:#c9a35a">Build line</a>';
+          });
       }).catch(function (e) { msg.textContent = '⚠ ' + (e.message || e); });
     };
     sheet.showModal();
