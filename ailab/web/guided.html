@@ -894,7 +894,7 @@
         foldWords(d, m.content || '', pv);
         if (m.tools_hidden && m.tools_hidden.length) { const tc = el('span', 'toolchip', `🔧 ${m.tools_hidden.length} tool${m.tools_hidden.length > 1 ? 's' : ''}`); tc.title = m.tools_hidden.join(', '); d.appendChild(tc); }   /* 🧹 S1: raw "[used tools: …]" lines hidden */
         if (m.loop) d.appendChild(loopCard(m, m === lastA && !(chat && chat.busy)));        /* 🔁 it circled → you pick */
-        if (m === lastA && !(chat && chat.busy)) d.appendChild(steerRow(pv));                                     /* 📖 short words, the rest folded */
+        if (m === lastA && !(chat && chat.busy) && m.model !== 'baraddur' && m.routed !== 'baraddur') d.appendChild(steerRow(pv));   /* 📖 short words, the rest folded · 🗼 V9 2026-12-04: a Barad-dûr job is no plan — no preview/steer buttons (Show preview sent the job to the Lab model) */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
       if (m.role === 'assistant' && m === lastA && TM && !m.looked) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
