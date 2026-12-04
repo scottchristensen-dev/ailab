@@ -78,6 +78,7 @@
         <button class="pill" id="mode" aria-label="Fast or Expert">⚡ Fast</button>
         <button class="pill" id="shape" aria-label="Picture shape">📐 Auto</button>
         <button class="pill" id="cmp" aria-label="Compare models" aria-pressed="false">⚖ One</button>
+        <button class="pill" id="mdl" aria-label="Model">🎯 Auto</button>
         <span class="grow"></span>
         <button class="round" id="mic" aria-label="Talk">🎤</button>
         <button id="send" aria-label="Send" disabled>↑</button>
@@ -93,7 +94,7 @@
   let kind = '', mode = localStorage.getItem('onebox.mode') || 'fast';
   /* 📐 + ⚖ (2026-12-03 desk-buddy test: the box made a wide picture for a tall buddy and only ever tried one model) */
   const SHAPES = [['', '📐 Auto'], ['9:16', '📐 Tall'], ['16:9', '📐 Wide'], ['1:1', '📐 Square']];
-  let shape = localStorage.getItem('onebox.shape') || '', cmp = localStorage.getItem('onebox.cmp') === '1', cmpModels = null;
+  let shape = localStorage.getItem('onebox.shape') || '', cmp = localStorage.getItem('onebox.cmp') === '1', cmpModels = null, pin = localStorage.getItem('onebox.model') || '';   // 🎯 2026-12-04 Scott: "let's use flux 3 for this"
   try { document.documentElement.dataset.theme = localStorage.getItem('onebox.theme') || 'dark'; } catch (e) {}
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
   async function api(method, path, body) {
@@ -104,6 +105,7 @@
   }
   function paintMode() { $('mode').textContent = mode === 'expert' ? '🧠 Expert' : '⚡ Fast';
     $('shape').textContent = (SHAPES.find(x => x[0] === shape) || SHAPES[0])[1];
+    $('mdl').textContent = '🎯 ' + (pin ? pin.split('/').pop() : 'Auto'); $('mdl').classList.toggle('on', !!pin); $('mdl').hidden = cmp;
     $('cmp').textContent = cmp ? '⚖ Compare 4' : '⚖ One'; $('cmp').setAttribute('aria-pressed', cmp ? 'true' : 'false'); $('cmp').classList.toggle('on', cmp); }
   /* ⚖ one model from each tier first (🏛 licensed · 🎸 indie · 🏴 local), then fill to 4 — so local models get a lane too */
   async function pickModels(k) {
@@ -134,7 +136,7 @@
       const models = cmp ? await pickModels(k) : [];
       if (cmp && models.length >= 2) { st.textContent = '⚖ ' + models.map(m => m.split('/').pop()).join(' · ');
         job = (await api('POST', 'make/compare', { prompt: text, kind: k, models, shape })).job; }
-      else job = (await api('POST', 'make', { prompt: text, kind: k, mode, shape })).job;
+      else job = (await api('POST', 'make', { prompt: text, kind: k, mode, shape, ...(pin && k === 'picture' ? { model: pin } : {}) })).job;
     } catch (e) { st.textContent = '⚠ ' + e.message; return; }
     const tick = async () => {
       let d; try { d = await api('GET', 'make/job?id=' + encodeURIComponent(job)); } catch (e) { st.textContent = '⚠ ' + e.message; return; }
@@ -210,6 +212,9 @@
   $('send').onclick = send;
   $('mode').onclick = () => { mode = mode === 'fast' ? 'expert' : 'fast'; try { localStorage.setItem('onebox.mode', mode); } catch (e) {} paintMode(); };
   $('shape').onclick = () => { const i = SHAPES.findIndex(x => x[0] === shape); shape = SHAPES[(i + 1) % SHAPES.length][0]; try { localStorage.setItem('onebox.shape', shape); } catch (e) {} paintMode(); };
+  /* 🎯 Auto → each picture model the box has (tapping cycles); the pinned model goes first, the ladder still backs it up */
+  $('mdl').onclick = async () => { await pickModels('picture'); const list = [''].concat((cmpModels.picture || []).map(m => m.model));
+    pin = list[(list.indexOf(pin) + 1) % list.length] || ''; try { localStorage.setItem('onebox.model', pin); } catch (e) {} paintMode(); };
   $('cmp').onclick = () => { cmp = !cmp; try { localStorage.setItem('onebox.cmp', cmp ? '1' : ''); } catch (e) {} paintMode(); };
   $('menuBtn').onclick = e => { e.stopPropagation(); $('menu').classList.toggle('open'); };
   document.addEventListener('click', () => $('menu').classList.remove('open'));
