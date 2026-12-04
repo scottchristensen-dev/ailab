@@ -2025,7 +2025,7 @@
         if (qProj) { const n = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
           const hit = (projects || []).find(p0 => n(p0.id) === n(qProj) || n(p0.name) === n(qProj));
           if (hit) { try { setChat(await api('POST', 'focus', { id: chat.id, project: hit.id, area: 'all', mode: '', auto_tier: true })); } catch (e) {} } }
-        if (qText) { if (TM && TM.isOn && TM.isOn()) TM.off(); $('box').value = qText.slice(0, 20000); try { $('box').dispatchEvent(new Event('input')); } catch (e) {} meterSoon(); }
+        if (qText && !$('box').value.trim()) { if (TM && TM.isOn && TM.isOn()) TM.off(); $('box').value = qText.slice(0, 20000);   /* V9 2026-12-03: never on top of words typed while the chat was opening (doubled message) */ try { $('box').dispatchEvent(new Event('input')); } catch (e) {} meterSoon(); }
       }
       else if (qp.get('new') === '1') { await newChat();
         if (qp.get('prefill') === '1') { try { const t = sessionStorage.getItem('guided.prefill'); if (t) { if (TM && TM.isOn && TM.isOn()) TM.off(); $('box').value = t; sessionStorage.removeItem('guided.prefill'); meterSoon(); }   /* 🗼 bd-v2 V0: handed-in words are chat, never a shell command */ } catch (e) {} }   /* 💬 b3 M6 Talk about it */
