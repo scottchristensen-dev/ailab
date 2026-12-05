@@ -19,7 +19,7 @@ SLOW = {"decide": 60, "decide/collect": 60, "find": 60, "projects/live": 45, "pr
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
-        "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/backfill",
+        "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/errand", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline", "worktabs",
         "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "make/helpers", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
