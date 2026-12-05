@@ -1412,7 +1412,14 @@
     const text = (typeof override === 'string' ? override : $('box').value).trim(), att = (chat && chat.pending) || [];
     if ((!text && !att.length) || !chat) return;
     if (att.some(a => a.state === 'reading')) { oops(new Error('📎 Still reading your file — Send when it shows ✅.')); return; }
-    if (needsName() && !(await sessionSheet(text || att.map(a => a.name).join(', ')))) return;   /* 🗂 name it first */
+    if (needsName()) {                                       /* 🗂 name it first — unless it's an errand for Barad-dûr */
+      let er = null;                                         /* 🗼 12-05 audit fix 4: "record a demo and email it to me" just goes */
+      if (text && !att.length) { try { er = await api('GET', 'session/errand?text=' + encodeURIComponent(text) + '&project=' + encodeURIComponent((chat.focus && chat.focus.project) || '')); } catch (e) { er = null; } }
+      if (er && er.errand) {
+        try { await api('POST', 'meta', { id: chat.id, title: er.title, project: er.project, tags: ['errand'], status: 'Building' });
+          chat.session = { ...(chat.session || {}), title: er.title, project: er.project, tags: ['errand'], status: 'Building' }; } catch (e) {}
+      } else if (!(await sessionSheet(text || att.map(a => a.name).join(', ')))) return;
+    }
     $('send').disabled = true;
     try {
       clear(); sentText = text || ('📎 ' + att.map(a => a.name).join(', '));
