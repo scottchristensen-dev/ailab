@@ -65,7 +65,7 @@ class Restart(Base):
     def test_mid_step_comes_back_paused_and_resume_carries_on(self):
         go = threading.Event()
         r, t = self.start(Gated([act(action="list"), act(action="list")], go))
-        self.assertTrue(wait_for(lambda: len(r.steps) == 1))
+        self.assertTrue(wait_for(lambda: len(r.steps) == 1 and r.state_file().exists()))   # saved, not just stepped
         self.kill(r, t, release=go)
         b = Brain([DONE])
         a, n = self.back(r, b)
