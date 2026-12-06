@@ -67,3 +67,23 @@ when: dressing a character with a wardrobe item that has its own garment picture
 do: send the character's front view first, then the garment pictures, and say "clothing exactly as in the other reference pictures"
 why: reference order is how the model tells identity from clothing; untested on real models yet — check the first live renders
 ```
+
+---
+
+# Part 3 (same day, 19:53) — merged
+
+- Hermes `cowork/garments` → master `c32ad3e` (wardrobe + makeract + mcp_server tests pass).
+- AI Lab `cowork/body-views` → master `e4d155c` (test_makers_chat + test_desk pass).
+- Full AI Lab suite from Cowork: ~24 failures, all in agent/compare/workflow/codecheck/long_clips/lab-keys —
+  `No space left on device: /tmp/ailab-run-…` (Cowork VM disk 100%), none in the merged files. Re-run on gandalf.
+
+## Owed on gandalf
+    systemctl --user restart hermes-mcp hermes-dashboard ailab
+    cd ~/ailab && python3 -m pytest -q tests        # confirm the Cowork-only failures are gone
+    python3 ~/hermes/scripts/wt.py drop hermes garments && python3 ~/hermes/scripts/wt.py drop ailab body-views
+
+## Still not done
+- Touch test on the Argus phone: Wardrobe rows (5 controls) at narrow width; 🧍 Body views / 👥 Batch buttons.
+- First live dress render with a garment picture — check the person-first reference order holds.
+
+Continue: `continue body views + garments from the 2026-12-05 handoff part 3`
