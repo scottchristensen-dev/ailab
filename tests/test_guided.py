@@ -212,7 +212,8 @@ def test_sessions_s2_start_sheet():
     from pathlib import Path
     from ailab import guided as GD
     h = (Path(__file__).resolve().parents[1] / "ailab" / "web" / "guided.html").read_text()
-    assert "function sessionSheet(" in h and "if (needsName() && !(await sessionSheet(" in h
+    assert "function sessionSheet(" in h and "if (needsName()) {" in h and "!(await sessionSheet(text" in h
+    assert "session/errand?text=" in h                       # 🗼 12-05: only a Barad-dûr errand skips the sheet
     assert "Pick the project it belongs to." in h and "Give the session a name first." in h
     assert "function sessionChip()" in h and "function backfillPanel()" in h
     assert {"session/suggest", "session/backfill"} <= GD.GETS and {"meta", "session/backfill"} <= GD.POSTS
