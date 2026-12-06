@@ -334,3 +334,13 @@ def test_switchboard_handoff_routes_and_buttons():
     html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
     for s in ("✋ Hand off", "took this step", "↩ Back", "'handoff/auto'", "function handoffChip", "function handoffRow"):
         assert s in html, s
+
+
+def test_switchboard_privacy_switch():
+    """🔒 Switchboard M3: privacy route allowed; header icon cycles Open → Private → Local only → default."""
+    from pathlib import Path
+    from ailab import guided as G
+    assert "privacy" in G.POSTS
+    html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
+    for s in ('id="privacy"', "function drawPrivacy", "'privacy', { id: chat.id, scope: 'chat'", "Local only — never leaves gandalf"):
+        assert s in html, s

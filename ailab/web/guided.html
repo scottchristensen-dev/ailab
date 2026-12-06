@@ -308,6 +308,7 @@
   .toolchip { display: inline-block; margin-top: 6px; font-size: 17px; opacity: .8; }
   .hochip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--line);
             border-radius: 12px; background: var(--panel2); font-size: 17px; }
+  #privacy { min-width: 44px; min-height: 44px; font-size: 20px; }
   .horow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .horow .btn, .hochip .btn { min-height: 44px; font-size: 17px; }
   .msg.paste { margin-left: 6%; background: var(--panel2); } .msg.paste summary { cursor: pointer; min-height: 38px; display: flex; align-items: center; overflow-wrap: anywhere; }
@@ -552,6 +553,7 @@
 
   <div class="chips">
     <select id="tier" aria-label="Tier — who answers"></select>
+    <button type="button" class="btn" id="privacy" aria-label="Privacy for this chat">🌐</button>
     <select id="card" aria-label="Personality card"></select>
   </div>
   <div class="note" id="tiersay"></div>
@@ -957,6 +959,21 @@
     const pre = el('pre'); pre.textContent = m.out || '(nothing printed)'; d.append(s, pre); return d;
   }
   /* ✏ / ↩ steer (Scott 2026-11-30: "the ability to correct the system when it looks like we're going down the wrong path") */
+  /* 🔒 Switchboard M3 (D3): one small icon — tap cycles this chat Open → Private → Local only → default */
+  const PRIV = { open: ['🌐', 'Open — any model'], private: ['🔒', 'Private — no-retention, rented or local models only'],
+                 local: ['🏠', 'Local only — never leaves gandalf'] };
+  function drawPrivacy() {
+    const b = $('privacy'); if (!b) return;
+    const m = (chat && chat.privacy) || 'open', p = PRIV[m] || PRIV.open;
+    b.textContent = p[0]; b.title = p[1] + (chat && chat.privacy_own ? ' (this chat)' : ' (default)');
+    b.setAttribute('aria-label', 'Privacy: ' + p[1]);
+  }
+  if ($('privacy')) $('privacy').onclick = async () => {
+    if (!chat) return;
+    const order = ['open', 'private', 'local', ''], cur = chat.privacy_own || '';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    try { clear(); setChat(await api('POST', 'privacy', { id: chat.id, scope: 'chat', mode: next })); } catch (e) { oops(e); }
+  };
   /* 🔓 Switchboard M2 (D2): ✋ Hand off on every answer · chip "🔓 <model> took this step (why)" · ↩ Back · auto toggle */
   function handoffChip(m) {
     const h = m.handoff, w = el('div', 'hochip');
@@ -1275,7 +1292,7 @@
   /* ---------- chat ---------- */
   function setChat(v) {
     chat = v; try { window.WorkTabs && v && v.id && WorkTabs.touch(v.id, 'lab'); } catch (e) {}   /* 🗂 work tabs */
-    drawTiers(); drawCards(); drawThread(); drawStage(); drawFocus(); drawWork(); drawAttach(); drawReady(); watchBuild(); meterSoon();
+    drawTiers(); drawPrivacy(); drawCards(); drawThread(); drawStage(); drawFocus(); drawWork(); drawAttach(); drawReady(); watchBuild(); meterSoon();
     // v7: handoff → continue — auto-navigate to the new chat
     if (v.continue_chat && !v.busy) {
       store(KEY, v.continue_chat);
