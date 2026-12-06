@@ -149,8 +149,9 @@ class Api(Srv):
         code, j, _ = self.req("/api/improve")
         self.assertTrue(j["ok"])
         self.assertEqual(set(j["who"]), {"lab", "screen", "night", "copy"})
-        code, html, _ = self.req("/")
+        code, html, _ = self.req("/home")                          # ✦ one-box home (/ is the 🖥 Desk since 2026-12-05)
         self.assertIn('href="/improve"', html)
+        self.assertIn("'/improve'", self.req("/desk.js")[1])        # 🖥 Desk ☰ reaches it too
 
     def test_copy_session_and_lab_needs_an_ask(self):
         code, j, _ = self.req("/api/improve/start", {"ask": "calmer", "who": "copy"})
