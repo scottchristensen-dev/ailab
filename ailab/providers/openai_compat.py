@@ -11,6 +11,7 @@ HOSTS: dict[str, tuple[str, str | None]] = {
     "kimi": ("https://api.moonshot.ai/v1", "kimi"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "gemini"),   # 2026-11-24, Hermes-held key
     "venice": ("https://api.venice.ai/api/v1", "venice"),     # 2026-11-24 art freedom (docs.venice.ai)
+    "aimlapi": ("https://api.aimlapi.com/v1", "aimlapi"),     # 2026-12-06 trial: uncensored Qwen4-35B-A3B writer
     "ollama": ("http://127.0.0.1:11434/v1", None),
 }
 

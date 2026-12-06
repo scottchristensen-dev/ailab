@@ -28,7 +28,10 @@ PROMPT_SYS = ("You help write prompts for a text-to-picture model. Scott's own w
               "Never contradict or tone down anything he asked for. Never add clothing, covering, extra people or "
               "body details he didn't ask for — what people wear, or don't, is only his to say. Never ask for text, captions, "
               "labels, signs or watermarks in the picture unless he did.")
-WRITERS = [("venice", "venice-uncensored-1-2"), ("openrouter", "venice/uncensored")]   # then the run's own model
+WRITERS = [("venice", "venice-uncensored-1-2"), ("openrouter", "venice/uncensored"),
+           ("aimlapi", "aimlapi/qwen4-35b-a3b-uncensored")]   # then the run's own model
+# 2026-12-06 (Scott: option 2) aimlapi = AtomicChat's abliterated Qwen4-35B-A3B, TRIAL last resort: only when both Venice
+# routes refuse or fail. Text only; still refuses some prompts. No key → its call fails and the next writer runs.
 VENICE_PHOTO, VENICE_ART = "venice/lustify-v8", "venice/lustify-v8"
 # 2026-11-24 live (Scott 1 — test both, fix): Chroma painted fake artist signatures in 2 of 3 paintings even with
 # "signature" in the negative prompt and "unsigned" in the prompt (10-step model, ignores negatives). Lustify v8 with the
