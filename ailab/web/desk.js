@@ -23,16 +23,17 @@
     return d;
   }
 
-  let chat = null, tiers = [], cards = [], hermes = '', pollT = 0, buildT = 0, build = null, sent = '', sideKey = '';
+  let chat = null, tiers = [], cards = [], hermes = '', pollT = 0, buildT = 0, build = null, sent = '', sideKey = '', mk = null, mkT = 0;
   const oops = e => { const b = $('err'); b.textContent = (e && e.message) || String(e); b.hidden = false; };
   const clear = () => { $('err').hidden = true; };
   const cname = () => (chat && chat.card && chat.card.name) || 'Lab';
 
   /* ---------- 🔨 Build / 🎨 Make — per chat, remembered on this device ---------- */
   function modes() { try { return JSON.parse(read(MKEY) || '{}') || {}; } catch (e) { return {}; } }
-  function mode() { return (chat && modes()[chat.id]) || modes()._last || 'build'; }
-  function setMode(m) {
+  function mode() { return (chat && chat.mode) || (chat && modes()[chat.id]) || modes()._last || 'build'; }
+  async function setMode(m) {                    /* 🎨 M6: Hermes holds the mode per chat — Make lets the coach propose buttons */
     const all = modes(); if (chat) all[chat.id] = m; all._last = m; store(MKEY, JSON.stringify(all));
+    if (chat && chat.mode !== m) { try { setChat(await api('POST', 'mode', { id: chat.id, mode: m })); return; } catch (e) { oops(e); } }
     drawMode(); drawStarts(); drawNow();
   }
   function drawMode() {
@@ -44,15 +45,16 @@
   const START = {
     build: [['🧭 Plan a feature', 'Help me plan a new feature: '], ['🐞 Fix something', 'Something is broken: '],
             ['🗺 Where are we on…', 'Where are we on '], ['🔍 Review a page', 'Review this page and tell me the top 3 fixes: ']],
-    make: [['🧍 Make a character', 'Make a character: '], ['👗 Dress a character', 'Dress my character in '],
-           ['🖼 A picture', 'Make a picture of '], ['🏃 A motion', 'Make a motion: '], ['🎬 A short clip', 'Make a short clip of ']],
+    make: [['🧍 Make a character', () => newCharacter()], ['👗 Dress a character', () => dressPicker()],
+           ['📚 Characters', () => library()], ['🖼 A picture', 'Make a picture of '], ['🏃 A motion', 'Make a motion: ']],
   };
   function drawStarts() {
     const s = $('starts'); s.innerHTML = '';
     const said = chat && (chat.messages || []).some(m => m.role === 'user');
     if (said) { s.hidden = true; return; }
     s.hidden = false;
-    START[mode()].forEach(([lb, fill]) => s.appendChild(btn('chip', lb, 'Start the box with this', () => { const b = $('box'); b.value = fill; b.focus(); grow(); })));
+    START[mode()].forEach(([lb, fill]) => s.appendChild(btn('chip', lb, typeof fill === 'function' ? 'Open it beside the chat' : 'Start the box with this',
+      () => { if (typeof fill === 'function') return fill(); const b = $('box'); b.value = fill; b.focus(); grow(); })));
   }
 
   /* ---------- header: privacy (M3) + spend (M4) ---------- */
@@ -142,6 +144,11 @@
           a.appendChild(btn('btn', ttl, 'Open it beside the chat', () => openSide('v' + m.ts, ttl, b => visual(b, m.visual))));
           d.appendChild(a);
         }
+        if (m.actions && m.actions.length) {          /* 🎨 M6: proposed maker steps — tap = run */
+          const a = el('div', 'acts mk');
+          m.actions.forEach(x => a.appendChild(btn('btn pri', x.label, 'Run this maker step', ev => { ev.currentTarget.disabled = true; runAction(x); })));
+          d.appendChild(a);
+        }
         const h = handoffBits(m, m === lastA && !chat.busy && m.routed !== 'baraddur'); if (h) d.appendChild(h);
       } else d.appendChild(document.createTextNode(m.content || ''));
       if (m.files && m.files.length) {
@@ -195,6 +202,7 @@
     if (text == null) {
       const f = chat && chat.focus, r = chat && chat.readiness;
       if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
+      else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
       else if (build && !build.fin) { text = `🚀 ${build.title || 'Build'} · ${build.stage || '…'}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
       else if (mode() === 'build' && r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
         if (r.pct >= 80) onTap = () => { location.href = '/guided?chat=' + encodeURIComponent(chat.id); }; }
@@ -239,7 +247,11 @@
   }
   async function refresh() { try { setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id))); } catch (e) { oops(e); } }
   async function open(id) { clear(); closeSide(); chat = { id }; await refresh(); }
-  async function newChat() { clear(); closeSide(); build = null; setChat(await api('POST', 'new', { face: 'lab' })); $('box').focus(); }
+  async function newChat() {
+    clear(); closeSide(); build = null; let v = await api('POST', 'new', { face: 'lab' });
+    if (modes()._last === 'make') v = await api('POST', 'mode', { id: v.id, mode: 'make' }).catch(() => v);
+    setChat(v); $('box').focus();
+  }
   async function send(text) {
     text = (text || '').trim(); if (!text || !chat) return;
     if (chat.busy) { $('box').value = text; return; }
@@ -281,6 +293,11 @@
       ['📎', 'Attach files', 'Pictures, video, any file', g],
       ['🧾', 'Build prompt · 💡 Park · 🔄 Consolidate', 'Chat → .md prompt, save ideas, merge chats', g],
     ]],
+    ['🎨 Make', [
+      ['📚', 'Characters', 'The shared library — layers, 🩺 checks, privacy', () => '#library'],
+      ['👗', 'Wardrobe', 'Pick a character, pick clothes, render', () => '#wardrobe'],
+      ['🧍', 'New character', 'Name, age, looks → anchor picture', () => '#newchar'],
+    ]],
     ['Lab pages', [
       ['🧪', 'Workbench (bench)', 'Models side by side, runs, library', () => '/workbench'],
       ['✦', 'Make box', 'One box: picture, video, sound', () => '/make'],
@@ -298,6 +315,8 @@
       b.appendChild(el('h2', '', h));
       for (const [ic, lb, s, href] of items) {
         const a = el('a', 'it'); a.href = href(); a.append(el('span', '', ic), el('span', '', lb), el('span', 's', s)); b.appendChild(a);
+        const go = { '#library': library, '#wardrobe': dressPicker, '#newchar': newCharacter }[a.getAttribute('href')];
+        if (go) a.onclick = ev => { ev.preventDefault(); $('drawer').close(); go(); };
       }
     }
     b.appendChild(el('h2', '', 'Overrides — old pickers (the switchboard reads them as pins)'));
@@ -325,6 +344,154 @@
   $('tools').onclick = () => { drawDrawer(); $('drawer').showModal(); $('tools').setAttribute('aria-expanded', 'true'); };
   $('drawer').addEventListener('close', () => $('tools').setAttribute('aria-expanded', 'false'));
   $('drawer').addEventListener('click', e => { if (e.target === $('drawer')) $('drawer').close(); });   /* backdrop tap (closedby fallback) */
+
+  /* ---------- 🎨 M6 makers: jobs, 📚 library, 👗 wardrobe, 🧍 new character ---------- */
+  async function lab(method, path, body) {
+    const r = await fetch('/api/makers/' + path, method === 'GET' ? {} :
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok || d.ok === false) throw new Error(((d.icon || '') + ' ' + (d.message || d.error || ('HTTP ' + r.status))).trim());
+    return d;
+  }
+  const pic = p => '/api/makers/pic?path=' + encodeURIComponent(p || '');
+  const PRIVW = { '': 'Follow the switch', open: '🌐 Open', private: '🔒 Private', local: '🏠 Local only' };
+  async function runAction(a) {
+    if (!chat) return;
+    try {
+      clear(); const d = await lab('POST', 'run', { action: { tool: a.tool, args: a.args, label: a.label }, chat: chat.id, privacy: chat.privacy || 'open' });
+      mk = d.job; drawNow(); watchJob();
+    } catch (e) { oops(e); }
+  }
+  function watchJob() {
+    clearTimeout(mkT);
+    if (!mk || mk.state !== 'running') return;
+    mkT = setTimeout(async () => {
+      try { mk = (await lab('GET', 'job?id=' + encodeURIComponent(mk.id))).job; } catch (e) { mk = { ...mk, state: 'failed', error: e.message }; }
+      drawNow();
+      if (mk.state === 'running') return watchJob();
+      if (mk.state === 'failed') return oops(new Error(mk.error || 'That step stopped.'));
+      showResult(mk);
+    }, 2000);
+  }
+  function showResult(j) {
+    const r = j.result || {};
+    openSide('mk' + j.id, '🎨 ' + j.label, b => {
+      if (r.video) { const v = el('video'); v.controls = true; v.playsInline = true; v.src = pic(r.path); b.appendChild(v); b.appendChild(el('div', 'note', r.path)); }
+      else if (r.path) { const i = el('img'); i.src = pic(r.path); i.alt = j.label; b.appendChild(i); }
+      const line = [r.model ? '🧠 ' + r.model : '', r.layer ? '📁 ' + r.layer : '', r.check === 'unchecked' ? '🟡 waits for sister ✅' : ''].filter(Boolean).join(' · ');
+      if (line) b.appendChild(el('div', 'note', line));
+      if (r.id) b.appendChild(btn('btn', '📚 Open the character', null, () => character(r.id)));
+    });
+  }
+  async function library() {
+    try {
+      const d = await lab('GET', 'character');
+      openSide('lib', '📚 Characters', b => {
+        const top = el('div', 'acts'); top.append(btn('btn pri', '🧍 New character', null, newCharacter), btn('btn', '👗 Wardrobe', null, () => dressPicker()));
+        b.appendChild(top);
+        if (!(d.characters || []).length) { b.appendChild(el('div', 'note', 'No characters yet — make one, or ⭐ a picture in Guided.')); return; }
+        const g = el('div', 'thumbs lib');
+        d.characters.forEach(c => { const t = btn('', null, 'Open ' + c.name, () => character(c.id));
+          if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.loading = 'lazy'; t.appendChild(i); }
+          t.appendChild(el('span', 'cap', (c.privacy === 'local' ? '🏠 ' : c.privacy === 'private' ? '🔒 ' : '') + c.name)); g.appendChild(t); });
+        b.appendChild(g);
+      });
+    } catch (e) { oops(e); }
+  }
+  const LAYW = { body: '🧍 Body', wardrobe: '👗 Wardrobe', anatomy: '🩺 Anatomy (medical)', renders: '🖼 Renders' };
+  async function character(id) {
+    try {
+      const d = await lab('GET', 'character?id=' + encodeURIComponent(id)), c = d.card || {};
+      openSide('ch' + id, '🎭 ' + (c.name || id), b => {
+        if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.className = 'anchor'; b.appendChild(i); }
+        b.appendChild(el('div', 'note', c.brief || ''));
+        const ps = el('select'); ps.setAttribute('aria-label', 'This character’s privacy');
+        Object.entries(PRIVW).forEach(([v, t]) => ps.appendChild(new Option(t, v))); ps.value = d.privacy || '';
+        ps.onchange = async () => { try { await lab('POST', 'privacy', { id, privacy: ps.value }); } catch (e) { oops(e); } };
+        const w = el('label', 'pin'); w.append(el('span', '', '🔒 Privacy for this character'), ps); b.appendChild(w);
+        const cut = el('input'); cut.type = 'text'; cut.placeholder = '🩺 Cutaway, e.g. right knee, side view'; cut.setAttribute('aria-label', 'Anatomy view to make');
+        const a = el('div', 'acts'); a.append(btn('btn pri', '👗 Dress', null, () => dressPicker(id)),
+          btn('btn', '🩺 Anatomy view', 'A medical cutaway — starts 🟡 until your sister checks it', () => {
+            const what = cut.value.trim(); if (!what) { cut.focus(); return; }
+            runAction({ tool: 'pose', args: { id, pose: what, anatomy: true }, label: '🩺 ' + c.name + ': ' + what });
+          }));
+        b.append(a, cut);
+        for (const [k, lbl] of Object.entries(LAYW)) {
+          const xs = (d.layers || {})[k] || []; if (!xs.length) continue;
+          b.appendChild(el('h3', '', `${lbl} · ${xs.length}`));
+          const g = el('div', 'thumbs');
+          xs.slice().reverse().forEach(e => {
+            const box = el('div', 'layer'), i = el('img'); i.src = pic(e.abs); i.alt = (e.tags || []).join(', ') || k; i.loading = 'lazy'; box.appendChild(i);
+            if (k === 'anatomy') box.appendChild(checkBits(id, e, () => character(id)));
+            g.appendChild(box);
+          });
+          b.appendChild(g);
+        }
+      });
+    } catch (e) { oops(e); }
+  }
+  function checkBits(id, e, again) {              /* 🩺 D8: usable only once checked by his sister */
+    const st = (e.check || {}).state || 'unchecked', w = el('div', 'chk');
+    w.appendChild(el('span', 'st', st === 'checked' ? '✅ ' + (e.check.by || '') : st === 'rejected' ? '❌ ' + (e.check.note || '') : '🟡 unchecked'));
+    const note = el('input'); note.type = 'text'; note.placeholder = 'What’s wrong?'; note.setAttribute('aria-label', 'What is wrong with it');
+    const go = async (verdict, by) => {
+      if (verdict === 'no' && !note.value.trim()) { note.hidden = false; note.focus(); return; }
+      try { await lab('POST', 'check', { id, file: e.file, verdict, by, note: note.value.trim() }); again(); } catch (x) { oops(x); }
+    };
+    if (st !== 'checked') w.append(btn('btn', '✅ Sister', 'She checked it', () => go('ok', 'sister')), btn('btn', '✅ For her', 'Your tap on her behalf', () => go('ok', 'scott')));
+    note.hidden = true; w.append(btn('btn', '❌', 'Send back with a note', () => go('no', 'scott')), note);
+    if (st === 'rejected' && e.note) w.appendChild(btn('btn pri', '🔁 Remake', 'Make it again with her note', () =>
+      runAction({ tool: 'pose', args: { id, pose: `${e.note}. Fix: ${e.check.note || ''}`, anatomy: true }, label: '🩺 Remake: ' + e.note })));
+    return w;
+  }
+  async function dressPicker(pre) {
+    try {
+      const [cs, wd] = await Promise.all([lab('GET', 'character'), lab('GET', 'wardrobe')]);
+      openSide('dress', '👗 Wardrobe', b => {
+        const sel = el('select'); sel.setAttribute('aria-label', 'Character');
+        (cs.characters || []).forEach(c => sel.appendChild(new Option(c.name, c.id))); if (pre) sel.value = pre;
+        const w = el('label', 'pin'); w.append(el('span', '', '1. Character'), sel); b.appendChild(w);
+        if (!(cs.characters || []).length) { b.appendChild(el('div', 'note', 'No characters yet.')); b.appendChild(btn('btn pri', '🧍 New character', null, newCharacter)); return; }
+        b.appendChild(el('h3', '', '2. Clothes (tick any)'));
+        const box = el('div', 'items'), picked = new Set(), by = {};
+        (wd.items || []).forEach(x => { (by[x.kind] = by[x.kind] || []).push(x); });
+        Object.keys(by).sort().forEach(k => { box.appendChild(el('div', 'kind', k));
+          by[k].forEach(x => { const l = el('label', 'tick'), cb = el('input'); cb.type = 'checkbox';
+            cb.onchange = () => { if (cb.checked) picked.add(x.id); else picked.delete(x.id); }; l.append(cb, el('span', '', x.name), el('span', 's', x.words)); box.appendChild(l); }); });
+        if (!(wd.items || []).length) box.appendChild(el('div', 'note', 'The wardrobe is empty — add the first item below.'));
+        b.appendChild(box);
+        const add = el('details'); add.appendChild(el('summary', '', '＋ New clothing item'));
+        const n = el('input'), wds = el('input'), k = el('select'); n.type = 'text'; wds.type = 'text';
+        n.placeholder = 'Name (e.g. Teal scrubs)'; wds.placeholder = 'How it looks (e.g. teal hospital scrubs, short sleeves)';
+        n.setAttribute('aria-label', 'Item name'); wds.setAttribute('aria-label', 'How it looks'); k.setAttribute('aria-label', 'Kind');
+        (wd.kinds || ['other']).forEach(x => k.appendChild(new Option(x, x)));
+        add.append(n, wds, k, btn('btn', 'Add', null, async () => { if (!n.value.trim()) return; try { await lab('POST', 'wardrobe', { name: n.value, words: wds.value || n.value, kind: k.value }); dressPicker(sel.value); } catch (e) { oops(e); } }));
+        b.appendChild(add);
+        const look = el('input'); look.type = 'text'; look.placeholder = '✏ Or say it (optional)'; look.setAttribute('aria-label', 'Extra outfit words');
+        b.appendChild(look);
+        b.appendChild(btn('btn pri', '🎨 3. Render', 'Make the picture — it saves to the character’s 👗 layer', () => {
+          if (!picked.size && !look.value.trim()) return oops(new Error('👗 Tick a clothing item or say what they wear.'));
+          const nm = sel.options[sel.selectedIndex].text;
+          runAction({ tool: 'character_dress', args: { id: sel.value, outfits: [...picked], look: look.value.trim() }, label: '👗 Dress ' + nm });
+        }));
+      });
+    } catch (e) { oops(e); }
+  }
+  function newCharacter() {
+    openSide('newchar', '🧍 New character', b => {
+      b.appendChild(el('div', 'note', 'Invented adults only. One anchor picture is made, then the character joins the shared library.'));
+      const f = {};
+      [['name', 'Name'], ['age', 'Age (18+)'], ['brief', 'Looks in plain words (hair, build, skin, height)'], ['body_notes', 'Body notes (optional)']].forEach(([k, ph]) => {
+        const i = el('input'); i.type = k === 'age' ? 'number' : 'text'; if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
+        i.placeholder = ph; i.setAttribute('aria-label', ph); f[k] = i; b.appendChild(i); });
+      b.appendChild(btn('btn pri', '🎨 Make the anchor picture', null, () => {
+        const age = parseInt(f.age.value, 10);
+        if (!f.name.value.trim() || !(age >= 18)) return oops(new Error('🔞 A name and an age of 18 or over.'));
+        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: f.brief.value.trim(), body_notes: f.body_notes.value.trim() }, label: '🧍 Make ' + f.name.value.trim() });
+      }));
+      f.name.focus();
+    });
+  }
 
   /* ---------- boot ---------- */
   async function boot() {
