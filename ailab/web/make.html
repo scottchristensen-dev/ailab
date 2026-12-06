@@ -69,6 +69,7 @@
     <button class="chip" data-k="picture">🎨 Make an image</button>
     <button class="chip" data-k="video">🎬 Create a video</button>
     <button class="chip" data-k="build">🛠 Build app</button>
+    <button class="chip" data-k="buddy">🎭 Desk buddy</button>
   </div>
   <div class="dock">
     <div id="kind"></div>
@@ -90,7 +91,7 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const KINDS = { ask: '💬 Ask', picture: '🎨 Image', video: '🎬 Video', build: '🛠 Build app' };
+  const KINDS = { ask: '💬 Ask', picture: '🎨 Image', video: '🎬 Video', build: '🛠 Build app', buddy: '🎭 Desk buddy — head to toe, plain background, made in Hermes' };
   let kind = '', mode = localStorage.getItem('onebox.mode') || 'fast';
   /* 📐 + ⚖ (2026-12-03 desk-buddy test: the box made a wide picture for a tall buddy and only ever tried one model) */
   const SHAPES = [['', '📐 Auto'], ['9:16', '📐 Tall'], ['16:9', '📐 Wide'], ['1:1', '📐 Square']];
@@ -119,6 +120,7 @@
     $('kind').textContent = k ? KINDS[k] + ' — tap again to clear' : ''; $('box').focus(); }
   // what kind when no chip is picked: plain words decide
   function guess(t) {
+    if (/\b(desk ?buddy|screen ?buddy|eidolon)\b/i.test(t)) return 'buddy';
     if (/\b(video|clip|animation|animate|movie)\b/i.test(t)) return 'video';
     if (/\b(build|make|create)\b.{0,30}\b(app|website|site|tool|page|game|bot|script)\b/i.test(t)) return 'build';
     if (/\b(image|picture|poster|photo|drawing|painting|illustration|logo|art|portrait|wallpaper|icon|render|shot)\b/i.test(t) || /^(draw|paint|make me a|show me a)\b/i.test(t)) return 'picture';
@@ -204,7 +206,21 @@
     const k = kind || guess(text);
     $('thread').append(el('div', 'me', text)); $('chips').classList.add('hide');
     $('box').value = ''; try { localStorage.removeItem('onebox.draft'); } catch (e) {} grow(); setKind('');
-    if (k === 'picture' || k === 'video') make(text, k); else toGuided(text, k);
+    if (k === 'buddy') buddy(text); else if (k === 'picture' || k === 'video') make(text, k); else toGuided(text, k);
+  }
+  /* 🎭 2026-12-06 Scott: "take a video, image, or brand new prompt and turn it into the perfect desk buddy" — words go to
+     Hermes ▸ Media ▸ 🎭 Desk buddy (?words=), which makes a framed head-to-toe start picture on gandalf, then the buddy */
+  async function buddy(text) {
+    const card = el('div', 'card'); const st = el('p', 'steps', '🎭 handing it to Hermes…'); card.append(st); $('thread').append(card);
+    try {
+      const s = await (await fetch('/api/state', { credentials: 'same-origin' })).json();
+      const base = String((s && s.hermes_url) || '').replace(/\/$/, '');
+      if (!base) { st.textContent = '⚠ The Lab isn\'t connected to Hermes (no Hermes address in Settings).'; return; }
+      const words = text.replace(/\b(make|create)?\s*(me\s+)?(a\s+)?desk ?buddy( of| from)?\s*[:,-]?\s*/i, '').trim() || text;
+      const w = window.open(base + '/studio/media?tool=buddy&words=' + encodeURIComponent(words), '_blank');
+      st.textContent = w ? '✅ opened Hermes 🎭 Desk buddy — the start picture shows on its shelf in about a minute, then the buddy is made'
+                         : '⚠ The browser blocked the new tab — allow pop-ups for the Lab, then send it again.';
+    } catch (e) { st.textContent = '⚠ ' + (e.message || e); }
   }
   function grow() { const b = $('box'); b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, innerHeight * 0.4) + 'px'; $('send').disabled = !b.value.trim(); }
   document.querySelectorAll('.chip').forEach(c => c.onclick = () => setKind(kind === c.dataset.k ? '' : c.dataset.k));
@@ -240,7 +256,7 @@
   $('box').addEventListener('paste', e => { const f = [...((e.clipboardData && e.clipboardData.files) || [])][0]; if (f) { e.preventDefault(); takeFile(f); } });
   paintMode();
   try { const dr = localStorage.getItem('onebox.draft'); if (dr && !$('box').value) { $('box').value = dr; grow(); } } catch (e) {}
-  { const qk = new URLSearchParams(location.search).get('kind'); if (qk === 'picture' || qk === 'video') setKind(qk); }   // ✦ Ask → /make?kind=picture
+  { const qk = new URLSearchParams(location.search).get('kind'); if (qk === 'picture' || qk === 'video' || qk === 'buddy') setKind(qk); }   // ✦ Ask → /make?kind=picture
 })();
 </script>
 <script src="/desk-buddy-lab.js" defer></script><!-- 🎭 2026-12-02 Desk buddy chip on media -->
