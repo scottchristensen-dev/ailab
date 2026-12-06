@@ -10,6 +10,8 @@ import urllib.request
 
 # A local model (Ollama) may need minutes on its first call: it loads into memory and may think first.
 LOCAL_TIMEOUT_S, HOSTED_TIMEOUT_S = 300, 120
+# 2026-12-06: AI/ML API runs the Qwen4 uncensored writer as one llama.cpp box; a cold start took 123 s in a real call.
+SLOW_HOSTS_S = {"api.aimlapi.com": 300}
 
 
 class HttpError(Exception):
@@ -22,7 +24,7 @@ def http_json(method: str, url: str, headers: dict | None = None, body: dict | N
               timeout: float | None = None) -> dict:
     if timeout is None:
         host = (urllib.parse.urlparse(url).hostname or "").lower()
-        timeout = LOCAL_TIMEOUT_S if host in ("127.0.0.1", "localhost", "::1") else HOSTED_TIMEOUT_S
+        timeout = LOCAL_TIMEOUT_S if host in ("127.0.0.1", "localhost", "::1") else SLOW_HOSTS_S.get(host, HOSTED_TIMEOUT_S)
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json", **(headers or {})})

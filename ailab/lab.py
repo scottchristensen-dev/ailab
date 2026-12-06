@@ -56,6 +56,8 @@ class Lab:
                 "sensitive": bool(project.get("sensitive"))}
         if tool:
             args["tool"] = tool                                      # 🛠 U3.4: one forced tool (Hermes llm_call)
+        if p.name == "aimlapi":                                     # 2026-12-06: Qwen4 cold start ~2 min > Hermes's 40 s sync call
+            args["long"] = True                                      # → straight to a Hermes job (300 s), no wasted first call
         try:
             try:
                 r = self.mcp.call("llm_call", args)

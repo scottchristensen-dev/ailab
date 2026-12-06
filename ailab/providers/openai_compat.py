@@ -33,6 +33,10 @@ class OpenAICompat(Provider):
         if self.name == "venice":
             # No Venice house system prompt (it would reshape Scott's words); no <think> blocks in the answer.
             return {"venice_parameters": {"include_venice_system_prompt": False, "strip_thinking_response": True}}
+        if self.name == "aimlapi":
+            # 2026-12-06 real test: Qwen4 uncensored honours reasoning_effort "none" (enable_thinking=false is ignored);
+            # without it the reply budget went on thinking and the answer came back empty.
+            return {"reasoning_effort": "none"}
         if self.name == "ollama":
             # 2026-11-21 real run: qwen3.5 on gandalf's CPU spent minutes "thinking" before the first word and
             # timed out. Ollama's /v1 endpoint honours reasoning_effort "none" (it ignores think:false there).
