@@ -1,7 +1,29 @@
 """⭐ roster: recommended models float to the top of a live list; nothing is invented for a live provider."""
+import os
+import tempfile
 import unittest
 
 from ailab import roster
+
+# The base roster is under test, not Scott's live 🆕 Scout swaps in ~/hermes-data (2026-12-05: his applied
+# qwen-3-6-plus → qwen-3-7-plus made the Venice test fail on gandalf). Point HERMES_DATA at an empty folder.
+_ENV = {}
+
+
+def setUpModule():
+    _ENV["old"] = os.environ.get("HERMES_DATA")
+    _ENV["tmp"] = tempfile.TemporaryDirectory()
+    os.environ["HERMES_DATA"] = _ENV["tmp"].name
+    roster._SCOUT_SEEN[0] = None
+
+
+def tearDownModule():
+    if _ENV["old"] is None:
+        os.environ.pop("HERMES_DATA", None)
+    else:
+        os.environ["HERMES_DATA"] = _ENV["old"]
+    _ENV["tmp"].cleanup()
+    roster._SCOUT_SEEN[0] = None
 
 
 class Roster(unittest.TestCase):
