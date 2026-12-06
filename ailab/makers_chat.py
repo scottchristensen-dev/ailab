@@ -3,6 +3,10 @@
 A Make-mode reply carries buttons (Hermes forge/chat/makeract.py). Scott's tap → POST /api/makers/run → one job here:
   character_make   new invented adult → anchor picture → Hermes cast_make (+ 'body' layer)
   character_dress  the character (reference picture) wearing wardrobe items → 'wardrobe' layer, tagged with item ids
+  garment_make     a wardrobe item's own picture (the garment alone) → Hermes wardrobe_pic; Dress then hands it to the
+                   picture model as a reference, so clothing is an asset that moves between characters (Scott 2026-12-05)
+  cast_batch       N varied invented adults at once (mostly women, varied ethnicity/height/build, all healthy), each with
+                   its anchor + 4 body views; stops at a spend cap (Scott 2026-12-05 "3": batch + auto-chain)
   body_views       medical base set (Scott 2026-12-05): no clothing, 4 views front/left/back/right → 'body' layer;
                    clothing is added later, only for clothing modeling (👗 Dress)
   pose             the character in a pose → 'renders' (anatomy:true → 'anatomy', 🟡 unchecked until sister ✅)
@@ -28,7 +32,7 @@ from pathlib import Path
 from . import cast, picture, picture_route
 from .mcp_client import HermesRefused
 
-TOOLS = ("character_make", "character_dress", "body_views", "pose", "motion", "picture_make", "asset_save")
+TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "asset_save")
 STRICT = {"open": 0, "private": 1, "local": 2}
 REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
 ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
@@ -165,9 +169,13 @@ def _words(c: dict, outfit: str = "") -> str:
     return base + (f". {notes}" if notes else "") + (f". Wearing {outfit}" if outfit else "")
 
 
-def _wardrobe(mcp, ids: list) -> tuple[str, list[str], list[str]]:
+def _items(mcp, ids: list) -> list[dict]:
     items = {w["id"]: w for w in (mcp.call("wardrobe_list", {}).get("items") or [])}
-    got = [items[i] for i in ids if i in items]
+    return [items[i] for i in ids if i in items]
+
+
+def _wardrobe(mcp, ids: list) -> tuple[str, list[str], list[str]]:
+    got = _items(mcp, ids)
     return ", ".join(w["words"] for w in got), [w["id"] for w in got], sorted({w.get("kind", "") for w in got} - {""})
 
 
@@ -247,7 +255,14 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
     if mode != "open":
         mcp.call("cast_set", {"id": made["id"], "privacy": mode})       # made in private → stays private
     out = _save(mcp, made["id"], "body", pic, name="anchor", prompt=prompt)
-    return {**out, "name": made["name"]}
+    out = {**out, "name": made["name"]}
+    if a.get("views", True):                                    # auto-chain the medical 4-view set (Scott 2026-12-05)
+        try:
+            v = _body_views(mcp, j, {"id": made["id"]})
+            out.update(views=v["views"], failed=v["failed"])
+        except MakerError as e:
+            out.update(views=[], failed=[e.message])
+    return out
 
 
 def _character_dress(mcp, j: dict, a: dict) -> dict:
@@ -259,8 +274,10 @@ def _character_dress(mcp, j: dict, a: dict) -> dict:
         raise MakerError("Pick at least one outfit item (or say what they wear).", "👗")
     mode = _mode(j, c)
     pose = " ".join(str(a.get("pose") or "").split())[:120] or "full body, standing, facing the camera"
-    prompt = f"The same person as the reference picture — {_words(c, outfit)}. {pose}. {BACKDROP}"
-    pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [_ref(mcp, c)], f"{c['name']} {outfit}")
+    garments = [w["pic_abs"] for w in _items(mcp, ids) if w.get("pic_abs")][:3]     # 👕 the garment's own picture
+    see = " — clothing exactly as in the other reference pictures" if garments else ""
+    prompt = f"The same person as the first reference picture — {_words(c, outfit)}{see}. {pose}. {BACKDROP}"
+    pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [_ref(mcp, c)] + garments, f"{c['name']} {outfit}")
     return _save(mcp, c["id"], "wardrobe", pic, name=f"{c['name']}-{(ids or ['look'])[0]}", prompt=prompt,
                  tags=kinds, outfits=ids)
 
@@ -290,6 +307,75 @@ def _body_views(mcp, j: dict, a: dict) -> dict:
     if not made:
         raise MakerError("No view came back — " + "; ".join(failed), "🧍")
     return {**made[0], "views": made, "failed": failed, "name": c["name"]}
+
+
+def _garment_make(mcp, j: dict, a: dict) -> dict:
+    """👕 A wardrobe item's own picture: the garment alone, no person → Hermes wardrobe_pic (shared by every character)."""
+    got = _items(mcp, [str(a.get("id") or "")])
+    if not got:
+        raise MakerError("Pick a wardrobe item first.", "👕")
+    w = got[0]
+    prompt = (f"Product photo of {w['words']}, the garment alone shown flat and fully visible, front view, no person, "
+              f"no body, no mannequin, no text. {BACKDROP}")
+    pic = make_picture(mcp, j, prompt, models_for(_mode(j), refs=False), [], w["name"], shape="1:1")
+    it = mcp.call("wardrobe_pic", {"id": w["id"], "b64": pic["b64"], "model": pic.get("model", "")})
+    return {"path": it.get("pic_abs", ""), "item": w["id"], "name": w["name"], "layer": "", "model": pic.get("model", "")}
+
+
+# 👥 batch of varied invented adults (Scott 2026-12-05: mostly women for ultrasound + fashion; varied, all healthy)
+FIRST_W = ("Ava", "Mei", "Zara", "Lucia", "Amara", "Ingrid", "Priya", "Sofia", "Naomi", "Leila", "Hana", "Camila", "Freya",
+           "Imani", "Yuki", "Elena", "Noor", "Talia", "Rosa", "Keira", "Anya", "Maya", "Ines", "Chloe", "Esi", "Lina",
+           "Valeria", "Sakura", "Aisha", "Greta", "Daniela", "Thandi", "Mira", "Jade", "Olga", "Paloma", "Rin", "Selin")
+FIRST_M = ("Marcus", "Kenji", "Omar", "Lucas", "Tariq", "Anders", "Diego", "Kwame", "Ravi", "Mateo", "Jonah", "Arjun")
+ORIGIN = ("East Asian", "South Asian", "Southeast Asian", "West African", "East African", "Black American", "Afro-Caribbean",
+          "Latina", "Middle Eastern", "Northern European", "Southern European", "Eastern European", "Pacific Islander",
+          "Indigenous American", "mixed-heritage")
+HEIGHT = ("petite, about 5'0\"", "short, about 5'3\"", "average height, about 5'5\"", "tall, about 5'9\"",
+          "very tall, about 6'0\"")
+BUILD = ("slim build", "athletic build", "average build", "curvy build", "full-figured build", "soft plus-size build",
+         "muscular build", "pear-shaped figure", "hourglass figure", "straight, narrow-hipped figure")
+HAIR = ("short black hair", "long straight dark hair", "curly brown hair", "a blonde bob", "long red hair", "braided hair",
+        "shoulder-length auburn hair", "a natural afro", "a dark pixie cut", "wavy light-brown hair", "long black braids")
+
+
+def _brief(rng, man: bool) -> tuple[str, int, str]:
+    age = rng.randint(21, 55)
+    brief = (f"{'man' if man else 'woman'}, {rng.choice(ORIGIN)}, {rng.choice(HEIGHT)}, {rng.choice(BUILD)}, "
+             f"{rng.choice(HAIR)}, healthy")
+    return brief, age, rng.choice(FIRST_M if man else FIRST_W)
+
+
+def _cast_batch(mcp, j: dict, a: dict) -> dict:
+    import random                                                   # noqa: PLC0415
+    n = max(1, min(12, int(a.get("count") or 1)))
+    mix = str(a.get("mix") or "women")
+    cap = float(a.get("cap") or 3.0)                                # $ — local models cost $0, so 🏠 never hits it
+    notes = " ".join(str(a.get("notes") or "").split())[:200]
+    rng = random.Random(a.get("seed"))
+    try:
+        taken = {str(c.get("name", "")).lower() for c in mcp.call("cast_list", {}).get("characters") or []}
+    except HermesRefused:
+        taken = set()
+    made, failed = [], []
+    for i in range(n):
+        if float(j.get("usd") or 0) >= cap:
+            _step(j, f"💵 Stopped at ${cap:.2f} — {len(made)} of {n} made")
+            break
+        man = mix == "any" and rng.random() < 0.5 or mix == "mostly women" and rng.random() < 0.1
+        brief, age, name = _brief(rng, man)
+        if name.lower() in taken:
+            name = f"{name} {chr(65 + i)}"
+        taken.add(name.lower())
+        _step(j, f"👥 {i + 1}/{n}: {name} …")
+        try:
+            r = _character_make(mcp, j, {"name": name, "age": age, "brief": brief + (f", {notes}" if notes else ""),
+                                         "views": a.get("views", True)})
+            made.append({"id": r["id"], "name": r["name"], "path": r["path"], "views": len(r.get("views") or [])})
+        except MakerError as e:
+            failed.append(f"{name}: {e.message}")
+    if not made:
+        raise MakerError("No character came back — " + "; ".join(failed or ["spend cap reached"]), "👥")
+    return {"path": made[0]["path"], "layer": "body", "id": made[0]["id"], "made": made, "failed": failed}
 
 
 def _pose(mcp, j: dict, a: dict) -> dict:

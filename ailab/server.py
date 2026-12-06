@@ -674,6 +674,13 @@ class App:
     def makers_wardrobe(self, b: dict | None = None) -> tuple[int, dict]:
         if b is None:
             return self._mk(lambda: {"ok": True, **self._cast_mcp().call("wardrobe_list", {})})
+        op = str(b.get("op") or "add")                             # 👕 set (edit/remove) · ⭐ closet (Scott 2026-12-05)
+        if op == "set":
+            return self._mk(lambda: {"ok": True, "item": self._cast_mcp().call("wardrobe_set", {
+                k: b.get(k) for k in ("id", "name", "words", "kind", "tags", "remove") if b.get(k) is not None})})
+        if op == "closet":
+            return self._mk(lambda: {"ok": True, **self._cast_mcp().call("cast_closet", {
+                k: b.get(k) for k in ("id", "add", "drop", "from", "move") if b.get(k) is not None})})
         return self._mk(lambda: {"ok": True, "item": self._cast_mcp().call("wardrobe_add", {
             k: b.get(k) for k in ("name", "words", "kind", "tags") if b.get(k) is not None})})
 

@@ -45,7 +45,7 @@
   const START = {
     build: [['🧭 Plan a feature', 'Help me plan a new feature: '], ['🐞 Fix something', 'Something is broken: '],
             ['🗺 Where are we on…', 'Where are we on '], ['🔍 Review a page', 'Review this page and tell me the top 3 fixes: ']],
-    make: [['🧍 Make a character', () => newCharacter()], ['🩺 Medical body views', () => bodyViewsPicker()],
+    make: [['🧍 Make a character', () => newCharacter()], ['🩺 Medical body views', () => bodyViewsPicker()], ['👥 Batch of characters', () => batchPicker()],
            ['👗 Dress a character', () => dressPicker()],
            ['📚 Characters', () => library()], ['🖼 A picture', 'Make a picture of '], ['🏃 A motion', 'Make a motion: ']],
   };
@@ -388,7 +388,7 @@
     try {
       const d = await lab('GET', 'character');
       openSide('lib', '📚 Characters', b => {
-        const top = el('div', 'acts'); top.append(btn('btn pri', '🧍 New character', null, newCharacter), btn('btn', '👗 Wardrobe', null, () => dressPicker()));
+        const top = el('div', 'acts'); top.append(btn('btn pri', '🧍 New character', null, newCharacter), btn('btn', '👥 Batch', null, batchPicker), btn('btn', '👗 Wardrobe', null, () => dressPicker()));
         b.appendChild(top);
         if (!(d.characters || []).length) { b.appendChild(el('div', 'note', 'No characters yet — make one, or ⭐ a picture in Guided.')); return; }
         const g = el('div', 'thumbs lib');
@@ -463,28 +463,60 @@
       });
     } catch (e) { oops(e); }
   }
-  async function dressPicker(pre) {
+  async function dressPicker(pre) {             /* 👗 clothing modeling: garments are their own assets (Scott 2026-12-05) */
     try {
       const [cs, wd] = await Promise.all([lab('GET', 'character'), lab('GET', 'wardrobe')]);
-      openSide('dress', '👗 Wardrobe', b => {
+      openSide('dress', '👗 Wardrobe', async b => {
+        const chars = cs.characters || [];
+        if (!chars.length) { b.appendChild(el('div', 'note', 'No characters yet.')); b.appendChild(btn('btn pri', '🧍 New character', null, newCharacter)); return; }
+        b.appendChild(el('div', 'note', 'For clothing modeling. Medical work skips this — use 🧍 Body views on the character.'));
         const sel = el('select'); sel.setAttribute('aria-label', 'Character');
-        (cs.characters || []).forEach(c => sel.appendChild(new Option(c.name, c.id))); if (pre) sel.value = pre;
+        chars.forEach(c => sel.appendChild(new Option(c.name, c.id))); if (pre) sel.value = pre;
         const w = el('label', 'pin'); w.append(el('span', '', '1. Character'), sel); b.appendChild(w);
-        if (!(cs.characters || []).length) { b.appendChild(el('div', 'note', 'No characters yet.')); b.appendChild(btn('btn pri', '🧍 New character', null, newCharacter)); return; }
-        b.appendChild(el('h3', '', '2. Clothes (tick any)'));
-        const box = el('div', 'items'), picked = new Set(), by = {};
-        (wd.items || []).forEach(x => { (by[x.kind] = by[x.kind] || []).push(x); });
-        Object.keys(by).sort().forEach(k => { box.appendChild(el('div', 'kind', k));
-          by[k].forEach(x => { const l = el('label', 'tick'), cb = el('input'); cb.type = 'checkbox';
-            cb.onchange = () => { if (cb.checked) picked.add(x.id); else picked.delete(x.id); }; l.append(cb, el('span', '', x.name), el('span', 's', x.words)); box.appendChild(l); }); });
-        if (!(wd.items || []).length) box.appendChild(el('div', 'note', 'The wardrobe is empty — add the first item below.'));
+        const onlyW = el('label', 'tick'), only = el('input'); only.type = 'checkbox'; onlyW.append(only, el('span', '', '⭐ Only this character’s closet'));
+        b.append(el('h3', '', '2. Clothes (tick any)'), onlyW);
+        const box = el('div', 'items'), picked = new Set(); let closet = new Set();
         b.appendChild(box);
+        const star = async (id, on) => {
+          try { const r = await lab('POST', 'wardrobe', { op: 'closet', id: sel.value, [on ? 'add' : 'drop']: [id] });
+                closet = new Set((r.closet || []).map(x => x.id)); draw(); } catch (e) { oops(e); } };
+        function draw() {
+          box.innerHTML = ''; const by = {};
+          (wd.items || []).filter(x => !only.checked || closet.has(x.id)).forEach(x => { (by[x.kind] = by[x.kind] || []).push(x); });
+          Object.keys(by).sort().forEach(k => { box.appendChild(el('div', 'kind', k));
+            by[k].forEach(x => {
+              const l = el('div', 'tick'), cb = el('input'); cb.type = 'checkbox'; cb.checked = picked.has(x.id); cb.setAttribute('aria-label', 'Wear ' + x.name);
+              cb.onchange = () => { if (cb.checked) picked.add(x.id); else picked.delete(x.id); };
+              let face;
+              if (x.pic_abs) { face = el('img'); face.src = pic(x.pic_abs); face.alt = x.name; face.loading = 'lazy'; face.className = 'gthumb'; }
+              else face = btn('btn', '👕', 'Make this garment’s own picture (no person)', () =>
+                runAction({ tool: 'garment_make', args: { id: x.id }, label: '👕 Picture of ' + x.name }));
+              const s = closet.has(x.id), st = btn('btn', s ? '⭐' : '☆', s ? 'Take out of this character’s closet' : 'Add to this character’s closet', () => star(x.id, !s));
+              l.append(cb, face, el('span', '', x.name), el('span', 's', x.words), st); box.appendChild(l); }); });
+          if (!box.children.length) box.appendChild(el('div', 'note', only.checked ? 'Nothing ⭐ for this character yet.' : 'The wardrobe is empty — add the first item below.'));
+        }
+        async function loadCloset() {
+          try { const d = await lab('GET', 'character?id=' + encodeURIComponent(sel.value)); closet = new Set((d.card || {}).closet || []); } catch (e) { closet = new Set(); }
+          draw();
+        }
+        sel.onchange = loadCloset; only.onchange = draw; await loadCloset();
+        const mv = el('select'); mv.setAttribute('aria-label', 'Move ticked items to');
+        chars.forEach(c => mv.appendChild(new Option('→ ' + c.name, c.id)));
+        const mvRow = el('div', 'acts'); mvRow.append(mv, btn('btn', '⇄ Move ticked ⭐', 'Move the ticked items from this character’s closet to the other one', async () => {
+          if (!picked.size || mv.value === sel.value) return oops(new Error('⇄ Tick items and pick another character.'));
+          try { await lab('POST', 'wardrobe', { op: 'closet', id: mv.value, add: [...picked], from: sel.value, move: true }); await loadCloset(); } catch (e) { oops(e); } }));
+        b.appendChild(mvRow);
         const add = el('details'); add.appendChild(el('summary', '', '＋ New clothing item'));
         const n = el('input'), wds = el('input'), k = el('select'); n.type = 'text'; wds.type = 'text';
         n.placeholder = 'Name (e.g. Teal scrubs)'; wds.placeholder = 'How it looks (e.g. teal hospital scrubs, short sleeves)';
         n.setAttribute('aria-label', 'Item name'); wds.setAttribute('aria-label', 'How it looks'); k.setAttribute('aria-label', 'Kind');
         (wd.kinds || ['other']).forEach(x => k.appendChild(new Option(x, x)));
-        add.append(n, wds, k, btn('btn', 'Add', null, async () => { if (!n.value.trim()) return; try { await lab('POST', 'wardrobe', { name: n.value, words: wds.value || n.value, kind: k.value }); dressPicker(sel.value); } catch (e) { oops(e); } }));
+        const mk = el('label', 'tick'), mkc = el('input'); mkc.type = 'checkbox'; mkc.checked = true; mk.append(mkc, el('span', '', '👕 Also make its picture'));
+        add.append(n, wds, k, mk, btn('btn', 'Add', null, async () => { if (!n.value.trim()) return;
+          try { const r = await lab('POST', 'wardrobe', { name: n.value, words: wds.value || n.value, kind: k.value });
+                await lab('POST', 'wardrobe', { op: 'closet', id: sel.value, add: [r.item.id] });
+                if (mkc.checked) runAction({ tool: 'garment_make', args: { id: r.item.id }, label: '👕 Picture of ' + r.item.name });
+                dressPicker(sel.value); } catch (e) { oops(e); } }));
         b.appendChild(add);
         const look = el('input'); look.type = 'text'; look.placeholder = '✏ Or say it (optional)'; look.setAttribute('aria-label', 'Extra outfit words');
         b.appendChild(look);
@@ -496,6 +528,22 @@
       });
     } catch (e) { oops(e); }
   }
+  function batchPicker() {                       /* 👥 many varied characters, each with its 4 body views (Scott 2026-12-05) */
+    openSide('batch', '👥 Batch of characters', b => {
+      b.appendChild(el('div', 'note', 'Invented adults with varied heritage, height and healthy body types. Each gets an anchor picture and the 4 body views. Stops at the spend cap; local models cost $0.'));
+      const n = el('input'); n.type = 'number'; n.min = '1'; n.max = '12'; n.value = '6'; n.inputMode = 'numeric'; n.setAttribute('aria-label', 'How many (1–12)');
+      const mix = el('select'); mix.setAttribute('aria-label', 'Who');
+      [['women', 'All women'], ['mostly women', 'Mostly women (1 in 10 men)'], ['any', 'Any']].forEach(([v, t]) => mix.appendChild(new Option(t, v)));
+      const cap = el('input'); cap.type = 'number'; cap.min = '0.5'; cap.step = '0.5'; cap.value = '3'; cap.setAttribute('aria-label', 'Spend cap in dollars');
+      const notes = el('input'); notes.type = 'text'; notes.placeholder = 'Extra words for all (optional)'; notes.setAttribute('aria-label', 'Extra words');
+      [['How many (1–12)', n], ['Who', mix], ['💵 Spend cap $', cap]].forEach(([t, i]) => { const w = el('label', 'pin'); w.append(el('span', '', t), i); b.appendChild(w); });
+      b.appendChild(notes);
+      b.appendChild(btn('btn pri', '👥 Make them', null, () => {
+        const c = Math.max(1, Math.min(12, parseInt(n.value, 10) || 1));
+        runAction({ tool: 'cast_batch', args: { count: c, mix: mix.value, cap: parseFloat(cap.value) || 3, notes: notes.value.trim() }, label: '👥 Make ' + c + ' characters' });
+      }));
+    });
+  }
   function newCharacter() {
     openSide('newchar', '🧍 New character', b => {
       b.appendChild(el('div', 'note', 'Invented adults only. One anchor picture is made, then the character joins the shared library.'));
@@ -506,10 +554,11 @@
         const i = el('input'); i.type = k === 'age' ? 'number' : 'text'; if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
         i.placeholder = ph; i.setAttribute('aria-label', ph); f[k] = i; b.appendChild(i); });
       b.insertBefore(who, f.brief);
+      const vw = el('label', 'tick'), vc = el('input'); vc.type = 'checkbox'; vc.checked = true; vw.append(vc, el('span', '', '🧍 Also make the 4 body views')); b.appendChild(vw);
       b.appendChild(btn('btn pri', '🎨 Make the anchor picture', null, () => {
         const age = parseInt(f.age.value, 10);
         if (!f.name.value.trim() || !(age >= 18)) return oops(new Error('🔞 A name and an age of 18 or over.'));
-        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: [who.value, f.brief.value.trim()].filter(Boolean).join(', '), body_notes: f.body_notes.value.trim() }, label: '🧍 Make ' + f.name.value.trim() });
+        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: [who.value, f.brief.value.trim()].filter(Boolean).join(', '), body_notes: f.body_notes.value.trim(), views: vc.checked }, label: '🧍 Make ' + f.name.value.trim() });
       }));
       f.name.focus();
     });
