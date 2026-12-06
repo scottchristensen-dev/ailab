@@ -481,13 +481,16 @@
     openSide('newchar', '🧍 New character', b => {
       b.appendChild(el('div', 'note', 'Invented adults only. One anchor picture is made, then the character joins the shared library.'));
       const f = {};
+      const who = el('select'); who.setAttribute('aria-label', 'Woman or man');      /* live 12-05: a brief without it was left to the model */
+      [['woman', 'Woman'], ['man', 'Man'], ['', 'Say it in the looks']].forEach(([v, t]) => who.appendChild(new Option(t, v)));
       [['name', 'Name'], ['age', 'Age (18+)'], ['brief', 'Looks in plain words (hair, build, skin, height)'], ['body_notes', 'Body notes (optional)']].forEach(([k, ph]) => {
         const i = el('input'); i.type = k === 'age' ? 'number' : 'text'; if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
         i.placeholder = ph; i.setAttribute('aria-label', ph); f[k] = i; b.appendChild(i); });
+      b.insertBefore(who, f.brief);
       b.appendChild(btn('btn pri', '🎨 Make the anchor picture', null, () => {
         const age = parseInt(f.age.value, 10);
         if (!f.name.value.trim() || !(age >= 18)) return oops(new Error('🔞 A name and an age of 18 or over.'));
-        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: f.brief.value.trim(), body_notes: f.body_notes.value.trim() }, label: '🧍 Make ' + f.name.value.trim() });
+        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: [who.value, f.brief.value.trim()].filter(Boolean).join(', '), body_notes: f.body_notes.value.trim() }, label: '🧍 Make ' + f.name.value.trim() });
       }));
       f.name.focus();
     });
