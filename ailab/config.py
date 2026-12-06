@@ -25,6 +25,7 @@ DEFAULTS: dict = {
         "claude-sonnet-5-5": {"in": 2.0, "out": 10.0}, "claude-opus-5-5": {"in": 4.0, "out": 20.0},
         "thinkingmachines/inkling-2-small": {"in": 0.30, "out": 1.00},   # higher of two listed prices, 2026-11-23
         "openrouter/deepseek/deepseek-v4.1-flash": {"in": 0.30, "out": 1.20},
+        "aimlapi/aimlapi/qwen4-35b-a3b-uncensored": {"in": 0.12, "out": 0.90},   # aimlapi.com blog, 2026-12-06
         "openrouter/minimax/minimax-m3.1-flash": {"in": 0.15, "out": 0.60},
         "openrouter/z-ai/glm-5.3": {"in": 1.40, "out": 4.40},
         "openrouter/moonshotai/kimi-k3.1-pro": {"in": 2.0, "out": 10.0},

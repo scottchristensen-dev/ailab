@@ -30,7 +30,7 @@ JOB_USD = 1.00            # decision 10: over this per job → ask
 PRODUCTION_USD = 5.00     # decision 10: over this per Production (queue counted) → ask
 KEEP_S = 30 * 86400       # ledger rows older than this drop out of the Production total
 PROVIDERS = {             # provider → content class (its own AUP)
-    "local": "any", "localmusic": "any", "venice": "permissive",
+    "local": "any", "localmusic": "any", "venice": "permissive", "aimlapi": "permissive",   # aimlapi 2026-12-06: uncensored Qwen4 trial
     "fal": "sfw", "openrouter": "sfw", "hf": "sfw", "xai": "sfw", "grok": "sfw",
 }
 UNCENSORED = ("any", "permissive")
