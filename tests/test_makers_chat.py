@@ -41,6 +41,14 @@ class FakeHermes:
             return {"layers": self.layers[a["id"]]}
         if tool == "wardrobe_list":
             return {"items": self.items}
+        if tool == "wardrobe_pic":
+            f = self.root / f"garment-{a['id']}.png"
+            f.write_bytes(base64.b64decode(a["b64"]))
+            it = next(x for x in self.items if x["id"] == a["id"])
+            it["pic_abs"] = str(f)
+            return dict(it)
+        if tool == "cast_list":
+            return {"characters": list(self.cards.values())}
         if tool == "image_make":
             if self.refuse_cloud and not a["model"].startswith("local/"):
                 raise HermesRefused("blocked", "cloud refused")
@@ -98,6 +106,66 @@ class MakersChat(unittest.TestCase):
         self.assertIn("a red evening dress", dress["prompt"])
         self.assertNotIn("purple", dress["prompt"])
         self.assertTrue(dress.get("reference_images"))                 # identity from the body picture
+
+    def test_body_views_skip_clothing_and_fill_body_layer(self):
+        j = self.go("body_views", {"id": "c-mara-1a2b3c"})
+        self.assertEqual(j["state"], "done", j)
+        body = self.h.layers["c-mara-1a2b3c"]["body"]
+        self.assertEqual([e["tags"] for e in body],
+                         [["medical", f"view-{v}"] for v in ("front", "left", "back", "right")])
+        self.assertEqual(self.h.layers["c-mara-1a2b3c"]["wardrobe"], [])      # no wardrobe step
+        self.assertNotIn("wardrobe_list", [t for t, _ in self.h.calls])
+        for t, a in self.h.calls:
+            if t == "image_make":
+                self.assertNotIn("purple", a["prompt"])                       # brief's clothing words stripped
+                self.assertIn("unclothed", a["prompt"])
+                self.assertTrue(a.get("reference_images"))
+        self.assertEqual(len(j["result"]["views"]), 4)
+
+    def test_body_views_subset_and_front_view_becomes_the_reference(self):
+        self.go("body_views", {"id": "c-mara-1a2b3c", "views": ["front", "back"]})
+        body = self.h.layers["c-mara-1a2b3c"]["body"]
+        self.assertEqual(len(body), 2)
+        self.go("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-scrubs-01"]})
+        dress = [a for t, a in self.h.calls if t == "image_make"][-1]
+        self.assertEqual(dress["reference_images"], [body[0]["abs"]])         # front, not the newer back view
+
+    def test_body_views_local_only_stays_local(self):
+        self.go("body_views", {"id": "c-mara-1a2b3c"}, privacy="local")
+        self.assertTrue(all(m.startswith("local/") for m in self.h.models()), self.h.models())
+
+    def test_new_character_auto_makes_its_4_views_unless_told_not_to(self):
+        j = self.go("character_make", {"name": "Ines", "age": 29, "brief": "woman, short dark hair"})
+        cid = j["result"]["id"]
+        self.assertEqual(len(j["result"]["views"]), 4)
+        self.assertEqual(len(self.h.layers[cid]["body"]), 5)                  # anchor + 4 views
+        k = self.go("character_make", {"name": "Rosa", "age": 33, "brief": "woman", "views": False})
+        self.assertEqual(len(self.h.layers[k["result"]["id"]]["body"]), 1)
+
+    def test_garment_picture_then_used_when_dressing(self):
+        g = self.go("garment_make", {"id": "w-dress-02"})
+        self.assertEqual(g["state"], "done", g)
+        gp = [a for t, a in self.h.calls if t == "image_make"][-1]
+        self.assertIn("no person", gp["prompt"])
+        self.assertIn("a red evening dress", gp["prompt"])
+        self.go("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-dress-02"]})
+        dress = [a for t, a in self.h.calls if t == "image_make"][-1]
+        self.assertEqual(dress["reference_images"][1], g["result"]["path"])     # garment picture rides along
+        self.assertIn("other reference pictures", dress["prompt"])
+        self.assertFalse(self.go("garment_make", {"id": "w-nope"})["state"] == "done")
+
+    def test_batch_makes_varied_women_and_stops_at_the_cap(self):
+        j = self.go("cast_batch", {"count": 3, "mix": "women", "seed": 7})
+        self.assertEqual(j["state"], "done", j)
+        made = j["result"]["made"]
+        self.assertEqual(len(made), 3)
+        self.assertEqual(len({m["name"] for m in made}), 3)
+        briefs = [a["brief"] for t, a in self.h.calls if t == "cast_make"]
+        self.assertTrue(all(": woman," in b and "healthy" in b for b in briefs), briefs)
+        self.assertTrue(all(m["views"] == 4 for m in made))
+        c = self.go("cast_batch", {"count": 12, "cap": 0.06, "seed": 1})     # $0.01 a picture → stops after 2 characters
+        self.assertEqual(len(c["result"]["made"]), 2)
+        self.assertTrue(any("Stopped at" in s["t"] for s in c["steps"]))
 
     def test_local_only_never_calls_a_cloud_model(self):
         for tool, args in (("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-scrubs-01"]}),
