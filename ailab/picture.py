@@ -211,6 +211,10 @@ def _refs(run) -> list[str]:
         return []
 
 
+# 2026-12-06 (Scott): Qwen4 on aimlapi thinks before it answers — 300 tokens ran out mid-thought (empty reply).
+WRITER_MAX_TOKENS = {"aimlapi": 4000}
+
+
 def write_prompt(run, words: str) -> str:
     """Scott's words stay exactly as typed; a writer model (uncensored first) only adds detail after them.
     Any writer that refuses or fails is skipped; with none left, his words alone make the picture."""
@@ -220,7 +224,8 @@ def write_prompt(run, words: str) -> str:
         try:
             stage(run, "✍️", f"Adding detail to your words with {model.split('/')[-1]}")
             r = run.lab.chat(run.project, prov, model,
-                             [{"role": "system", "content": sys}, {"role": "user", "content": words}], 300,
+                             [{"role": "system", "content": sys}, {"role": "user", "content": words}],
+                             WRITER_MAX_TOKENS.get(prov, 300),
                              cap_usd=max(0.0, run.cap_usd - run.usd), task=f"lab-picture:{run.project['id']}")
             run.usd += float(r.usd or 0)
             run.tokens_in += int(getattr(r, "tokens_in", 0) or 0)
