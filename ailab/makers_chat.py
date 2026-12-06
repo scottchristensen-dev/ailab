@@ -1,0 +1,343 @@
+"""🎨 Makers as chat actions + character library (Switchboard M6, Scott 2026-12-05 — BUILD_PROMPT …switchboard-clean-lab).
+
+A Make-mode reply carries buttons (Hermes forge/chat/makeract.py). Scott's tap → POST /api/makers/run → one job here:
+  character_make   new invented adult → anchor picture → Hermes cast_make (+ 'body' layer)
+  character_dress  the character (reference picture) wearing wardrobe items → 'wardrobe' layer, tagged with item ids
+  pose             the character in a pose → 'renders' (anatomy:true → 'anatomy', 🟡 unchecked until sister ✅)
+  motion           the character's newest picture brought to life (Hermes video_make) — 🌐 Open only for now
+  picture_make     any picture, with characters as reference pictures → their 'renders' layer (else the makers folder)
+  asset_save       a picture already made → a character layer
+Library = Hermes's global cast store (<hermes-data>/assets/c-*/, mcp_cast + mcp_wardrobe) — the same folder Image Studio
+reads. Privacy (D3): the strictest of the chat's switch and each character's own toggle decides the models —
+🌐 Open: local first (Scott's picture route) then Venice · 🔒 Private / 🏠 Local only: gandalf models only (Venice image
+privacy flags are UNVERIFIED, so Private stays on the card until read on Venice's pages).
+"""
+from __future__ import annotations
+
+import base64
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+
+from . import cast, picture, picture_route
+from .mcp_client import HermesRefused
+
+TOOLS = ("character_make", "character_dress", "pose", "motion", "picture_make", "asset_save")
+STRICT = {"open": 0, "private": 1, "local": 2}
+REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
+ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
+WAIT_PIC, WAIT_VID = 10 * 60, 20 * 60
+BACKDROP = "plain light-grey background, even soft light, realistic photo"
+_JOBS: dict[str, dict] = {}
+_LOCK = threading.Lock()
+
+
+class MakerError(Exception):
+    def __init__(self, message: str, icon: str = "🎨"):
+        super().__init__(message)
+        self.message, self.icon = message, icon
+
+
+def hdata() -> Path:
+    return Path(os.environ.get("HERMES_DATA", str(Path.home() / "hermes-data"))).expanduser()
+
+
+def out_dir() -> Path:
+    return hdata() / "ailab" / "makers"
+
+
+def strictest(*modes: str) -> str:
+    ms = [m for m in modes if m in STRICT] or ["open"]
+    return max(ms, key=STRICT.get)
+
+
+def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None = None) -> list[str]:
+    """Picture models allowed under the privacy mode, in the order to try."""
+    if anatomy:
+        local = [ANATOMY_LOCAL, REF_LOCAL]
+        cloud = [REF_CLOUD] if refs else [picture.VENICE_ART]
+    else:
+        local = [REF_LOCAL]
+        cloud = [REF_CLOUD] if refs else [picture.VENICE_ART]
+    if mode in ("private", "local"):
+        return local
+    first = first or picture_route.first()
+    return local + cloud if first == "local" else cloud + local
+
+
+def no_outfit(brief: str) -> str:
+    return re.sub(r",?\s*wearing [^,.]*", "", brief or "").strip(" ,")
+
+
+# ---------------------------------------------------------------- jobs
+def run(mcp, action: dict, privacy: str = "open", chat: str = "", sync: bool = False) -> dict:
+    tool = str((action or {}).get("tool") or "")
+    if tool not in TOOLS:
+        raise MakerError("That isn't a maker button.", "❓")
+    args = action.get("args") if isinstance(action.get("args"), dict) else {}
+    jid = f"mk-{secrets.token_hex(4)}"
+    job = {"id": jid, "tool": tool, "args": args, "label": str(action.get("label") or tool)[:80], "chat": chat,
+           "privacy": privacy if privacy in STRICT else "open", "state": "running", "steps": [], "at": time.time()}
+    with _LOCK:
+        _JOBS[jid] = job
+    if sync:
+        _go(mcp, job)
+    else:
+        threading.Thread(target=_go, args=(mcp, job), daemon=True).start()
+    return view(job)
+
+
+def job(jid: str) -> dict:
+    j = _JOBS.get(jid)
+    if not j:
+        raise MakerError("That job is gone (the Lab restarted).", "⏳")
+    return view(j)
+
+
+def jobs(chat: str = "") -> list[dict]:
+    return [view(j) for j in sorted(_JOBS.values(), key=lambda j: -j["at"]) if not chat or j["chat"] == chat][:20]
+
+
+def view(j: dict) -> dict:
+    return {k: j.get(k) for k in ("id", "tool", "label", "chat", "privacy", "state", "steps", "result", "error", "at")}
+
+
+def _step(j: dict, text: str) -> None:
+    j["steps"].append({"t": text, "at": time.time()})
+
+
+def _go(mcp, j: dict) -> None:
+    try:
+        j["result"] = globals()["_" + j["tool"]](mcp, j, j["args"])
+        j["state"] = "done"
+        _step(j, "✅ Done")
+    except MakerError as e:
+        j["state"], j["error"] = "failed", f"{e.icon} {e.message}"
+    except HermesRefused as e:
+        j["state"], j["error"] = "failed", f"⛔ {e.message}" + (f" — {e.fix}" if e.fix else "")
+    except Exception as e:                                       # noqa: BLE001 — the screen shows plain words
+        j["state"], j["error"] = "failed", f"⚠️ {str(e)[:200]}"
+
+
+# ---------------------------------------------------------------- pieces
+def _card(mcp, cid: str) -> dict:
+    if not re.fullmatch(r"c-[a-z0-9-]{1,60}", str(cid or "")):
+        raise MakerError("Pick a character first.", "🎭")
+    return mcp.call("cast_get", {"id": cid})
+
+
+def _mode(j: dict, *cards: dict) -> str:
+    m = strictest(j["privacy"], *[c.get("privacy") or "" for c in cards])
+    if m != j["privacy"]:
+        _step(j, f"🔒 {m.title()} — a character's own privacy is stricter than the chat's")
+    j["used_privacy"] = m
+    return m
+
+
+def _ref(mcp, c: dict, outfits: list | None = None) -> str:
+    """Best reference picture: newest wardrobe picture with these outfits, else newest body, else the anchor."""
+    try:
+        lay = mcp.call("cast_layers", {"id": c["id"]}).get("layers") or {}
+    except HermesRefused:
+        lay = {}
+    if outfits:
+        hit = [e for e in lay.get("wardrobe", []) if set(outfits) <= set(e.get("outfits") or [])]
+        if hit:
+            return hit[-1]["abs"]
+    if lay.get("body"):
+        return lay["body"][-1]["abs"]
+    return c.get("anchor_path") or ""
+
+
+def _words(c: dict, outfit: str = "") -> str:
+    base = no_outfit(c.get("brief") or c.get("name", "")) if outfit else (c.get("brief") or c.get("name", ""))
+    notes = c.get("body_notes") or ""
+    return base + (f". {notes}" if notes else "") + (f". Wearing {outfit}" if outfit else "")
+
+
+def _wardrobe(mcp, ids: list) -> tuple[str, list[str], list[str]]:
+    items = {w["id"]: w for w in (mcp.call("wardrobe_list", {}).get("items") or [])}
+    got = [items[i] for i in ids if i in items]
+    return ", ".join(w["words"] for w in got), [w["id"] for w in got], sorted({w.get("kind", "") for w in got} - {""})
+
+
+def _wait(mcp, key: str, limit: int) -> dict:
+    t0 = time.time()
+    while True:
+        try:
+            res = mcp.call("job_wait", {"key": key, "max_s": 20})
+        except HermesRefused as e:
+            return {"state": "failed", "error": {"message": e.message}}
+        if res.get("finished") or res.get("state") in ("done", "failed", "cancelled"):
+            return res
+        if time.time() - t0 > limit:
+            return {"state": "failed", "error": {"message": f"nothing came back after {limit // 60} minutes"}}
+
+
+def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], name: str, shape: str = "") -> dict:
+    """Try each allowed model until a picture comes back → {b64, media_type, model, usd, library}."""
+    last = "no model fits this privacy mode"
+    for m in models:
+        args = {"prompt": prompt[:1500], "model": m, "name": name[:40], "task": "lab-art:makers",
+                "negative_prompt": picture.NO_TEXT}
+        if refs and m in (REF_LOCAL, REF_CLOUD):
+            args["reference_images"] = [r for r in refs if r][:4]
+        if m.startswith("local/"):
+            args["speed"] = "full" if args.get("reference_images") else "fast"
+        if shape:
+            args["aspect_ratio"] = shape
+        _step(j, f"🎨 {m.split('/')[-1]} …")
+        try:
+            start = mcp.call("image_make", args)
+        except HermesRefused as e:
+            last = e.message
+            continue
+        res = _wait(mcp, start["key"], WAIT_PIC)
+        out = res.get("result") or {}
+        if res.get("state") == "done" and out.get("b64"):
+            j["usd"] = round(float(j.get("usd") or 0) + float(out.get("usd") or 0), 4)
+            return {**out, "model": out.get("model") or m}
+        last = (res.get("error") or {}).get("message") or "no picture came back"
+    raise MakerError(f"No picture: {last}", "🖼")
+
+
+def _save(mcp, cid: str, layer: str, pic: dict, *, name: str, prompt: str, tags=(), outfits=(), note: str = "") -> dict:
+    e = mcp.call("cast_layer_add", {"id": cid, "layer": layer, "b64": pic["b64"], "name": name, "prompt": prompt[:1500], "note": note,
+                                    "model": pic.get("model", ""), "tags": list(tags), "outfits": list(outfits)})
+    return {"path": e["abs"], "file": e["file"], "layer": layer, "id": cid, "model": pic.get("model", ""),
+            "check": (e.get("check") or {}).get("state", ""), "usable": e.get("usable", True)}
+
+
+def _loose(pic: dict, name: str) -> dict:
+    d = out_dir() / time.strftime("%Y-%m-%d")
+    d.mkdir(parents=True, exist_ok=True)
+    ext = ".jpg" if "jpeg" in str(pic.get("media_type") or "") else ".png"
+    p = d / f"{time.strftime('%H%M%S')}-{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:30] or 'picture'}{ext}"
+    p.write_bytes(base64.b64decode(pic["b64"]))
+    return {"path": str(p), "model": pic.get("model", "")}
+
+
+# ---------------------------------------------------------------- the six tools
+def _character_make(mcp, j: dict, a: dict) -> dict:
+    name = " ".join(str(a.get("name") or "").split())[:40]
+    try:
+        age = int(a.get("age"))
+    except (TypeError, ValueError):
+        raise MakerError("Every character needs an age — 18 or over.", "🔞") from None
+    if not name or age < 18:
+        raise MakerError("Characters are named adults — age 18 or over.", "🔞")
+    brief = " ".join(str(a.get("brief") or "").split())[:500] or name
+    mode = _mode(j)
+    prompt = f"{name}, a {age}-year-old {brief}. {cast.PICTURE_WORDS}"
+    pic = make_picture(mcp, j, prompt, models_for(mode, refs=False), [], name)
+    made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
+                                  "source": f"ailab makers:{j.get('chat', '')}"[:200]})
+    if a.get("body_notes"):
+        mcp.call("cast_set", {"id": made["id"], "body_notes": str(a["body_notes"])})
+    if mode != "open":
+        mcp.call("cast_set", {"id": made["id"], "privacy": mode})       # made in private → stays private
+    out = _save(mcp, made["id"], "body", pic, name="anchor", prompt=prompt)
+    return {**out, "name": made["name"]}
+
+
+def _character_dress(mcp, j: dict, a: dict) -> dict:
+    c = _card(mcp, a.get("id"))
+    words, ids, kinds = _wardrobe(mcp, a.get("outfits") or [])
+    look = " ".join(str(a.get("look") or "").split())[:200]
+    outfit = ", ".join(x for x in (words, look) if x)
+    if not outfit:
+        raise MakerError("Pick at least one outfit item (or say what they wear).", "👗")
+    mode = _mode(j, c)
+    pose = " ".join(str(a.get("pose") or "").split())[:120] or "full body, standing, facing the camera"
+    prompt = f"The same person as the reference picture — {_words(c, outfit)}. {pose}. {BACKDROP}"
+    pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [_ref(mcp, c)], f"{c['name']} {outfit}")
+    return _save(mcp, c["id"], "wardrobe", pic, name=f"{c['name']}-{(ids or ['look'])[0]}", prompt=prompt,
+                 tags=kinds, outfits=ids)
+
+
+def _pose(mcp, j: dict, a: dict) -> dict:
+    c = _card(mcp, a.get("id"))
+    pose = " ".join(str(a.get("pose") or "").split())[:200]
+    if not pose:
+        raise MakerError("Say the pose.", "🧍")
+    mode = _mode(j, c)
+    anatomy = bool(a.get("anatomy"))
+    words, ids, _ = _wardrobe(mcp, a.get("outfits") or [])
+    if anatomy:
+        prompt = (f"Medical anatomical illustration, cutaway view: {pose}. Body: {no_outfit(c.get('brief', ''))}. "
+                  "Accurate anatomy, clean educational style, plain white background, no text, no labels")
+    else:
+        prompt = f"The same person as the reference picture — {_words(c, words)}. Pose: {pose}. {BACKDROP}"
+    pic = make_picture(mcp, j, prompt, models_for(mode, refs=not anatomy, anatomy=anatomy),
+                       [] if anatomy else [_ref(mcp, c, ids)], f"{c['name']} {pose}")
+    return _save(mcp, c["id"], "anatomy" if anatomy else "renders", pic, name=pose[:30], prompt=prompt,
+                 tags=["anatomy"] if anatomy else ["pose"], outfits=ids, note=pose)
+
+
+def _motion(mcp, j: dict, a: dict) -> dict:
+    c = _card(mcp, a.get("id"))
+    motion = " ".join(str(a.get("motion") or "").split())[:300]
+    if not motion:
+        raise MakerError("Say what they do.", "🏃")
+    mode = _mode(j, c)
+    if mode != "open":
+        raise MakerError("Motion runs on Venice (cloud) — not allowed in 🔒 Private / 🏠 Local only yet. "
+                         "☰ → Motion uses the local Wan path on gandalf.", "🔒")
+    still = _ref(mcp, c, a.get("outfits") or [])
+    if not still or not Path(still).is_file():
+        raise MakerError("This character has no picture to bring to life yet.", "🖼")
+    secs = max(3, min(8, int(a.get("seconds") or 5)))
+    _step(j, "🏃 Venice clip …")
+    start = mcp.call("video_make", {"prompt": f"{_words(c)}. {motion}"[:1500], "duration": f"{secs}s",
+                                    "name": f"{c['name']} {motion}"[:40], "task": "lab-video:makers",
+                                    "image_b64": base64.b64encode(Path(still).read_bytes()).decode()})
+    res = _wait(mcp, start["key"], WAIT_VID)
+    out = res.get("result") or {}
+    if res.get("state") != "done" or not out.get("path"):
+        raise MakerError((res.get("error") or {}).get("message") or "no clip came back", "🏃")
+    return {"path": out["path"], "id": c["id"], "layer": "", "model": out.get("model", ""), "video": True}
+
+
+def _picture_make(mcp, j: dict, a: dict) -> dict:
+    prompt = " ".join(str(a.get("prompt") or "").split())[:1200]
+    if not prompt:
+        raise MakerError("Say what to make.", "🖼")
+    cards = [_card(mcp, i) for i in (a.get("ids") or [])[:4]]
+    mode = _mode(j, *cards)
+    look = " ".join(str(a.get("look") or "").split())[:200]
+    if cards:
+        who = "; ".join(f"{c['name']}: {_words(c)}" for c in cards)
+        prompt = f"{prompt}. The people match the reference pictures — {who}"
+    if look:
+        prompt += f". Look: {look}"
+    pic = make_picture(mcp, j, prompt, models_for(mode, refs=bool(cards)), [_ref(mcp, c) for c in cards],
+                       prompt[:40], str(a.get("shape") or ""))
+    if cards:
+        return _save(mcp, cards[0]["id"], "renders", pic, name=prompt[:30], prompt=prompt, tags=["picture"])
+    return _loose(pic, prompt[:30])
+
+
+def _asset_save(mcp, j: dict, a: dict) -> dict:
+    c = _card(mcp, a.get("id"))
+    layer = str(a.get("layer") or "renders")
+    e = mcp.call("cast_layer_add", {"id": c["id"], "layer": layer, "path": str(a.get("path") or ""),
+                                    "tags": a.get("tags") or [], "outfits": a.get("outfits") or []})
+    return {"path": e["abs"], "file": e["file"], "layer": layer, "id": c["id"],
+            "check": (e.get("check") or {}).get("state", ""), "usable": e.get("usable", True)}
+
+
+# ---------------------------------------------------------------- library pictures for the page
+def pic(path: str) -> tuple[bytes, str]:
+    """A library / makers picture for the page — only inside <hermes-data>/assets or the makers folder."""
+    try:
+        rp = Path(path).resolve(strict=True)
+    except (OSError, ValueError):
+        return b"", ""
+    ok = any(r in rp.parents for r in ((hdata() / "assets").resolve(), out_dir().resolve()) if r.exists())
+    ct = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4"}
+    if not ok or rp.suffix.lower() not in ct or not rp.is_file():
+        return b"", ""
+    return rp.read_bytes(), ct[rp.suffix.lower()]

@@ -1,0 +1,148 @@
+"""🎨 Switchboard M6: maker buttons run as jobs; privacy decides models; library layers + sister check."""
+from __future__ import annotations
+
+import base64
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from ailab import makers_chat as MK
+from ailab.mcp_client import HermesRefused
+
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 40).decode()
+
+
+class FakeHermes:
+    """Just enough of the cast library + image_make/job_wait to run every tool."""
+    def __init__(self, root: Path, refuse_cloud=False):
+        self.root, self.calls, self.refuse_cloud = root, [], refuse_cloud
+        self.cards = {"c-mara-1a2b3c": {"id": "c-mara-1a2b3c", "name": "Mara", "brief": "Mara: tall, red hair, wearing a purple outfit",
+                                        "anchor_path": str(root / "anchor.png"), "privacy": ""}}
+        self.layers = {"c-mara-1a2b3c": {"body": [], "wardrobe": [], "anatomy": [], "renders": []}}
+        self.items = [{"id": "w-scrubs-01", "name": "Scrubs", "words": "teal hospital scrubs", "kind": "medical"},
+                      {"id": "w-dress-02", "name": "Red dress", "words": "a red evening dress", "kind": "dress"}]
+        (root / "anchor.png").write_bytes(base64.b64decode(PNG))
+
+    def models(self):
+        return [a["model"] for t, a in self.calls if t == "image_make"]
+
+    def call(self, tool, args=None):
+        a = args or {}
+        self.calls.append((tool, a))
+        if tool == "cast_get":
+            if a["id"] not in self.cards:
+                raise HermesRefused("not_found", "No character with that id.")
+            return dict(self.cards[a["id"]])
+        if tool == "cast_layers":
+            return {"layers": self.layers[a["id"]]}
+        if tool == "wardrobe_list":
+            return {"items": self.items}
+        if tool == "image_make":
+            if self.refuse_cloud and not a["model"].startswith("local/"):
+                raise HermesRefused("blocked", "cloud refused")
+            return {"key": f"img:{len(self.calls)}", "model": a["model"]}
+        if tool == "job_wait":
+            return {"state": "done", "finished": True, "result": {"b64": PNG, "media_type": "image/png", "usd": 0.01,
+                                                                    "path": str(self.root / "clip.mp4")}}
+        if tool == "video_make":
+            return {"key": "vid:1"}
+        if tool == "cast_make":
+            cid = "c-" + a["name"].lower() + "-9z9z9z"
+            self.cards[cid] = {"id": cid, "name": a["name"], "brief": a["brief"], "anchor_path": "", "privacy": ""}
+            self.layers[cid] = {"body": [], "wardrobe": [], "anatomy": [], "renders": []}
+            return {"id": cid, "name": a["name"]}
+        if tool == "cast_set":
+            if "privacy" in a:
+                self.cards[a["id"]]["privacy"] = a["privacy"]
+            return {"ok": True, "id": a["id"], "privacy": self.cards[a["id"]].get("privacy", "")}
+        if tool == "cast_layer_add":
+            f = self.root / f"{a['layer']}-{len(self.calls)}.png"
+            f.write_bytes(base64.b64decode(a.get("b64") or PNG))
+            e = {"file": f.name, "abs": str(f), "outfits": a.get("outfits") or [], "tags": a.get("tags") or [],
+                 "usable": a["layer"] != "anatomy"}
+            if a["layer"] == "anatomy":
+                e["check"] = {"state": "unchecked"}
+            self.layers[a["id"]][a["layer"]].append(e)
+            return e
+        raise AssertionError(tool)
+
+
+class MakersChat(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.environ["HERMES_DATA"] = self.tmp
+        os.environ["AILAB_HOME"] = self.tmp
+        self.h = FakeHermes(Path(self.tmp))
+
+    def go(self, tool, args, privacy="open"):
+        return MK.run(self.h, {"tool": tool, "args": args}, privacy, "ch-1", sync=True)
+
+    def test_character_made_then_dressed_in_two_outfits(self):
+        j = self.go("character_make", {"name": "Tess", "age": 31, "brief": "short, curly black hair"})
+        self.assertEqual(j["state"], "done", j)
+        cid = j["result"]["id"]
+        self.assertEqual(j["result"]["layer"], "body")
+        for o in ("w-scrubs-01", "w-dress-02"):
+            d = self.go("character_dress", {"id": cid, "outfits": [o]})
+            self.assertEqual(d["state"], "done", d)
+            self.assertEqual(d["result"]["layer"], "wardrobe")
+        w = self.h.layers[cid]["wardrobe"]
+        self.assertEqual([e["outfits"] for e in w], [["w-scrubs-01"], ["w-dress-02"]])
+        dress = [a for t, a in self.h.calls if t == "image_make"][-1]
+        self.assertIn("a red evening dress", dress["prompt"])
+        self.assertNotIn("purple", dress["prompt"])
+        self.assertTrue(dress.get("reference_images"))                 # identity from the body picture
+
+    def test_local_only_never_calls_a_cloud_model(self):
+        for tool, args in (("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-scrubs-01"]}),
+                           ("picture_make", {"prompt": "a beach", "ids": ["c-mara-1a2b3c"]}),
+                           ("pose", {"id": "c-mara-1a2b3c", "pose": "knee bend", "anatomy": True})):
+            self.go(tool, args, privacy="local")
+        self.assertTrue(self.h.models() and all(m.startswith("local/") for m in self.h.models()), self.h.models())
+        m = self.go("motion", {"id": "c-mara-1a2b3c", "motion": "waves"}, privacy="local")
+        self.assertEqual(m["state"], "failed")
+        self.assertNotIn("video_make", [t for t, _ in self.h.calls])
+
+    def test_character_privacy_beats_open_chat(self):
+        self.h.cards["c-mara-1a2b3c"]["privacy"] = "private"
+        j = self.go("picture_make", {"prompt": "a park", "ids": ["c-mara-1a2b3c"]}, privacy="open")
+        self.assertEqual(j["state"], "done")
+        self.assertTrue(all(m.startswith("local/") for m in self.h.models()))
+        self.assertTrue(any("stricter" in s["t"] for s in j["steps"]))
+
+    def test_open_falls_to_the_next_model(self):
+        from unittest import mock
+        self.h.refuse_cloud = True
+        with mock.patch.object(MK.picture_route, "first", return_value="venice"):
+            self.assertEqual(MK.models_for("open", True), [MK.REF_CLOUD, MK.REF_LOCAL])
+            j = self.go("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-dress-02"]})
+        self.assertEqual((j["state"], j["result"]["model"]), ("done", MK.REF_LOCAL))
+
+    def test_anatomy_starts_unchecked(self):
+        j = self.go("pose", {"id": "c-mara-1a2b3c", "pose": "knee cutaway", "anatomy": True})
+        self.assertEqual((j["result"]["layer"], j["result"]["check"], j["result"]["usable"]), ("anatomy", "unchecked", False))
+
+    def test_bad_buttons_fail_in_plain_words(self):
+        with self.assertRaises(MK.MakerError):
+            MK.run(self.h, {"tool": "rm_rf", "args": {}}, "open")
+        self.assertIn("18", self.go("character_make", {"name": "Kid", "age": 12})["error"])
+        self.assertEqual(self.go("character_dress", {"id": "c-nobody-1", "outfits": ["w-dress-02"]})["state"], "failed")
+        self.assertIn("outfit", self.go("character_dress", {"id": "c-mara-1a2b3c"})["error"])
+
+    def test_pic_only_from_library_or_makers(self):
+        inside = Path(self.tmp) / "assets" / "c-x" / "a.png"
+        inside.parent.mkdir(parents=True)
+        inside.write_bytes(b"x")
+        outside = Path(self.tmp) / "secret.png"
+        outside.write_bytes(b"x")
+        self.assertEqual(MK.pic(str(inside))[1], "image/png")
+        self.assertEqual(MK.pic(str(outside)), (b"", ""))
+
+    def test_no_outfit_strips_wearing(self):
+        self.assertEqual(MK.no_outfit("Aria: short, chestnut hair, wearing a purple outfit, with a red bandana"),
+                         "Aria: short, chestnut hair, with a red bandana")
+
+
+if __name__ == "__main__":
+    unittest.main()
