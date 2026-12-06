@@ -308,6 +308,9 @@
   .toolchip { display: inline-block; margin-top: 6px; font-size: 17px; opacity: .8; }
   .hochip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--line);
             border-radius: 12px; background: var(--panel2); font-size: 17px; }
+  .spendm { font-size: 17px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); }
+  .spendm.warn { border-color: #b08a3e; color: inherit; }
+  .spendm.over { border-color: #a0574a; color: inherit; font-weight: 600; }
   #privacy { min-width: 44px; min-height: 44px; font-size: 20px; }
   .horow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .horow .btn, .hochip .btn { min-height: 44px; font-size: 17px; }
@@ -554,6 +557,7 @@
   <div class="chips">
     <select id="tier" aria-label="Tier — who answers"></select>
     <button type="button" class="btn" id="privacy" aria-label="Privacy for this chat">🌐</button>
+    <span id="spendm" class="spendm" hidden></span>
     <select id="card" aria-label="Personality card"></select>
   </div>
   <div class="note" id="tiersay"></div>
@@ -967,6 +971,12 @@
     const m = (chat && chat.privacy) || 'open', p = PRIV[m] || PRIV.open;
     b.textContent = p[0]; b.title = p[1] + (chat && chat.privacy_own ? ' (this chat)' : ' (default)');
     b.setAttribute('aria-label', 'Privacy: ' + p[1]);
+    const sm = $('spendm'), sp = chat && chat.spend;                 /* 💵 M4: Licensed $ this month vs the cap */
+    if (sm && sp && sp.cap) {
+      sm.hidden = false; sm.textContent = `💵 $${Math.round(sp.used)}/$${Math.round(sp.cap)}`;
+      sm.className = 'spendm' + (sp.over ? ' over' : sp.warn ? ' warn' : '');
+      sm.title = sp.over ? 'Licensed cap reached — the next model answers until the 1st' : `Licensed spend this month: ${sp.pct}% of the cap`;
+    } else if (sm) sm.hidden = true;
   }
   if ($('privacy')) $('privacy').onclick = async () => {
     if (!chat) return;

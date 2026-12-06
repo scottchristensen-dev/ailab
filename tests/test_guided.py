@@ -344,3 +344,12 @@ def test_switchboard_privacy_switch():
     html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
     for s in ('id="privacy"', "function drawPrivacy", "'privacy', { id: chat.id, scope: 'chat'", "Local only — never leaves gandalf"):
         assert s in html, s
+
+
+def test_switchboard_spend_meter():
+    """💵 Switchboard M4: Licensed spend meter in the Guided header."""
+    from pathlib import Path
+    from ailab import guided as G
+    html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
+    for s in ('id="spendm"', "chat.spend", "until the 1st"):
+        assert s in html, s
