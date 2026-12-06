@@ -848,9 +848,9 @@ class Run:
         self.pending_action = None
         with open(self.log, "a") as fh:
             fh.write(json.dumps(step, default=str) + "\n")
-        if not self.is_lane:
+        self.save()                                                   # restart copy first (12-05: a shutdown in the
+        if not self.is_lane:                                          # plan-file write lost the step)
             codecheck.write_plan(self)                               # 📄 U3.2: the run's plan file, kept current
-        self.save()
 
     def _inside(self, rel: str) -> Path | None:
         if not rel or rel.startswith(("/", "~")) or "\\" in rel:
