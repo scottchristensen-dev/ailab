@@ -23,6 +23,9 @@ class FakeHermes:
         self.items = [{"id": "w-scrubs-01", "name": "Scrubs", "words": "teal hospital scrubs", "kind": "medical"},
                       {"id": "w-dress-02", "name": "Red dress", "words": "a red evening dress", "kind": "dress"}]
         (root / "anchor.png").write_bytes(base64.b64decode(PNG))
+        self.vrows = [{"id": "local/wan22-14b-rapid-q4", "installed": True, "up": True, "locked": True},
+                      {"id": "local/wan22-5b", "installed": True, "up": True, "locked": False},
+                      {"id": "venice/wan-2.7", "installed": True, "up": True}]
 
     def models(self):
         return [a["model"] for t, a in self.calls if t == "image_make"]
@@ -47,6 +50,8 @@ class FakeHermes:
                                                                     "path": str(self.root / "clip.mp4")}}
         if tool == "video_make":
             return {"key": "vid:1"}
+        if tool == "video_models":
+            return {"models": self.vrows}
         if tool == "cast_make":
             cid = "c-" + a["name"].lower() + "-9z9z9z"
             self.cards[cid] = {"id": cid, "name": a["name"], "brief": a["brief"], "anchor_path": "", "privacy": ""}
@@ -101,8 +106,19 @@ class MakersChat(unittest.TestCase):
             self.go(tool, args, privacy="local")
         self.assertTrue(self.h.models() and all(m.startswith("local/") for m in self.h.models()), self.h.models())
         m = self.go("motion", {"id": "c-mara-1a2b3c", "motion": "waves"}, privacy="local")
+        self.assertEqual(m["state"], "done", m)
+        vm = [a for t, a in self.h.calls if t == "video_make"]
+        self.assertEqual(vm[-1]["model"], "local/wan22-5b")              # installed, up, not locked — never Venice
+
+    def test_local_motion_without_a_local_model_refuses(self):
+        self.h.vrows = [{"id": "local/wan22-5b", "installed": False, "up": True}]
+        m = self.go("motion", {"id": "c-mara-1a2b3c", "motion": "waves"}, privacy="private")
         self.assertEqual(m["state"], "failed")
+        self.assertIn("local video model", m["error"])
         self.assertNotIn("video_make", [t for t, _ in self.h.calls])
+        o = self.go("motion", {"id": "c-mara-1a2b3c", "motion": "waves"}, privacy="open")
+        self.assertEqual(o["state"], "done")
+        self.assertNotIn("model", [a for t, a in self.h.calls if t == "video_make"][-1])   # Venice default in Open
 
     def test_character_privacy_beats_open_chat(self):
         self.h.cards["c-mara-1a2b3c"]["privacy"] = "private"

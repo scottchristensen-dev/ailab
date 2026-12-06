@@ -4,7 +4,8 @@ A Make-mode reply carries buttons (Hermes forge/chat/makeract.py). Scott's tap �
   character_make   new invented adult → anchor picture → Hermes cast_make (+ 'body' layer)
   character_dress  the character (reference picture) wearing wardrobe items → 'wardrobe' layer, tagged with item ids
   pose             the character in a pose → 'renders' (anatomy:true → 'anatomy', 🟡 unchecked until sister ✅)
-  motion           the character's newest picture brought to life (Hermes video_make) — 🌐 Open only for now
+  motion           the character's newest picture brought to life (Hermes video_make) — Venice in 🌐 Open,
+                   gandalf's local Wan model in 🔒 Private / 🏠 Local only
   picture_make     any picture, with characters as reference pictures → their 'renders' layer (else the makers folder)
   asset_save       a picture already made → a character layer
 Library = Hermes's global cast store (<hermes-data>/assets/c-*/, mcp_cast + mcp_wardrobe) — the same folder Image Studio
@@ -29,7 +30,7 @@ TOOLS = ("character_make", "character_dress", "pose", "motion", "picture_make", 
 STRICT = {"open": 0, "private": 1, "local": 2}
 REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
 ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
-WAIT_PIC, WAIT_VID = 10 * 60, 20 * 60
+WAIT_PIC, WAIT_VID, WAIT_LOCAL_VID = 10 * 60, 20 * 60, 60 * 60   # a local clip can take long on a 6 GB card
 BACKDROP = "plain light-grey background, even soft light, realistic photo"
 _JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
@@ -283,22 +284,38 @@ def _motion(mcp, j: dict, a: dict) -> dict:
     if not motion:
         raise MakerError("Say what they do.", "🏃")
     mode = _mode(j, c)
-    if mode != "open":
-        raise MakerError("Motion runs on Venice (cloud) — not allowed in 🔒 Private / 🏠 Local only yet. "
-                         "☰ → Motion uses the local Wan path on gandalf.", "🔒")
     still = _ref(mcp, c, a.get("outfits") or [])
     if not still or not Path(still).is_file():
         raise MakerError("This character has no picture to bring to life yet.", "🖼")
     secs = max(3, min(8, int(a.get("seconds") or 5)))
-    _step(j, "🏃 Venice clip …")
-    start = mcp.call("video_make", {"prompt": f"{_words(c)}. {motion}"[:1500], "duration": f"{secs}s",
-                                    "name": f"{c['name']} {motion}"[:40], "task": "lab-video:makers",
-                                    "image_b64": base64.b64encode(Path(still).read_bytes()).decode()})
-    res = _wait(mcp, start["key"], WAIT_VID)
+    model = ""
+    if mode != "open":                                          # 🔒/🏠 → gandalf's own card (Wan, $0, never leaves)
+        model = local_video(mcp)
+        if not model:
+            raise MakerError("No local video model is ready on gandalf, so 🔒 Private / 🏠 Local only can't make motion. "
+                             "Install one (☰ → Motion → video paths) or switch this chat to 🌐 Open.", "🔒")
+    _step(j, f"🏃 {'🏠 ' + model.split('/')[-1] + ' on gandalf' if model else 'Venice clip'} …")
+    args = {"prompt": f"{_words(c)}. {motion}"[:1500], "duration": f"{secs}s", "name": f"{c['name']} {motion}"[:40],
+            "task": "lab-video:makers", "image_b64": base64.b64encode(Path(still).read_bytes()).decode()}
+    if model:
+        args["model"] = model
+    start = mcp.call("video_make", args)
+    res = _wait(mcp, start["key"], WAIT_LOCAL_VID if model else WAIT_VID)
     out = res.get("result") or {}
     if res.get("state") != "done" or not out.get("path"):
         raise MakerError((res.get("error") or {}).get("message") or "no clip came back", "🏃")
     return {"path": out["path"], "id": c["id"], "layer": "", "model": out.get("model", ""), "video": True}
+
+
+def local_video(mcp) -> str:
+    """The first local video model that is downloaded and whose service is up ('' = none)."""
+    try:
+        rows = mcp.call("video_models", {}).get("models") or []
+    except HermesRefused:
+        return ""
+    ok = [r for r in rows if str(r.get("id", "")).startswith("local/") and r.get("installed") and r.get("up")
+          and not r.get("locked")]
+    return ok[0]["id"] if ok else ""
 
 
 def _picture_make(mcp, j: dict, a: dict) -> dict:
