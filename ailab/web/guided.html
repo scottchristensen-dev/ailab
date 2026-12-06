@@ -306,6 +306,10 @@
   .look pre { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; font-size: .9rem; }
   .msg.looked { border-style: dashed; background: none; }
   .toolchip { display: inline-block; margin-top: 6px; font-size: 17px; opacity: .8; }
+  .hochip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--line);
+            border-radius: 12px; background: var(--panel2); font-size: 17px; }
+  .horow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .horow .btn, .hochip .btn { min-height: 44px; font-size: 17px; }
   .msg.paste { margin-left: 6%; background: var(--panel2); } .msg.paste summary { cursor: pointer; min-height: 38px; display: flex; align-items: center; overflow-wrap: anywhere; }
   .msg.paste pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; max-height: 40vh; overflow: auto; margin: 6px 0 0; }
   .loopc { margin-top: 8px; border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; background: var(--panel2); }
@@ -893,8 +897,9 @@
         if (m.model === 'hermes' && /^📍/.test(m.content || '')) d.classList.add('where');      /* ➡️ M1 card */
         foldWords(d, m.content || '', pv);
         if (m.tools_hidden && m.tools_hidden.length) { const tc = el('span', 'toolchip', `🔧 ${m.tools_hidden.length} tool${m.tools_hidden.length > 1 ? 's' : ''}`); tc.title = m.tools_hidden.join(', '); d.appendChild(tc); }   /* 🧹 S1: raw "[used tools: …]" lines hidden */
+        if (m.handoff) d.appendChild(handoffChip(m));                                   /* 🔓 M2: which model made it */
         if (m.loop) d.appendChild(loopCard(m, m === lastA && !(chat && chat.busy)));        /* 🔁 it circled → you pick */
-        if (m === lastA && !(chat && chat.busy) && m.model !== 'baraddur' && m.routed !== 'baraddur') d.appendChild(steerRow(pv));   /* 📖 short words, the rest folded · 🗼 V9 2026-12-04: a Barad-dûr job is no plan — no preview/steer buttons (Show preview sent the job to the Lab model) */
+        if (m === lastA && !(chat && chat.busy) && m.model !== 'baraddur' && m.routed !== 'baraddur') { d.appendChild(steerRow(pv)); d.appendChild(handoffRow()); }   /* 📖 short words, the rest folded · 🗼 V9 2026-12-04: a Barad-dûr job is no plan — no preview/steer buttons (Show preview sent the job to the Lab model) */
         if (m === lastA && /mkdir|save (the|it|this)\b[^.]*\.md|\.md\b[^.]*(missing|not found|no such)/i.test(m.content || '') && savePaths().length) d.appendChild(saveRow(savePaths())); }
       if (m.role === 'assistant' && m === lastA && TM && !m.looked) { const ch = HermesTerm.chips(m.content, TM); if (ch) d.appendChild(ch); }   /* ⌨️ tap = into the box */
       if (m.role === 'assistant' && m.ask && m === lastA && !(chat && chat.busy)) { th.appendChild(d); th.appendChild(askCard(m.ask)); continue; }
@@ -952,6 +957,29 @@
     const pre = el('pre'); pre.textContent = m.out || '(nothing printed)'; d.append(s, pre); return d;
   }
   /* ✏ / ↩ steer (Scott 2026-11-30: "the ability to correct the system when it looks like we're going down the wrong path") */
+  /* 🔓 Switchboard M2 (D2): ✋ Hand off on every answer · chip "🔓 <model> took this step (why)" · ↩ Back · auto toggle */
+  function handoffChip(m) {
+    const h = m.handoff, w = el('div', 'hochip');
+    w.appendChild(el('span', '', `🔓 ${h.model} took this step (${h.why})`));
+    if (chat && chat.handoff_lane && !(chat.busy)) {
+      const back = el('button', 'btn', '↩ Back'); back.type = 'button'; back.title = 'Next step goes back to this chat\'s own model';
+      back.onclick = async () => { back.disabled = true; try { clear(); setChat(await api('POST', 'handoff/back', { id: chat.id })); } catch (e) { oops(e); } };
+      w.appendChild(back);
+    }
+    return w;
+  }
+  function handoffRow() {
+    const row = el('div', 'horow');
+    const go = el('button', 'btn', '✋ Hand off'); go.type = 'button'; go.title = 'Re-run this step on the 🔓 uncensored lane';
+    go.onclick = async () => { row.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      try { clear(); setChat(await api('POST', 'handoff', { id: chat.id, lane: 'open' })); } catch (e) { oops(e); } };
+    const on = !chat || chat.handoff_auto !== false;
+    const auto = el('button', 'btn', on ? '🔓 Auto: on' : '🔓 Auto: off'); auto.type = 'button'; auto.setAttribute('aria-pressed', on ? 'true' : 'false');
+    auto.title = 'Hedged or refused making steps move to 🔓 on their own (this chat only)';
+    auto.onclick = async () => { auto.disabled = true; try { clear(); setChat(await api('POST', 'handoff/auto', { id: chat.id, on: !on })); } catch (e) { oops(e); } };
+    row.append(go, auto);
+    return row;
+  }
   function steerRow(hasPreview) {
     const w = el('div', 'steer'), row = el('div', 'srow'), form = el('div', 'sform'); form.hidden = true;
     const inp = el('input'); inp.type = 'text'; inp.setAttribute('aria-label', 'What should change');

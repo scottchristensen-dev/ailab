@@ -324,3 +324,13 @@ def test_guided_tool_chip_s1():
     assert "m.tools_hidden && m.tools_hidden.length" in h
     assert "el('span', 'toolchip'" in h and "tc.title = m.tools_hidden.join" in h
     assert ".toolchip {" in h
+
+
+def test_switchboard_handoff_routes_and_buttons():
+    """🔓 Switchboard M2: the handoff routes pass the Guided allow-list and the page draws ✋ / chip / ↩ Back / auto."""
+    from pathlib import Path
+    from ailab import guided as G
+    assert {"handoff", "handoff/back", "handoff/auto"} <= G.POSTS
+    html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
+    for s in ("✋ Hand off", "took this step", "↩ Back", "'handoff/auto'", "function handoffChip", "function handoffRow"):
+        assert s in html, s
