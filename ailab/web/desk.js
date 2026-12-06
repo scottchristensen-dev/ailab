@@ -306,7 +306,7 @@
       ['🛠', 'Improve', 'Improve chat', () => '/improve'],
       ['🗂', 'Projects', 'Every project, where you stopped', () => '/projects'],
       ['🪞', 'Show & change', 'Live screen on its own page', () => '/live'],
-      ['⌂', 'Front door', 'The one-box home', () => '/'],
+      ['✦', 'One box (old home)', 'The one-box page that was the front door', () => '/home'],
     ]],
   ];
   function drawDrawer() {

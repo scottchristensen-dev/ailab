@@ -1,4 +1,4 @@
-"""✦ Front door (Lab upgrade U1, 2026-12-01): / = the one box, /workbench = the old page, old links keep working."""
+"""Front door: / = 🖥 Desk (Switchboard, 2026-12-05) · /home = the ✦ one box (Lab upgrade U1) · /workbench = the old page."""
 from __future__ import annotations
 
 import re
@@ -17,8 +17,9 @@ class Routes(Srv):
         with urllib.request.urlopen(self.base + path, timeout=5) as r:
             return r.read().decode()
 
-    def test_root_is_the_front_door(self):
-        self.assertIn("What are we making?", self.page("/"))
+    def test_root_is_the_desk_and_home_keeps_the_one_box(self):
+        self.assertIn('src="/desk.js', self.page("/"))
+        self.assertIn("What are we making?", self.page("/home"))
 
     def test_workbench_and_old_links(self):
         for path in ("/workbench", "/index.html", "/?p=hello"):
