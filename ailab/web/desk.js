@@ -45,7 +45,8 @@
   const START = {
     build: [['🧭 Plan a feature', 'Help me plan a new feature: '], ['🐞 Fix something', 'Something is broken: '],
             ['🗺 Where are we on…', 'Where are we on '], ['🔍 Review a page', 'Review this page and tell me the top 3 fixes: ']],
-    make: [['🧍 Make a character', () => newCharacter()], ['👗 Dress a character', () => dressPicker()],
+    make: [['🧍 Make a character', () => newCharacter()], ['🩺 Medical body views', () => bodyViewsPicker()],
+           ['👗 Dress a character', () => dressPicker()],
            ['📚 Characters', () => library()], ['🖼 A picture', 'Make a picture of '], ['🏃 A motion', 'Make a motion: ']],
   };
   function drawStarts() {
@@ -410,11 +411,15 @@
         ps.onchange = async () => { try { await lab('POST', 'privacy', { id, privacy: ps.value }); } catch (e) { oops(e); } };
         const w = el('label', 'pin'); w.append(el('span', '', '🔒 Privacy for this character'), ps); b.appendChild(w);
         const cut = el('input'); cut.type = 'text'; cut.placeholder = '🩺 Cutaway, e.g. right knee, side view'; cut.setAttribute('aria-label', 'Anatomy view to make');
-        const a = el('div', 'acts'); a.append(btn('btn pri', '👗 Dress', null, () => dressPicker(id)),
+        /* medical first, no clothing step (Scott 2026-12-05); 👗 is only for clothing modeling */
+        const a = el('div', 'acts'); a.append(
+          btn('btn pri', '🧍 Body views (4)', 'Front, left, back, right — no clothing — saved to 🧍 Body', () =>
+            runAction({ tool: 'body_views', args: { id }, label: '🧍 ' + c.name + ': 4 body views' })),
           btn('btn', '🩺 Anatomy view', 'A medical cutaway — starts 🟡 until your sister checks it', () => {
             const what = cut.value.trim(); if (!what) { cut.focus(); return; }
             runAction({ tool: 'pose', args: { id, pose: what, anatomy: true }, label: '🩺 ' + c.name + ': ' + what });
-          }));
+          }),
+          btn('btn', '👗 Dress (clothing modeling)', null, () => dressPicker(id)));
         b.append(a, cut);
         for (const [k, lbl] of Object.entries(LAYW)) {
           const xs = (d.layers || {})[k] || []; if (!xs.length) continue;
@@ -444,6 +449,20 @@
       runAction({ tool: 'pose', args: { id, pose: `${e.note}. Fix: ${e.check.note || ''}`, anatomy: true }, label: '🩺 Remake: ' + e.note })));
     return w;
   }
+  async function bodyViewsPicker() {             /* 🩺 medical: pick a character → 4 views, no clothing step */
+    try {
+      const cs = await lab('GET', 'character');
+      openSide('bodyviews', '🩺 Medical body views', b => {
+        if (!(cs.characters || []).length) { b.appendChild(el('div', 'note', 'No characters yet.')); b.appendChild(btn('btn pri', '🧍 New character', null, newCharacter)); return; }
+        b.appendChild(el('div', 'note', 'Front, left, back and right — no clothing. Saved to the character’s 🧍 Body layer. Cutaways come next from the character page.'));
+        const sel = el('select'); sel.setAttribute('aria-label', 'Character');
+        (cs.characters || []).forEach(c => sel.appendChild(new Option(c.name, c.id)));
+        const w = el('label', 'pin'); w.append(el('span', '', '1. Character'), sel); b.appendChild(w);
+        b.appendChild(btn('btn pri', '🧍 2. Make the 4 views', null, () =>
+          runAction({ tool: 'body_views', args: { id: sel.value }, label: '🧍 ' + sel.options[sel.selectedIndex].text + ': 4 body views' })));
+      });
+    } catch (e) { oops(e); }
+  }
   async function dressPicker(pre) {
     try {
       const [cs, wd] = await Promise.all([lab('GET', 'character'), lab('GET', 'wardrobe')]);
@@ -470,7 +489,7 @@
         const look = el('input'); look.type = 'text'; look.placeholder = '✏ Or say it (optional)'; look.setAttribute('aria-label', 'Extra outfit words');
         b.appendChild(look);
         b.appendChild(btn('btn pri', '🎨 3. Render', 'Make the picture — it saves to the character’s 👗 layer', () => {
-          if (!picked.size && !look.value.trim()) return oops(new Error('👗 Tick a clothing item or say what they wear.'));
+          if (!picked.size && !look.value.trim()) return oops(new Error('👗 Dress is for clothing modeling — tick an item. For medical work use 🧍 Body views on the character.'));
           const nm = sel.options[sel.selectedIndex].text;
           runAction({ tool: 'character_dress', args: { id: sel.value, outfits: [...picked], look: look.value.trim() }, label: '👗 Dress ' + nm });
         }));

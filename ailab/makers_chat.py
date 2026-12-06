@@ -3,6 +3,8 @@
 A Make-mode reply carries buttons (Hermes forge/chat/makeract.py). Scott's tap → POST /api/makers/run → one job here:
   character_make   new invented adult → anchor picture → Hermes cast_make (+ 'body' layer)
   character_dress  the character (reference picture) wearing wardrobe items → 'wardrobe' layer, tagged with item ids
+  body_views       medical base set (Scott 2026-12-05): no clothing, 4 views front/left/back/right → 'body' layer;
+                   clothing is added later, only for clothing modeling (👗 Dress)
   pose             the character in a pose → 'renders' (anatomy:true → 'anatomy', 🟡 unchecked until sister ✅)
   motion           the character's newest picture brought to life (Hermes video_make) — Venice in 🌐 Open,
                    gandalf's local Wan model in 🔒 Private / 🏠 Local only
@@ -26,12 +28,14 @@ from pathlib import Path
 from . import cast, picture, picture_route
 from .mcp_client import HermesRefused
 
-TOOLS = ("character_make", "character_dress", "pose", "motion", "picture_make", "asset_save")
+TOOLS = ("character_make", "character_dress", "body_views", "pose", "motion", "picture_make", "asset_save")
 STRICT = {"open": 0, "private": 1, "local": 2}
 REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
 ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
 WAIT_PIC, WAIT_VID, WAIT_LOCAL_VID = 10 * 60, 20 * 60, 60 * 60   # a local clip can take long on a 6 GB card
 BACKDROP = "plain light-grey background, even soft light, realistic photo"
+VIEWS = {"front": "front view, facing the camera", "left": "left side view, full profile facing left",
+         "back": "back view, facing away from the camera", "right": "right side view, full profile facing right"}
 _JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
 
@@ -148,8 +152,10 @@ def _ref(mcp, c: dict, outfits: list | None = None) -> str:
         hit = [e for e in lay.get("wardrobe", []) if set(outfits) <= set(e.get("outfits") or [])]
         if hit:
             return hit[-1]["abs"]
-    if lay.get("body"):
-        return lay["body"][-1]["abs"]
+    body = lay.get("body") or []
+    front = [e for e in body if "view-front" in (e.get("tags") or [])]     # a side/back view is a weak identity ref
+    if front or body:
+        return (front or body)[-1]["abs"]
     return c.get("anchor_path") or ""
 
 
@@ -257,6 +263,33 @@ def _character_dress(mcp, j: dict, a: dict) -> dict:
     pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [_ref(mcp, c)], f"{c['name']} {outfit}")
     return _save(mcp, c["id"], "wardrobe", pic, name=f"{c['name']}-{(ids or ['look'])[0]}", prompt=prompt,
                  tags=kinds, outfits=ids)
+
+
+def _body_views(mcp, j: dict, a: dict) -> dict:
+    """🧍 Medical base set: the character with no clothing, standing, in 4 views → 'body' layer (Scott 2026-12-05:
+    skip the wardrobe for medical work; clothing comes later as its own step). A failed view doesn't lose the rest."""
+    c = _card(mcp, a.get("id"))
+    want = [v for v in (a.get("views") or list(VIEWS)) if v in VIEWS] or list(VIEWS)
+    mode = _mode(j, c)
+    ref = _ref(mcp, c)
+    body = no_outfit(c.get("brief") or c.get("name", ""))
+    notes = c.get("body_notes") or ""
+    made, failed = [], []
+    for v in want:
+        prompt = (f"The same person as the reference picture, unclothed, for a medical anatomy reference — {body}"
+                  f"{'. ' + notes if notes else ''}. Full body head to feet, {VIEWS[v]}, standing upright in a neutral "
+                  f"anatomical pose, arms slightly away from the body. Clinical, neutral, non-sexual. {BACKDROP}")
+        _step(j, f"🧍 {v} view …")
+        try:
+            pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [ref], f"{c['name']} {v}", shape="9:16")
+        except MakerError as e:
+            failed.append(f"{v}: {e.message}")
+            continue
+        made.append(_save(mcp, c["id"], "body", pic, name=f"{c['name']}-{v}", prompt=prompt,
+                          tags=["medical", f"view-{v}"], note=f"{v} view"))
+    if not made:
+        raise MakerError("No view came back — " + "; ".join(failed), "🧍")
+    return {**made[0], "views": made, "failed": failed, "name": c["name"]}
 
 
 def _pose(mcp, j: dict, a: dict) -> dict:

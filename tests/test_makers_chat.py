@@ -99,6 +99,33 @@ class MakersChat(unittest.TestCase):
         self.assertNotIn("purple", dress["prompt"])
         self.assertTrue(dress.get("reference_images"))                 # identity from the body picture
 
+    def test_body_views_skip_clothing_and_fill_body_layer(self):
+        j = self.go("body_views", {"id": "c-mara-1a2b3c"})
+        self.assertEqual(j["state"], "done", j)
+        body = self.h.layers["c-mara-1a2b3c"]["body"]
+        self.assertEqual([e["tags"] for e in body],
+                         [["medical", f"view-{v}"] for v in ("front", "left", "back", "right")])
+        self.assertEqual(self.h.layers["c-mara-1a2b3c"]["wardrobe"], [])      # no wardrobe step
+        self.assertNotIn("wardrobe_list", [t for t, _ in self.h.calls])
+        for t, a in self.h.calls:
+            if t == "image_make":
+                self.assertNotIn("purple", a["prompt"])                       # brief's clothing words stripped
+                self.assertIn("unclothed", a["prompt"])
+                self.assertTrue(a.get("reference_images"))
+        self.assertEqual(len(j["result"]["views"]), 4)
+
+    def test_body_views_subset_and_front_view_becomes_the_reference(self):
+        self.go("body_views", {"id": "c-mara-1a2b3c", "views": ["front", "back"]})
+        body = self.h.layers["c-mara-1a2b3c"]["body"]
+        self.assertEqual(len(body), 2)
+        self.go("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-scrubs-01"]})
+        dress = [a for t, a in self.h.calls if t == "image_make"][-1]
+        self.assertEqual(dress["reference_images"], [body[0]["abs"]])         # front, not the newer back view
+
+    def test_body_views_local_only_stays_local(self):
+        self.go("body_views", {"id": "c-mara-1a2b3c"}, privacy="local")
+        self.assertTrue(all(m.startswith("local/") for m in self.h.models()), self.h.models())
+
     def test_local_only_never_calls_a_cloud_model(self):
         for tool, args in (("character_dress", {"id": "c-mara-1a2b3c", "outfits": ["w-scrubs-01"]}),
                            ("picture_make", {"prompt": "a beach", "ids": ["c-mara-1a2b3c"]}),
