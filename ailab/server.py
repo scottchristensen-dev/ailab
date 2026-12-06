@@ -627,6 +627,63 @@ class App:
         pid = self._pid(b.get("project"))
         return self._cast_do(lambda: cast.import_refs(self._cast_mcp(), preview.ensure_site(pid), pid))
 
+    # ---------- 🎨 Switchboard M6: makers as chat actions + character library (2026-12-05) ----------
+    def _mk(self, fn) -> tuple[int, dict]:
+        from . import makers_chat as MK
+        try:
+            return self._cast_do(fn)
+        except MK.MakerError as e:
+            return 200, {"ok": False, "icon": e.icon, "message": e.message}
+
+    def _chat_privacy(self, chat: str, said: str) -> str:
+        """The chat's switch as Hermes holds it (never looser than what the page said)."""
+        from . import guided as GD
+        from . import makers_chat as MK
+        held = ""
+        if chat:
+            try:
+                code, v = GD.call("GET", "chat", {"id": chat})
+                held = str(v.get("privacy") or "") if code == 200 else ""
+            except Exception:                                  # noqa: BLE001 — Hermes away: the page's word, strictest
+                held = ""
+        return MK.strictest(said or "open", held or "open")
+
+    def makers_run(self, b: dict) -> tuple[int, dict]:
+        from . import makers_chat as MK
+        act = b.get("action") if isinstance(b.get("action"), dict) else {}
+        chat = str(b.get("chat") or "")
+        mode = self._chat_privacy(chat, str(b.get("privacy") or ""))
+        return self._mk(lambda: {"ok": True, "job": MK.run(self._cast_mcp(), act, mode, chat)})
+
+    def makers_job(self, q: dict) -> tuple[int, dict]:
+        from . import makers_chat as MK
+        jid, chat = str((q.get("id") or [""])[0]), str((q.get("chat") or [""])[0])
+        return self._mk(lambda: {"ok": True, "job": MK.job(jid)} if jid else {"ok": True, "jobs": MK.jobs(chat)})
+
+    def makers_character(self, q: dict) -> tuple[int, dict]:
+        cid = str((q.get("id") or [""])[0])
+        def go():
+            m = self._cast_mcp()
+            if not cid:
+                lst = m.call("cast_list", {})
+                return {"ok": True, "characters": [{k: c.get(k) for k in ("id", "name", "brief", "anchor_path", "privacy", "uses")}
+                                                   for c in lst.get("characters", [])]}
+            return {"ok": True, "card": m.call("cast_get", {"id": cid}), **m.call("cast_layers", {"id": cid})}
+        return self._mk(go)
+
+    def makers_wardrobe(self, b: dict | None = None) -> tuple[int, dict]:
+        if b is None:
+            return self._mk(lambda: {"ok": True, **self._cast_mcp().call("wardrobe_list", {})})
+        return self._mk(lambda: {"ok": True, "item": self._cast_mcp().call("wardrobe_add", {
+            k: b.get(k) for k in ("name", "words", "kind", "tags") if b.get(k) is not None})})
+
+    def makers_check(self, b: dict) -> tuple[int, dict]:
+        return self._mk(lambda: {"ok": True, "entry": self._cast_mcp().call("cast_check", {
+            k: b.get(k) for k in ("id", "file", "verdict", "by", "note") if b.get(k) is not None})})
+
+    def makers_privacy(self, b: dict) -> tuple[int, dict]:
+        return self._mk(lambda: {"ok": True, **self._cast_mcp().call("cast_set", {"id": b.get("id"), "privacy": str(b.get("privacy") or "")})})
+
     # ---------- 🎬 R3 video rebuild ----------
     def rebuild_get(self, q: dict) -> tuple[int, dict]:
         """⚖️ The rebuild record for one breakdown (beats, scores, film, sync table), or the project's rebuild list."""
@@ -2114,6 +2171,16 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 from . import cast as castmod
                 b_, ct_ = castmod.picture(str((q.get("path") or [""])[0]))
                 return self._send(200, b_, ct_) if b_ else self._send(404, b"Not a cast picture.", "text/plain; charset=utf-8")
+            if u.path == "/api/makers/pic":                # 🎨 M6 a library / makers picture — only inside those folders
+                from . import makers_chat as MKc
+                b_, ct_ = MKc.pic(str((q.get("path") or [""])[0]))
+                return self._send(200, b_, ct_) if b_ else self._send(404, b"Not a library picture.", "text/plain; charset=utf-8")
+            if u.path == "/api/makers/job":                # 🎨 M6 one maker job (id) or this chat's jobs
+                return self._run(app.makers_job, q)
+            if u.path == "/api/makers/character":          # 🎨 M6 library list, or one character with its layers
+                return self._run(app.makers_character, q)
+            if u.path == "/api/makers/wardrobe":           # 👗 M6 shared wardrobe
+                return self._run(app.makers_wardrobe)
             if u.path == "/api/cast/one":                  # 📇 asset library M1: one character card in full
                 return self._run(app.cast_one, q)
             if u.path == "/api/cast":                      # 🎭 R1 global cast + this project's chosen cast
@@ -2426,6 +2493,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, "bd_" + p.rsplit("/", 1)[1]), b)
             if p == "/api/story/bible":                    # 📖 M3 edit the story bible
                 return self._run(app.story_bible, b)
+            if p in ("/api/makers/run", "/api/makers/wardrobe", "/api/makers/check", "/api/makers/privacy"):   # 🎨 M6
+                return self._run(getattr(app, "makers_" + p.rsplit("/", 1)[1]), b if isinstance(b, dict) else {})
             if p in ("/api/cast/character", "/api/cast/use", "/api/cast/leave"):   # ⭐ 📇 asset library M1
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
             if p in ("/api/cast/choose", "/api/cast/import"):
