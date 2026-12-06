@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Lab — Desk</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>
+  try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* 🖥 Desk (Switchboard M5, 2026-12-05, D7): chat in the centre, chats on the left, ☰ tools drawer, a side panel only
+     while a result is open. Lab palette (same vars as Guided) · 17 px floor · 44 px targets · no colour-only meaning. */
+  :root { --r: 14px; font-size: 17px; --side: 380px; }
+  [data-theme="dark"] { --bg: #0d1520; --panel: #142133; --panel2: #1b2b40; --line: #2a3d57; --text: #e8dfc8; --dim: #a9a08c;
+    --accent: #c9a54a; --accent-ink: #1a1408; --calm: #26394f; --ok: #6f9c7a; --warn: #b89558; --bad: #b97a6c; }
+  [data-theme="light"] { --bg: #f5f2ec; --panel: #fbf9f4; --panel2: #ece6da; --line: #d6cdbb; --text: #1d2a3a; --dim: #5d6672;
+    --accent: #8a6a1f; --accent-ink: #fff8e6; --calm: #e3ebf2; --ok: #4f7a5a; --warn: #8a6a2c; --bad: #8f5446; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  textarea, select, input[type="text"] { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 44px; }
+  textarea { width: 100%; resize: none; max-height: 40vh; }
+  textarea::placeholder, input::placeholder { color: var(--dim); opacity: 1; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .note { color: var(--dim); font-size: 1rem; }
+  .btn { min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .ib { background: none; border: 0; border-radius: 10px; min-width: 44px; height: 44px; font-size: 1.15rem; display: inline-flex;
+    align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; flex: 0 0 auto; }
+  .ib:hover { background: var(--panel2); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  /* top bar */
+  header { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 4px 8px;
+    background: var(--panel); border-bottom: 1px solid var(--line); min-height: 52px; max-width: 100vw; }
+  header .title { font-weight: 700; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: 0 0 auto; }
+  .modes button { border: 0; background: none; min-height: 44px; padding: 0 12px; cursor: pointer; }
+  .modes button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .spend { font-size: 1rem; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
+  .spend.warn { border-color: var(--warn); } .spend.over { border-color: var(--bad); font-weight: 700; }
+  .spend .pc { display: none; }
+  @media (max-width: 560px) { .modes .lb, header .title, .spend .lb { display: none; } .modes button { padding: 0 10px; } header { gap: 2px; } }
+  @media (max-width: 480px) { .spend .amt { display: none; } .spend .pc { display: inline; } #newchat { display: none; } }   /* ＋ New lives in 💬 Chats */
+
+  /* chats sidebar (chat-sidebar.js): own ☰ hidden — 💬 in the bar opens it on a phone; on a desk 💬 folds it */
+  #cs-tog { display: none !important; }
+  @media (min-width: 900px) { #chatsbtn { display: inline-flex; }
+    body.cs-fold #cs-side { transform: translateX(-100%) !important; } body.cs-fold.cs-push { margin-left: 0 !important; }
+    body.cs-fold.cs-push footer { left: 0 !important; } }
+
+  /* centre */
+  main { max-width: 780px; margin: 0 auto; padding: 12px 12px 210px; display: grid; gap: 12px; }
+  @media (min-width: 1100px) { body.side-open main, body.side-open footer .in { margin-right: calc(var(--side) + 12px); } }
+  .err { border: 1px solid var(--bad); border-radius: var(--r); padding: 10px 12px; background: var(--panel); }
+  .err::before { content: "⚠ "; }
+  #thread { display: grid; gap: 12px; }
+  .msg { padding: 10px 14px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.user { background: var(--calm); justify-self: end; max-width: 88%; }
+  .msg.notice { border-style: dashed; color: var(--dim); }
+  .msg .who { display: block; font-size: 1rem; color: var(--dim); margin-bottom: 4px; white-space: normal; }
+  .msg details { margin-top: 6px; } .msg summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+  .msg pre { white-space: pre-wrap; font-size: 1rem; margin: 6px 0 0; max-height: 50vh; overflow: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel2); cursor: pointer; font-size: 1rem; white-space: normal; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); font-weight: 700; }
+  .made { margin-top: 8px; font-size: 1rem; color: var(--dim); white-space: normal; }
+  .acts { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; white-space: normal; }
+  .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .thumbs button { padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); width: 88px; height: 88px; overflow: hidden; cursor: pointer; }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .askc { border: 1px solid var(--accent); border-radius: var(--r); padding: 12px; background: var(--panel); display: grid; gap: 8px; }
+  .askc .q { font-weight: 700; }
+  .askc .opt { display: grid; grid-template-columns: 36px 1fr; gap: 2px 8px; text-align: left; min-height: 44px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); cursor: pointer; }
+  .askc .opt.pick { border-color: var(--accent); border-width: 2px; }
+  .askc .k { font-weight: 700; } .askc .why { grid-column: 2; color: var(--dim); font-size: 1rem; }
+  .empty { text-align: center; padding: 30px 12px; display: grid; gap: 10px; justify-items: center; }
+  .empty h1 { font-size: 1.4rem; margin: 0; }
+
+  /* bottom: one "Now doing" card + the box */
+  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: linear-gradient(transparent, var(--bg) 18px); padding-top: 18px; }
+  footer .in { max-width: 780px; margin: 0 auto; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+  footer .in { grid-template-columns: minmax(0, 1fr); } footer .in > * { min-width: 0; }
+  .now { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line);
+    border-radius: var(--r); background: var(--panel); }
+  .now .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .now .bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; flex: 0 0 90px; }
+  .now .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  .now.idle { color: var(--dim); }
+  .starts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .starts .chip { flex: 0 0 auto; }
+  .comp { display: flex; gap: 8px; align-items: flex-end; } .comp textarea { flex: 1; }
+  .comp .btn.pri { min-width: 76px; }
+
+  /* side panel — only while a result / tool is open (like artifacts) */
+  #side { position: fixed; top: 52px; right: 0; bottom: 0; width: var(--side); max-width: 100vw; z-index: 7; background: var(--panel);
+    border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  #side[hidden] { display: none; }
+  #side .sh { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  #side .sh b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sidebody { flex: 1; overflow: auto; padding: 12px; display: grid; gap: 10px; align-content: start; }
+  #sidebody img, #sidebody video { max-width: 100%; border-radius: 10px; }
+  #sidebody iframe { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  #sidebody pre { white-space: pre-wrap; font-size: 1rem; margin: 0; }
+  @media (max-width: 899px) { #side { top: 0; width: 100vw; z-index: 30; } }
+
+  /* ☰ tools drawer */
+  #drawer { margin: 0; height: 100dvh; max-height: 100dvh; width: min(380px, 92vw); padding: 0; border: 0; border-right: 1px solid var(--line);
+    background: var(--panel); color: var(--text); }
+  #drawer::backdrop { background: rgba(5, 10, 18, .55); }
+  #drawer .dh { position: sticky; top: 0; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #drawer .dh b { flex: 1; }
+  #drawer .db { padding: 8px 12px 24px; display: grid; gap: 6px; }
+  #drawer h2 { font-size: 1rem; color: var(--dim); margin: 12px 0 2px; text-transform: uppercase; letter-spacing: .04em; }
+  #drawer .it { display: grid; grid-template-columns: 32px 1fr; gap: 0 8px; align-items: center; min-height: 48px; padding: 6px 10px;
+    border-radius: 12px; border: 1px solid transparent; background: none; text-align: left; text-decoration: none; color: inherit; cursor: pointer; width: 100%; }
+  #drawer .it:hover, #drawer .it:focus-visible { background: var(--panel2); border-color: var(--line); }
+  #drawer .it .s { grid-column: 2; color: var(--dim); font-size: 1rem; }
+  #drawer .pin { display: grid; gap: 4px; padding: 6px 10px; }
+  #drawer .pin select { width: 100%; }
+</style>
+<link rel="stylesheet" href="/lab-look.css?v=3">
+</head>
+<body>
+<header>
+  <button class="ib" id="tools" type="button" aria-label="Tools" aria-haspopup="dialog" aria-controls="drawer" title="☰ Every tool">☰</button>
+  <button class="ib" id="chatsbtn" type="button" aria-label="Chats" title="💬 Chats">💬</button>
+  <span class="title" id="title">AI Lab</span>
+  <div class="modes" role="radiogroup" aria-label="Mode">
+    <button type="button" role="radio" id="m-build" aria-checked="true" title="🔨 Build — plan steps, readiness, 🚀 Build it">🔨<span class="lb"> Build</span></button>
+    <button type="button" role="radio" id="m-make" aria-checked="false" title="🎨 Make — pictures, characters, motion; no build meter">🎨<span class="lb"> Make</span></button>
+  </div>
+  <button class="ib" id="privacy" type="button" aria-label="Privacy">🌐</button>
+  <span class="spend" id="spend" hidden></span>
+  <button class="ib" id="newchat" type="button" aria-label="New chat" title="＋ New chat">＋</button>
+  <button class="ib" id="theme" type="button" aria-label="Light or dark mode" title="Light / dark">☀️</button>
+</header>
+
+<main>
+  <div class="err" id="err" role="alert" hidden></div>
+  <section id="thread" aria-live="polite" aria-label="Chat"></section>
+</main>
+
+<aside id="side" hidden aria-label="Open result">
+  <div class="sh"><b id="sidetitle">Result</b>
+    <button class="ib" id="sideclose" type="button" aria-label="Close the side panel" title="Close">✕</button></div>
+  <div id="sidebody"></div>
+</aside>
+
+<footer>
+  <div class="in">
+    <div class="now idle" id="now" role="status" aria-live="polite"><span aria-hidden="true">🟢</span><span class="tx">Nothing running</span></div>
+    <div class="starts" id="starts" aria-label="Starters"></div>
+    <div class="comp">
+      <textarea id="box" rows="1" placeholder="What should we build or fix?" aria-label="Message"></textarea>
+      <button class="btn pri" id="send" type="button">Send</button>
+    </div>
+  </div>
+</footer>
+
+<dialog id="drawer" aria-label="Tools" closedby="any">
+  <div class="dh"><b>☰ Tools</b>
+    <form method="dialog"><button class="ib" value="" aria-label="Close tools">✕</button></form></div>
+  <div class="db" id="drawerbody"></div>
+</dialog>
+
+<script src="/chat-sidebar.js?v=14"></script>
+<script src="/desk.js?v=1"></script>
+</body>
+</html>
