@@ -29,7 +29,9 @@ POOLS = {
     "hair_length": ["a buzz cut", "shoulder-length hair", "a long braid", "short curly hair", "a high ponytail",
                     "an undercut with a long top"],
     "skin_tone": ["deep brown", "pale", "olive", "warm tan", "light brown", "freckled fair"],
-    "build": ["broad and muscular", "slim and wiry", "stocky", "lanky", "curvy", "athletic"],
+    # healthy body types only, many shapes (Scott 2026-12-05: ultrasound + fashion need varied bodies, all healthy)
+    "build": ["broad and muscular", "slim and wiry", "stocky", "lanky", "curvy", "athletic", "plus-size and fit",
+              "pear-shaped", "petite and toned", "soft and strong", "broad-shouldered"],
     "height": ["very tall", "short", "average height", "tall", "petite"],
     "outfit_colour": ["red", "royal blue", "forest green", "mustard yellow", "black", "white", "purple", "orange"],
     "signature": ["round glasses", "a red bandana", "a yellow headband", "fingerless gloves", "a striped scarf",
@@ -39,6 +41,7 @@ AXES = tuple(POOLS)
 MUST_DIFFER = ("hair_colour", "outfit_colour")       # never shared — the two things a video model mixes up first
 MIN_DIFF = 5                                         # of the 7 axes, per pair
 WHO = ["woman", "man"]
+WOMEN_PER_MAN = 10                                   # Scott 2026-12-05: ultrasound + fashion are female-dominant
 NAMES = ["Mara", "Jun", "Tess", "Kofi", "Ines", "Rafe", "Lena", "Omar", "Suki", "Dax", "Nell", "Arlo"]
 NAMES_BY = {"woman": ["Mara", "Tess", "Ines", "Lena", "Suki", "Nell", "Vera", "Rosa", "Kaia", "Dina", "Zoe", "Hana"],
             "man": ["Jun", "Kofi", "Rafe", "Omar", "Dax", "Arlo", "Teo", "Bram", "Ilan", "Cole", "Nico", "Sami"]}
@@ -55,17 +58,17 @@ APART_PTS = [
 # ---------- briefs ----------
 def design(n: int = DEFAULT_N, seed: int | None = None, who_all: str = "") -> list[dict]:
     """N briefs whose traits differ on purpose: every axis drawn without repeats across the cast.
-    who_all "woman" / "man" = everyone is that (Scott 2026-11-25 test: "make them two women"); else a mix."""
+    who_all "woman" / "man" = everyone is that (Scott 2026-11-25 test: "make them two women"); else about 10 women per
+    man (Scott 2026-12-05). Different people still come from the trait axes (MUST_DIFFER), not from sex."""
     n = max(MIN_N, min(MAX_N, int(n or DEFAULT_N)))
     rnd = random.Random(seed)
     cols = {ax: rnd.sample(POOLS[ax], n) for ax in AXES}
     if who_all in WHO:
         who, names = [who_all] * n, rnd.sample(NAMES_BY[who_all], n)
     else:
-        names = rnd.sample(NAMES, n)
-        who = [WHO[(i + rnd.randrange(2)) % 2] for i in range(n)]
-        if n >= 2 and len(set(who)) == 1:
-            who[-1] = WHO[1 - WHO.index(who[0])]
+        who = ["man" if rnd.random() < 1 / (WOMEN_PER_MAN + 1) else "woman" for _ in range(n)]
+        pick = {w: rnd.sample(NAMES_BY[w], len(NAMES_BY[w])) for w in WHO}
+        names = [pick[w].pop() for w in who]          # a name that fits who they are
     return [{"name": names[i], "who": who[i], "age": rnd.randint(22, 45),
              "traits": {ax: cols[ax][i] for ax in AXES}} for i in range(n)]
 
