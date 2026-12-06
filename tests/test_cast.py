@@ -239,3 +239,15 @@ class Women(Base):
             self.assertEqual(cast.validate(bs), [])
         self.assertEqual(batch.norm({"cast": {"n": 2, "who": "woman"}}, ["image"])["who"], "woman")
         self.assertEqual(batch.norm({"cast": {"n": 2, "who": "robot"}}, ["image"])["who"], "")
+
+
+def test_mostly_women_and_healthy_builds():
+    """Scott 2026-12-05: ~10 women per man; varied, healthy body types; names fit who they are."""
+    who = [b["who"] for s in range(300) for b in cast.design(cast.MAX_N, s)]
+    women = who.count("woman") / len(who)
+    assert 0.85 < women < 0.96, women
+    for s in range(50):
+        for b in cast.design(cast.MAX_N, s):
+            assert b["name"] in cast.NAMES_BY[b["who"]]
+    assert {"plus-size and fit", "pear-shaped", "petite and toned"} <= set(cast.POOLS["build"])
+    assert not any(w in " ".join(cast.POOLS["build"]) for w in ("obese", "skinny", "underweight", "emaciated"))
