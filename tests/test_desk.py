@@ -73,3 +73,10 @@ def test_served(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_header_targets_44px_wide():
+    """Argus 2026-12-05: 🔨/🎨 were 41 px wide at 393 px — every header control is at least 44 × 44."""
+    css = (WEB / "desk.html").read_text()
+    rule = re.search(r"\.modes button \{([^}]*)\}", css).group(1)
+    assert "min-width: 44px" in rule and "min-height: 44px" in rule
