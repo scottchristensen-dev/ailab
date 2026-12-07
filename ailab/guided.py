@@ -24,7 +24,7 @@ GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "sessions", "session/timeline", "worktabs",
         "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "make/helpers", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "mode", "tier", "handoff", "handoff/back", "handoff/auto", "privacy", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
-         "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "consolidate", "hear",
+         "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "buildprompt/better", "consolidate", "hear",
          "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "worktabs", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
