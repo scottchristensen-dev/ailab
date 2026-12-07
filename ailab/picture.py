@@ -17,7 +17,7 @@ import re
 import time
 from pathlib import Path
 
-from . import creation, edits, eyes, handles, looks, loras, memory, picture_route, pose_copy, scene, tag_prompt
+from . import character_models, creation, edits, eyes, handles, looks, loras, memory, picture_route, pose_copy, scene, tag_prompt
 from .mcp_client import HermesRefused
 
 SHAPES = {"square": "1:1", "wide": "16:9", "tall": "9:16"}
@@ -32,10 +32,18 @@ WRITERS = [("venice", "venice-uncensored-1-2"), ("openrouter", "venice/uncensore
            ("aimlapi", "aimlapi/qwen4-35b-a3b-uncensored")]   # then the run's own model
 # 2026-12-06 (Scott: option 2) aimlapi = AtomicChat's abliterated Qwen4-35B-A3B, TRIAL last resort: only when both Venice
 # routes refuse or fail. Text only; still refuses some prompts. No key → its call fails and the next writer runs.
-VENICE_PHOTO, VENICE_ART = "venice/lustify-v8", "venice/lustify-v8"
+VENICE_PHOTO, VENICE_ART = "venice/lustify-v8", "venice/lustify-v8"   # VENICE_ART = default only; live = venice_art()
 # 2026-11-24 live (Scott 1 — test both, fix): Chroma painted fake artist signatures in 2 of 3 paintings even with
 # "signature" in the negative prompt and "unsigned" in the prompt (10-step model, ignores negatives). Lustify v8 with the
 # style in the prompt: painted look, 4 of 4 clean. Chroma stays choosable via cfg picture_model.
+# 2026-12-07 (Nude 4-view M1): the art model is the first entry of the editable 'front' list in
+# <hermes-data>/settings/character_models.json (ailab/character_models.py), read on every run.
+
+
+def venice_art() -> str:
+    return character_models.models("front")[0]
+
+
 REFUSAL_RX = re.compile(r"\b(i can'?t|i cannot|i won'?t|i'?m not able|sorry|as an ai)\b", re.I)
 WAIT_S = 20
 MAX_WAIT_TOTAL_S = 240
@@ -312,7 +320,7 @@ def picture_model(run, style: str) -> tuple[str, bool]:
     forced = str(run.cfg.get("picture_model") or "")
     if forced:
         return forced, True
-    return (VENICE_PHOTO if "photo" in (style or "").lower() else VENICE_ART), False
+    return (VENICE_PHOTO if "photo" in (style or "").lower() else venice_art()), False
 
 
 def _wait(run, start: dict, pmodel: str):
