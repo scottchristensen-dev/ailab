@@ -2243,6 +2243,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path.startswith("/api/guided/"):            # 🧭 Guided (guided chat G5b, 2026-11-27) → Hermes chat engine
                 from . import guided as GD                 # noqa: PLC0415
                 return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))
+            if u.path == "/builds":                        # 🗂 Builds library (2026-12-07) — every chat build, review + merge
+                return self._send(200, (WEB / "builds.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/desk":                          # 🖥 Desk — Claude-Desktop-style screen (Switchboard M5, 2026-12-05)
                 return self._send(200, (WEB / "desk.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/desk.js":

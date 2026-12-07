@@ -279,6 +279,7 @@
       (build.stages || []).forEach((s, i) => ol.appendChild(el('li', '', (i < at || build.state === 'built' ? '✅ ' : i === at ? '⏳ ' : '◻ ') + s)));
       b.appendChild(ol);
       if (build.pct < 0) b.appendChild(el('div', 'err', build.error || 'The build stopped.'));
+      b.appendChild(el('a', 'btn', '🗂 All builds')).href = '/builds';
       b.appendChild(el('a', 'btn', '🧭 Full build view in Guided')).href = '/guided?chat=' + encodeURIComponent(chat.id);
     });
   }
@@ -346,6 +347,7 @@
       ['🧍', 'New character', 'Name, age, looks → anchor picture', () => '#newchar'],
     ]],
     ['Lab pages', [
+      ['🗂', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
       ['🧪', 'Workbench (bench)', 'Models side by side, runs, library', () => '/workbench'],
       ['✦', 'Make box', 'One box: picture, video, sound', () => '/make'],
       ['🔁', 'Loop', 'AI Lab ↔ Hermes ↔ ProReady', () => '/loop'],

@@ -87,3 +87,14 @@ def test_build_prompt_choice_card():
     """✅ 2026-12-07: a saved build prompt offers 🚀 Build with it or ✨ Rewrite it first; a ⛔ stop offers Try again."""
     assert "🚀 Build with this prompt" in JS and "✨ Rewrite it better first" in JS and "🚀 Try again" in JS
     assert "api('POST', 'buildprompt/better'" in JS and "m === lastBp && !chat.busy && !builtAfter" in JS
+
+
+def test_builds_library_wired():
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[1] / "ailab"
+    from ailab import guided as GD
+    assert "builds" in GD.GETS and {"build/next", "writer"} <= GD.POSTS
+    assert '"/builds"' in (root / "server.py").read_text()
+    page = (root / "web" / "builds.html").read_text()
+    assert "/api/guided/" in page and "build/next" in page and "data-theme" in page
+    assert "'/builds'" in (root / "web" / "desk.js").read_text()
