@@ -230,7 +230,9 @@
     }
     n.appendChild(el('span', 'tx', text)); n.title = text;
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
-    if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : '🚀 Build it', null, onTap));
+    const mkm = mode() === 'make';                 /* 2026-12-07: in 🎨 Make, 🚀 changes the TOOL (code) — say so */
+    if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : mkm ? '🛠 Build the tool' : '🚀 Build it',
+      mkm && onTap !== showBuild ? 'Changes the Lab code (shows in 🗂 Builds) — it does not make a picture' : null, onTap));
   }
   async function buildNow() { if (!chat || chat.busy) return; if (needWriter()) return pickWriter(buildNow);
     try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
