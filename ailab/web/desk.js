@@ -222,7 +222,8 @@
         text = '🚀 Getting the build ready — writing the build prompt, then 🔍 a quick review…'; pct = 10; idle = false; }
       else if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
       else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
-      else if (build && !build.fin) { text = `🚀 ${build.title || 'Build'} · ${build.stage || '…'}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
+      else if (build && !build.fin && build.state === 'waiting') { text = `⏸ ${build.title || 'Build'} · ${(build.now || '').replace(/^⏸ /, '')}`; onTap = showBuild; idle = false; }
+      else if (build && !build.fin) { text = `${build.lane === 'api' ? '🔑' : '🚀'} ${build.title || 'Build'} · ${build.stage || '…'}${build.lane === 'api' ? ' · API key' : ''}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
       else if (r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
         onTap = goBuild; }                                  /* 2026-12-07: shown in Build AND Make mode, starts the build here */
       else if (f && f.project) text = `🎯 ${f.project}${f.area && f.area !== 'all' ? ' · ' + f.area : ''}${f.mode ? ' · ' + f.mode : ''}`;
@@ -300,7 +301,7 @@
     const poll = async () => {
       try { const p = await api('GET', 'build?bid=' + encodeURIComponent(b.id));
         build = { ...p, fin: p.state === 'built' || p.pct < 0 }; drawNow(); if (sideKey === 'build') showBuild();
-        if (!build.fin) buildT = setTimeout(poll, 2500);
+        if (!build.fin) buildT = setTimeout(poll, build.state === 'waiting' ? 30000 : 2500);
       } catch (e) { build = null; drawNow(); }
     };
     poll();
@@ -382,6 +383,7 @@
     ]],
     ['Lab pages', [
       ['🗂', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
+      ['🧰', 'Owed on gandalf', 'Restarts, APK builds, cleanups builds left — one tap', () => '#owed'],
       ['🧪', 'Workbench (bench)', 'Models side by side, runs, library', () => '/workbench'],
       ['✦', 'Make box', 'One box: picture, video, sound', () => '/make'],
       ['🔁', 'Loop', 'AI Lab ↔ Hermes ↔ ProReady', () => '/loop'],
@@ -398,7 +400,7 @@
       b.appendChild(el('h2', '', h));
       for (const [ic, lb, s, href] of items) {
         const a = el('a', 'it'); a.href = href(); a.append(el('span', '', ic), el('span', '', lb), el('span', 's', s)); b.appendChild(a);
-        const go = { '#library': library, '#wardrobe': dressPicker, '#newchar': newCharacter }[a.getAttribute('href')];
+        const go = { '#library': library, '#wardrobe': dressPicker, '#newchar': newCharacter, '#owed': owed }[a.getAttribute('href')];
         if (go) a.onclick = ev => { ev.preventDefault(); $('drawer').close(); go(); };
       }
     }
@@ -465,6 +467,47 @@
       if (line) b.appendChild(el('div', 'note', line));
       if (r.id) b.appendChild(btn('btn', '📚 Open the character', null, () => character(r.id)));
     });
+  }
+  /* 🧰 2026-12-07: Owed on gandalf on the Desk — same list and one-tap runs as Iris ☰ More ▸ 🧰 Owed */
+  const OW_BUSY = { now: 1, waiting: 1, running: 1 };
+  const owOk = x => x.kind === 'safe' && !OW_BUSY[x.state] && x.state !== 'auto' && x.badge !== 'deletes' && x.badge !== 'fill';
+  let owRun = '', owT = 0;
+  async function owed() {
+    let d;
+    try { d = await api('GET', 'owed'); } catch (e) { return oops(e); }
+    const items = (d.items || []).filter(x => x.state !== 'auto'), can = items.filter(owOk);
+    openSide('owed', '🧰 Owed on gandalf', b => {
+      b.appendChild(el('div', 'note', items.length ? `${can.length} Hermes can do itself · ${items.length - can.length} for you to type or check. Steps builds left in the last ${d.days || 3} days.` : 'Nothing owed. ✓'));
+      if (can.length) b.appendChild(btn('btn pri', `▶ Let Hermes do all ${can.length} safe steps`, 'Goes in order, stops at the first problem. Nothing that deletes or needs a password runs', () => owGo(can.map(x => x.id))));
+      if (owRun) { const p = el('pre'); p.id = 'owlog'; p.textContent = '⏳ running…'; b.appendChild(p); }
+      for (const x of items) {
+        const r = el('div', 'owit');
+        r.appendChild(el('div', '', `${x.label || x.badge || ''} ${OW_BUSY[x.state] ? '· ⏳ running' : x.state === 'failed' ? "· ⚠ didn't work last time" : ''}`));
+        r.appendChild(el('div', '', x.what || x.cmd));
+        if (x.skip) r.appendChild(el('div', 'note', 'If you skip it: ' + x.skip));
+        const c = el('code'); c.textContent = x.cmd; r.appendChild(c);
+        if (!OW_BUSY[x.state]) {
+          const a = el('div', 'acts');
+          if (owOk(x)) a.appendChild(btn('btn pri', '▶ Do it', null, () => owGo([x.id])));
+          else a.appendChild(copyBtn(x.cmd));
+          a.appendChild(btn('btn', '✓ Already did it', null, () => owMark([x.id], 'done')));
+          a.appendChild(btn('btn', '✕ Skip', null, () => owMark([x.id], 'skip')));
+          r.appendChild(a);
+        }
+        b.appendChild(r);
+      }
+    });
+    if (owRun) owFollow();
+  }
+  async function owGo(ids) { try { owRun = (await api('POST', 'owed/run', { ids })).run; owed(); } catch (e) { oops(e); } }
+  async function owMark(ids, state) { try { await api('POST', 'owed/mark', { ids, state }); owed(); } catch (e) { oops(e); } }
+  function owFollow() {
+    clearTimeout(owT);
+    owT = setTimeout(async () => {
+      let p; try { p = await api('GET', 'owed/log?run=' + encodeURIComponent(owRun)); } catch (e) { return owFollow(); }   /* the receiver may be restarting */
+      const l = $('owlog'); if (l) l.textContent = `${p.finished || 0} of ${p.total || 0} done${p.now_what ? ' · now: ' + p.now_what : ''}\n${(p.log || '').slice(-1500)}`;
+      if (p.done) { owRun = ''; if (sideKey === 'owed') owed(); } else owFollow();
+    }, 3000);
   }
   async function library() {
     try {

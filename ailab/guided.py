@@ -31,6 +31,8 @@ POSTS = {"new", "send", "mode", "tier", "handoff", "handoff/back", "handoff/auto
          "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/compare", "make/op", "make/remake", "make/send", "make/rate", "make/keep", "make/upload", "projects/finishline/tick", "projects/finishline/off",
          "plan/split", "plan/approve", "content/folder", "content/ensure", "content/file", "content/auto", "content/rename", "content/password", "content/unlock", "content/lock"}   # 🎨 MASTER P1 Content                    # 📎 Lab 💬 chat files (lc-…)                                                       # 📎 G6 files read on gandalf
 
+OWED_GETS, OWED_POSTS = {"owed", "owed/log"}, {"owed/run", "owed/mark"}   # 🧰 same list + one-tap runs as Iris
+
 # 🧭 M3: plain words → a recipe to offer. First match wins; the screen only OFFERS — Scott taps Start.
 SUGGEST = [
     ("portfolio_reel", re.compile(r"\b(reel|clip|film|record|screen ?record|video of (my|the) app|portfolio video)\b", re.I)),
@@ -92,13 +94,14 @@ def call(method: str, sub: str, query: dict | None = None, body: dict | None = N
     sub = sub.strip("/")
     if method == "GET" and sub == "suggest":
         return 200, {"ok": True, "recipe": suggest(str((query or {}).get("text", "")))}
-    if (method == "GET" and sub not in GETS) or (method == "POST" and sub not in POSTS):
+    owed = sub in OWED_GETS if method == "GET" else sub in OWED_POSTS     # 🧰 Owed on the Desk (2026-12-07) → /iris/owed…
+    if not owed and ((method == "GET" and sub not in GETS) or (method == "POST" and sub not in POSTS)):
         return 404, {"ok": False, "error": "no such guided route"}
     try:
         tok = _token()
     except GuidedError as e:
         return 503, {"ok": False, "error": str(e)}
-    url = f"{IRIS}/iris/chat/{sub}"
+    url = f"{IRIS}/iris/{sub}" if owed else f"{IRIS}/iris/chat/{sub}"
     if query:
         url += "?" + urllib.parse.urlencode({k: v for k, v in query.items() if v not in (None, "")})
     data = json.dumps(body or {}).encode() if method == "POST" else None
