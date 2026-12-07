@@ -81,3 +81,9 @@ def test_header_targets_44px_wide():
     css = (WEB / "desk.html").read_text()
     rule = re.search(r"\.modes button \{([^}]*)\}", css).group(1)
     assert "min-width: 44px" in rule and "min-height: 44px" in rule
+
+
+def test_build_prompt_choice_card():
+    """✅ 2026-12-07: a saved build prompt offers 🚀 Build with it or ✨ Rewrite it first; a ⛔ stop offers Try again."""
+    assert "🚀 Build with this prompt" in JS and "✨ Rewrite it better first" in JS and "🚀 Try again" in JS
+    assert "api('POST', 'buildprompt/better'" in JS and "m === lastBp && !chat.busy && !builtAfter" in JS

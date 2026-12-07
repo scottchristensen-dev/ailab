@@ -122,6 +122,9 @@
     const msgs = (chat && chat.messages) || [];
     const talk = msgs.filter(x => x.role === 'user' || x.role === 'assistant');
     const lastA = talk.length && talk[talk.length - 1].role === 'assistant' ? talk[talk.length - 1] : null;
+    const bpAt = msgs.map(x => x.kind).lastIndexOf('buildprompt'), lastBp = bpAt >= 0 ? msgs[bpAt] : null;
+    const after = bpAt >= 0 ? msgs.slice(bpAt + 1) : [], builtAfter = after.some(x => x.role === 'notice' && /^🚀 Build started|^⛔/.test(x.content || ''));
+    const tail = msgs[msgs.length - 1], lastStop = tail && tail.role === 'notice' && /^⛔ Build not started/.test(tail.content || '') ? tail : null;
     for (const m of msgs) {
       if (m.role === 'panel' || m.role === 'stitch') continue;
       if (m.role === 'context' || m.role === 'term') {
@@ -131,13 +134,24 @@
         const pre = el('pre'); pre.textContent = m.role === 'term' ? (m.out || '') : (m.content || ''); det.appendChild(pre); d.appendChild(det);
         th.appendChild(d); continue;
       }
-      if (m.role === 'notice') { th.appendChild(el('div', 'msg notice', m.content || '')); continue; }
+      if (m.role === 'notice') {
+        const d = el('div', 'msg notice', m.content || '');
+        if (m === lastStop && !chat.busy) {                /* 🚀 2026-12-07: a ⛔ stop gets a way on, not a dead end */
+          const a = el('div', 'acts'); a.appendChild(btn('btn pri', '🚀 Try again', 'Start the build with the saved build prompt', ev => { ev.currentTarget.disabled = true; buildNow(); }));
+          a.appendChild(btn('btn', '✨ Rewrite it better', 'Rewrite the build prompt, then you approve it', ev => { ev.currentTarget.disabled = true; rewriteBp(); }));
+          d.appendChild(a); }
+        th.appendChild(d); continue; }
       const d = el('div', 'msg ' + m.role);
       if (m.role === 'assistant') {
         d.appendChild(el('span', 'who', `${cname()}${m.model ? ' · ' + m.model : ''}`));       /* D2 chip: which model made it */
         if (m.kind === 'buildprompt') {
           d.appendChild(document.createTextNode('🧾 Build prompt saved: ' + ((m.task_file || m.file || '').replace(/^\/home\/[^/]+\//, '~/') || 'on gandalf')));
-          const a = el('div', 'acts'); a.appendChild(btn('btn', '📄 Open', null, () => openSide('bp' + m.ts, '🧾 Build prompt', b => { const p = el('pre'); p.textContent = m.content || ''; b.appendChild(p); b.appendChild(copyBtn(m.content)); })));
+          const a = el('div', 'acts');
+          if (m === lastBp && !chat.busy && !builtAfter) {   /* ✅ 2026-12-07: his choice — build with it, or rewrite it first */
+            a.appendChild(btn('btn pri', '🚀 Build with this prompt', 'Start the build now — own branch, nothing goes live without your ✅', ev => { ev.currentTarget.disabled = true; buildNow(); }));
+            a.appendChild(btn('btn', '✨ Rewrite it better first', 'Rewrite this prompt — you approve the new one before anything runs', ev => { ev.currentTarget.disabled = true; rewriteBp(); }));
+          }
+          a.appendChild(btn('btn', '📄 Open', null, () => openSide('bp' + m.ts, '🧾 Build prompt', b => { const p = el('pre'); p.textContent = m.content || ''; b.appendChild(p); b.appendChild(copyBtn(m.content)); })));
           d.appendChild(a);
         } else words(d, m.content);
         if (m.visual) {
@@ -215,6 +229,8 @@
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
     if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : '🚀 Build it', null, onTap));
   }
+  async function buildNow() { if (!chat || chat.busy) return; try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
+  async function rewriteBp() { if (!chat || chat.busy) return; try { setChat(await api('POST', 'buildprompt/better', { id: chat.id })); } catch (e) { oops(e); } }
   /* 🚀 2026-12-07: the chat kept saying "tap 🚀 Build it" with no button on the Desk. Plan ≥80% → one tap; under → two taps. */
   let armed = false, armT = 0;
   async function goBuild() {
