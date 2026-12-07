@@ -48,7 +48,8 @@ def test_switchboard_bits_carried():
 
 
 def test_modes_and_questions():
-    assert "build:" in JS and "make:" in JS and "mode() === 'build' && r" in JS   # Make mode: no build meter
+    assert "build:" in JS and "make:" in JS and "mode() === 'build' && r" not in JS   # 2026-12-07: plan meter + 🚀 in both modes
+    assert "async function goBuild" in JS and "api('POST', 'build'" in JS and "onTap = goBuild" in JS   # 🚀 starts it here
     assert "o.rec" in JS and "⭐" in JS and "String(o.n)" in JS                     # numbered, ⭐ recommended
 
 
