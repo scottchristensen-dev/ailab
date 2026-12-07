@@ -51,6 +51,7 @@
   pre { white-space: pre-wrap; word-break: break-word; background: var(--panel2); border-radius: 10px; padding: 8px 10px; font-size: .95rem; margin: 6px 0; }
   ul.files { margin: 4px 0; padding-left: 20px; font-size: 1rem; }
   .empty { text-align: center; padding: 40px 10px; color: var(--dim); }
+  main a { color: var(--accent); }
   .badge { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: .95rem; margin-left: 4px; }
 </style>
 </head>
@@ -64,7 +65,9 @@
 </header>
 <main>
   <div class="tabs" id="tabs" role="group" aria-label="Show builds"></div>
+  <div class="projs" id="srcs" role="group" aria-label="Where it came from"></div>
   <div class="projs" id="projs" role="group" aria-label="Project"></div>
+  <div class="note">Code changes only. Pictures, videos and sound you make are in <a href="/make">🎨 the Make library</a>.</div>
   <div id="msg" role="status" aria-live="polite"></div>
   <div id="list"></div>
 </main>
@@ -85,7 +88,8 @@
   }
   const TABS = [['review', '🟡 Needs your ✅'], ['running', '⏳ Running'], ['merged', '✅ Merged'], ['failed', '⛔ Failed'], ['all', 'All']];
   const ICON = { review: '🟡', running: '⏳', merged: '✅', failed: '⛔' };
-  let rows = [], counts = {}, tab = read('ailab.builds.tab') || 'review', proj = '', pollT = 0;
+  let rows = [], counts = {}, tab = read('ailab.builds.tab') || 'review', proj = '', src = '', pollT = 0;
+  const SRC = { chat: '🚀 Chat', night: '🌙 Night Shift', day: '☀️ Day Shift' };
   const say = (t, bad) => { const m = $('msg'); m.innerHTML = ''; if (t) m.appendChild(el('div', bad ? 'err' : 'ok', t)); };
   const when = s => s ? new Date(s * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
@@ -102,8 +106,11 @@
     const ps = [...new Set(rows.map(r => r.project || 'other'))].sort(), pr = $('projs'); pr.innerHTML = '';
     if (ps.length > 1) ['', ...ps].forEach(p => { const b = btn('chip', p || 'All projects', null, () => { proj = p; draw(); });
       b.setAttribute('aria-pressed', String(proj === p)); pr.appendChild(b); });
+    const ss = [...new Set(rows.map(r => r.source || 'chat'))], sr = $('srcs'); sr.innerHTML = '';
+    if (ss.length > 1) ['', ...ss].forEach(k => { const b = btn('chip', k ? (SRC[k] || k) : 'All sources', null, () => { src = k; draw(); });
+      b.setAttribute('aria-pressed', String(src === k)); sr.appendChild(b); });
     const q = $('q').value.trim().toLowerCase();
-    const show = rows.filter(r => (tab === 'all' || r.bucket === tab) && (!proj || (r.project || 'other') === proj)
+    const show = rows.filter(r => (tab === 'all' || r.bucket === tab) && (!proj || (r.project || 'other') === proj) && (!src || (r.source || 'chat') === src)
       && (!q || (r.title + ' ' + r.project + ' ' + r.module).toLowerCase().includes(q)));
     const L = $('list'); L.innerHTML = '';
     if (!show.length) { L.appendChild(el('div', 'empty', tab === 'review' ? '🎉 Nothing waiting for your ✅.' : 'No builds here.')); return; }
@@ -119,7 +126,10 @@
   }
   function card(r) {
     const c = el('div', 'card');
-    c.appendChild(el('div', 't', `${ICON[r.bucket] || ''} ${r.title || r.id}`));
+    const t = el('div', 't', `${ICON[r.bucket] || ''} ${r.title || r.id}`);
+    if (r.source && r.source !== 'chat') t.appendChild(el('span', 'badge', SRC[r.source] || r.source));
+    if (r.from_mode === 'make') { const bd = el('span', 'badge', '🎨 from a Make chat'); bd.title = 'Started with 🚀 in a 🎨 Make chat — it changes the tool, it is not a picture'; t.appendChild(bd); }
+    c.appendChild(t);
     c.appendChild(el('div', 'meta', [r.module, when(r.finished || r.started), r.usd ? '$' + r.usd.toFixed(2) : '',
       r.bucket === 'merged' && r.merged && r.merged.sha ? 'merged ' + r.merged.sha.slice(0, 7) : '', r.after ? 'follows ' + r.after : ''].filter(Boolean).join(' · ')));
     if (r.bucket === 'failed' && r.note) c.appendChild(el('div', 'why', r.note));
@@ -136,7 +146,7 @@
       if (!d.open || d.dataset.loaded) return; d.dataset.loaded = '1';
       const box = el('div', 'note', 'Loading…'); d.appendChild(box);
       try {
-        const p = await api('GET', 'build?bid=' + encodeURIComponent(r.id)); box.remove();
+        const p = await api('GET', 'build?' + (r.kind === 'run' ? 'run=' : 'bid=') + encodeURIComponent(r.id)); box.remove();
         if (p.now && r.bucket === 'running') d.appendChild(el('div', 'note', `${p.stage || ''} · ${p.now}`));
         const sm = p.summary || {};
         if (sm.stat) d.appendChild(el('div', 'note', sm.stat));
@@ -150,7 +160,7 @@
     return c;
   }
   async function act(what, r) {
-    try { const d = await api('POST', 'build/' + what, { bid: r.id, id: r.chat });
+    try { const d = await api('POST', 'build/' + what, r.kind === 'run' ? { run: r.id } : { bid: r.id, id: r.chat });
       say(what === 'merge' ? `✅ Merged ${r.title} into ${(d.merge && d.merge.into) || 'master'} — restart the service to see it live.` : `↩ ${r.title} undone with a revert commit.`);
       await load(); }
     catch (e) { say(e.message, true); }
