@@ -29,7 +29,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import cast, picture, picture_route
+from . import cast, character_models, picture, picture_route
 from .mcp_client import HermesRefused
 
 TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "asset_save")
@@ -63,18 +63,32 @@ def strictest(*modes: str) -> str:
     return max(ms, key=STRICT.get)
 
 
-def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None = None) -> list[str]:
-    """Picture models allowed under the privacy mode, in the order to try."""
+def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None = None, nude: bool = False,
+               bad: list | None = None) -> list[str]:
+    """Picture models allowed under the privacy mode, in the order to try. nude=True (new characters + their views,
+    Nude 4-view M1 2026-12-07): the cloud side is the editable character_models.json list ('front', or 'angles' with
+    refs) and in 🌐 Open it goes FIRST (uncensored Venice before local flux2-klein). 🔒 Private / 🏠 Local only never
+    leave the local models."""
     if anatomy:
         local = [ANATOMY_LOCAL, REF_LOCAL]
-        cloud = [REF_CLOUD] if refs else [picture.VENICE_ART]
     else:
         local = [REF_LOCAL]
-        cloud = [REF_CLOUD] if refs else [picture.VENICE_ART]
     if mode in ("private", "local"):
         return local
+    if nude:
+        return character_models.models("angles" if refs else "front", bad) + local
+    cloud = [REF_CLOUD] if refs else [picture.venice_art()]
     first = first or picture_route.first()
     return local + cloud if first == "local" else cloud + local
+
+
+def nude_models(j: dict, mode: str, refs: bool) -> list[str]:
+    """models_for(nude=True), with each skipped character_models.json entry shown on the job's screen."""
+    bad: list[str] = []
+    ms = models_for(mode, refs, nude=True, bad=bad)
+    for b in bad:
+        _step(j, f"⚠️ {b}")
+    return ms
 
 
 def no_outfit(brief: str) -> str:
@@ -198,7 +212,7 @@ def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], 
     for m in models:
         args = {"prompt": prompt[:1500], "model": m, "name": name[:40], "task": "lab-art:makers",
                 "negative_prompt": picture.NO_TEXT}
-        if refs and m in (REF_LOCAL, REF_CLOUD):
+        if refs and (m in (REF_LOCAL, REF_CLOUD) or m in character_models.models("angles")):
             args["reference_images"] = [r for r in refs if r][:4]
         if m.startswith("local/"):
             args["speed"] = "full" if args.get("reference_images") else "fast"
@@ -209,6 +223,7 @@ def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], 
             start = mcp.call("image_make", args)
         except HermesRefused as e:
             last = e.message
+            _step(j, f"↪️ {m.split('/')[-1]}: {last[:120]} — next model")       # missing/refused entry is logged
             continue
         res = _wait(mcp, start["key"], WAIT_PIC)
         out = res.get("result") or {}
@@ -216,6 +231,7 @@ def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], 
             j["usd"] = round(float(j.get("usd") or 0) + float(out.get("usd") or 0), 4)
             return {**out, "model": out.get("model") or m}
         last = (res.get("error") or {}).get("message") or "no picture came back"
+        _step(j, f"↪️ {m.split('/')[-1]}: {last[:120]} — next model")
     raise MakerError(f"No picture: {last}", "🖼")
 
 
@@ -247,7 +263,7 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
     brief = " ".join(str(a.get("brief") or "").split())[:500] or name
     mode = _mode(j)
     prompt = f"{name}, a {age}-year-old {brief}. {cast.PICTURE_WORDS}"
-    pic = make_picture(mcp, j, prompt, models_for(mode, refs=False), [], name)
+    pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name)
     made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
                                   "source": f"ailab makers:{j.get('chat', '')}"[:200]})
     if a.get("body_notes"):
@@ -258,7 +274,7 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
     out = {**out, "name": made["name"]}
     if a.get("views", True):                                    # auto-chain the medical 4-view set (Scott 2026-12-05)
         try:
-            v = _body_views(mcp, j, {"id": made["id"]})
+            v = _body_views(mcp, j, {"id": made["id"], "nude": True})
             out.update(views=v["views"], failed=v["failed"])
         except MakerError as e:
             out.update(views=[], failed=[e.message])
@@ -298,7 +314,7 @@ def _body_views(mcp, j: dict, a: dict) -> dict:
                   f"anatomical pose, arms slightly away from the body. Clinical, neutral, non-sexual. {BACKDROP}")
         _step(j, f"🧍 {v} view …")
         try:
-            pic = make_picture(mcp, j, prompt, models_for(mode, refs=True), [ref], f"{c['name']} {v}", shape="9:16")
+            pic = make_picture(mcp, j, prompt, (nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)), [ref], f"{c['name']} {v}", shape="9:16")   # 🩺 standalone clinical views stay off the nude list (Scott 2026-12-07)
         except MakerError as e:
             failed.append(f"{v}: {e.message}")
             continue
