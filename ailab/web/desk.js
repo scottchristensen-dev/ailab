@@ -205,15 +205,25 @@
       if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
       else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
       else if (build && !build.fin) { text = `🚀 ${build.title || 'Build'} · ${build.stage || '…'}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
-      else if (mode() === 'build' && r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
-        if (r.pct >= 80) onTap = () => { location.href = '/guided?chat=' + encodeURIComponent(chat.id); }; }
+      else if (r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
+        onTap = goBuild; }                                  /* 2026-12-07: shown in Build AND Make mode, starts the build here */
       else if (f && f.project) text = `🎯 ${f.project}${f.area && f.area !== 'all' ? ' · ' + f.area : ''}${f.mode ? ' · ' + f.mode : ''}`;
       else { text = 'Nothing running'; idle = true; }
       n.className = 'now' + (idle ? ' idle' : '');
     }
     n.appendChild(el('span', 'tx', text)); n.title = text;
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
-    if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : '🚀 Build it', null, onTap));
+    if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : '🚀 Build it', null, onTap));
+  }
+  /* 🚀 2026-12-07: the chat kept saying "tap 🚀 Build it" with no button on the Desk. Plan ≥80% → one tap; under → two taps. */
+  let armed = false, armT = 0;
+  async function goBuild() {
+    if (!chat || chat.busy || (build && !build.fin)) return;
+    const r = chat.readiness;
+    if (!(r && r.pct >= 80) && !armed) { armed = true; drawNow(); clearTimeout(armT); armT = setTimeout(() => { armed = false; drawNow(); }, 4000); return; }
+    armed = false; clearTimeout(armT);
+    try { setChat(await api('POST', 'build', { id: chat.id })); drawNow('🚀 Writing the build prompt, then starting Claude Code…', null, null, false); }
+    catch (e) { oops(e); }
   }
   function watchBuild() {
     const b = ((chat && chat.builds) || []).slice(-1)[0];
