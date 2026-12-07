@@ -12,6 +12,8 @@ A Make-mode reply carries buttons (Hermes forge/chat/makeract.py). Scott's tap �
   pose             the character in a pose → 'renders' (anatomy:true → 'anatomy', 🟡 unchecked until sister ✅)
   motion           the character's newest picture brought to life (Hermes video_make) — Venice in 🌐 Open,
                    gandalf's local Wan model in 🔒 Private / 🏠 Local only
+  clip_make        any short video from words (Scott 2026-12-07: 🎨 Make's main button makes the thing itself) — first
+                   character's picture as the start frame if ids given; Venice in 🌐 Open, gandalf's Wan in 🔒/🏠
   picture_make     any picture, with characters as reference pictures → their 'renders' layer (else the makers folder)
   asset_save       a picture already made → a character layer
 Library = Hermes's global cast store (<hermes-data>/assets/c-*/, mcp_cast + mcp_wardrobe) — the same folder Image Studio
@@ -32,7 +34,7 @@ from pathlib import Path
 from . import cast, character_models, picture, picture_route
 from .mcp_client import HermesRefused
 
-TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "asset_save")
+TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "clip_make", "asset_save")
 STRICT = {"open": 0, "private": 1, "local": 2}
 REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
 ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
@@ -470,6 +472,37 @@ def _picture_make(mcp, j: dict, a: dict) -> dict:
     if cards:
         return _save(mcp, cards[0]["id"], "renders", pic, name=prompt[:30], prompt=prompt, tags=["picture"])
     return _loose(pic, prompt[:30])
+
+
+def _clip_make(mcp, j: dict, a: dict) -> dict:
+    prompt = " ".join(str(a.get("prompt") or "").split())[:1200]
+    if not prompt:
+        raise MakerError("Say what happens in the video.", "🎬")
+    cards = [_card(mcp, i) for i in (a.get("ids") or [])[:4]]
+    mode = _mode(j, *cards)
+    if cards:
+        prompt = f"{prompt}. " + "; ".join(f"{c['name']}: {_words(c)}" for c in cards)
+    secs = max(3, min(8, int(a.get("seconds") or 5)))
+    model = ""
+    if mode != "open":                                          # 🔒/🏠 → gandalf's own card, never leaves
+        model = local_video(mcp)
+        if not model:
+            raise MakerError("No local video model is ready on gandalf, so 🔒 Private / 🏠 Local only can't make a video. "
+                             "Install one (☰ → Motion → video paths) or switch this chat to 🌐 Open.", "🔒")
+    _step(j, f"🎬 {'🏠 ' + model.split('/')[-1] + ' on gandalf' if model else 'Venice clip'} …")
+    args = {"prompt": prompt[:1500], "duration": f"{secs}s", "name": prompt[:40], "task": "lab-video:makers"}
+    still = _ref(mcp, cards[0]) if cards else ""
+    if still and Path(still).is_file():
+        args["image_b64"] = base64.b64encode(Path(still).read_bytes()).decode()
+    if model:
+        args["model"] = model
+    start = mcp.call("video_make", args)
+    res = _wait(mcp, start["key"], WAIT_LOCAL_VID if model else WAIT_VID)
+    out = res.get("result") or {}
+    if res.get("state") != "done" or not out.get("path"):
+        raise MakerError((res.get("error") or {}).get("message") or "no clip came back", "🎬")
+    return {"path": out["path"], "id": cards[0]["id"] if cards else "", "layer": "", "model": out.get("model", ""),
+            "video": True}
 
 
 def _asset_save(mcp, j: dict, a: dict) -> dict:
