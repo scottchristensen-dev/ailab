@@ -274,7 +274,7 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
     out = {**out, "name": made["name"]}
     if a.get("views", True):                                    # auto-chain the medical 4-view set (Scott 2026-12-05)
         try:
-            v = _body_views(mcp, j, {"id": made["id"]})
+            v = _body_views(mcp, j, {"id": made["id"], "nude": True})
             out.update(views=v["views"], failed=v["failed"])
         except MakerError as e:
             out.update(views=[], failed=[e.message])
@@ -314,7 +314,7 @@ def _body_views(mcp, j: dict, a: dict) -> dict:
                   f"anatomical pose, arms slightly away from the body. Clinical, neutral, non-sexual. {BACKDROP}")
         _step(j, f"🧍 {v} view …")
         try:
-            pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=True), [ref], f"{c['name']} {v}", shape="9:16")
+            pic = make_picture(mcp, j, prompt, (nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)), [ref], f"{c['name']} {v}", shape="9:16")   # 🩺 standalone clinical views stay off the nude list (Scott 2026-12-07)
         except MakerError as e:
             failed.append(f"{v}: {e.message}")
             continue

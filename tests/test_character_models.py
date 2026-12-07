@@ -137,3 +137,10 @@ class CharacterModels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClinicalBodyViews(unittest.TestCase):
+    def test_standalone_body_views_skip_the_nude_list(self):
+        src = (Path(__file__).resolve().parents[1] / "ailab" / "makers_chat.py").read_text()
+        self.assertIn('nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)', src)
+        self.assertIn('{"id": made["id"], "nude": True}', src)
