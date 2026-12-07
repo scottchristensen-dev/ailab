@@ -188,6 +188,18 @@ class MakersChat(unittest.TestCase):
         self.assertEqual(o["state"], "done")
         self.assertNotIn("model", [a for t, a in self.h.calls if t == "video_make"][-1])   # Venice default in Open
 
+    def test_clip_make_from_words(self):                                 # 🎨 Make's main button, video (2026-12-07)
+        o = self.go("clip_make", {"prompt": "waves at sunset"}, privacy="open")
+        self.assertEqual(o["state"], "done", o)
+        self.assertTrue(o["result"]["video"])
+        v = [a for t, a in self.h.calls if t == "video_make"][-1]
+        self.assertNotIn("model", v); self.assertNotIn("image_b64", v)
+        l = self.go("clip_make", {"prompt": "she waves", "ids": ["c-mara-1a2b3c"]}, privacy="local")
+        self.assertEqual(l["state"], "done", l)
+        v = [a for t, a in self.h.calls if t == "video_make"][-1]
+        self.assertEqual(v["model"], "local/wan22-5b"); self.assertIn("image_b64", v)
+        self.assertEqual(self.go("clip_make", {"prompt": ""})["state"], "failed")
+
     def test_character_privacy_beats_open_chat(self):
         self.h.cards["c-mara-1a2b3c"]["privacy"] = "private"
         j = self.go("picture_make", {"prompt": "a park", "ids": ["c-mara-1a2b3c"]}, privacy="open")

@@ -214,6 +214,7 @@
   /* ---------- ONE "Now doing" card ---------- */
   function drawNow(text, pct, onTap, idle) {
     const n = $('now'); n.innerHTML = ''; n.className = 'now' + (idle ? ' idle' : '');
+    const auto = text == null;
     if (text == null) {
       const f = chat && chat.focus, r = chat && chat.readiness;
       const tl = chat && (chat.messages || []).slice(-1)[0];
@@ -230,10 +231,40 @@
     }
     n.appendChild(el('span', 'tx', text)); n.title = text;
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
-    const mkm = mode() === 'make';                 /* 2026-12-07: in 🎨 Make, 🚀 changes the TOOL (code) — say so */
+    const mkm = mode() === 'make';
+    /* 🎨 2026-12-07 (Scott): in Make the main button MAKES the picture/video; 🛠 stays, small, for the code build */
+    if (mkm && auto && chat && !chat.busy && !(mk && mk.state === 'running') && makeWhat()) {
+      const w = makeWhat();
+      n.appendChild(btn('btn pri', w.label, w.why, makeNow));
+      if (onTap && onTap !== showBuild)
+        n.appendChild(btn('btn', armed ? '🛠 Tap again' : '🛠', 'Build the tool — changes the Lab code (shows in 🗂 Builds), makes no picture', onTap));
+      else if (onTap) n.appendChild(btn('btn', '👁 Open', null, onTap));
+      return;
+    }
     if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : mkm ? '🛠 Build the tool' : '🚀 Build it',
       mkm && onTap !== showBuild ? 'Changes the Lab code (shows in 🗂 Builds) — it does not make a picture' : null, onTap));
   }
+  /* What 🎨 Make it would run: the coach's newest proposed step, else a picture/video from the box or his last message */
+  const VIDEO_RX = /\b(video|clip|animat\w*|motion|moving|footage|gif)\b/i;
+  function makeWhat() {
+    const msgs = (chat && chat.messages) || [];
+    const box = ($('box').value || '').trim();
+    if (!box) {
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        const m = msgs[i];
+        if (m.role === 'user') break;                    /* only a proposal made after his newest message */
+        if (m.role === 'assistant' && m.actions && m.actions.length)
+          return { action: m.actions[0], label: m.actions[0].label, why: 'Run the step the chat proposed' };
+      }
+    }
+    const said = box || ((msgs.filter(m => m.role === 'user').slice(-1)[0] || {}).content || '').trim();
+    if (!said) return null;
+    const vid = VIDEO_RX.test(said), p = said.slice(0, 1200);
+    return vid ? { action: { tool: 'clip_make', args: { prompt: p }, label: '🎬 ' + p.slice(0, 40) }, label: '🎬 Make the video', why: 'Makes the video now (from ' + (box ? 'the box' : 'your last message') + ')' }
+               : { action: { tool: 'picture_make', args: { prompt: p }, label: '🖼 ' + p.slice(0, 40) }, label: '🎨 Make the picture', why: 'Makes the picture now (from ' + (box ? 'the box' : 'your last message') + ')' };
+  }
+  function makeNow() { const w = makeWhat(); if (!w) return oops(new Error('Say what to make first.'));
+    if ($('box').value.trim()) $('box').value = ''; runAction(w.action); }
   async function buildNow() { if (!chat || chat.busy) return; if (needWriter()) return pickWriter(buildNow);
     try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
   /* 🧠 2026-12-07: adult work — he picks who writes the build prompt before anything starts (Claude may refuse) */
@@ -311,6 +342,7 @@
     finally { $('send').disabled = false; }
   }
   $('send').onclick = () => send($('box').value);
+  let mkDrawT = 0; $('box').addEventListener('input', () => { if (mode() !== 'make') return; clearTimeout(mkDrawT); mkDrawT = setTimeout(() => drawNow(), 250); });   /* 🎨 label follows the box */
   $('box').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); send($('box').value); } });
   const grow = () => { const b = $('box'); b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight + 2, innerHeight * 0.4) + 'px'; };
   $('box').addEventListener('input', grow);
