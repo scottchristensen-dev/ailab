@@ -19,13 +19,13 @@ SLOW = {"decide": 60, "decide/collect": 60, "find": 60, "projects/live": 45, "pr
 
 GETS = {"tiers", "chats", "chat", "recipes", "guide", "cards",
         "focus", "focus/areas", "focus/pack", "pickup", "estimate", "build", "preflight",
-        "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/errand", "session/backfill",
+        "builds", "term/peek", "term/screen", "term/log", "index", "session/suggest", "session/errand", "session/backfill",
         "survey/scope", "survey/status", "survey/last", "threads", "threads/one",
         "sessions", "session/timeline", "worktabs",
         "projects", "projects/one", "projects/resume", "find", "projects/live", "decide", "decide/md", "decide/week", "decide/panel", "decide/talk", "kairos/day", "make/job", "make/start", "make/library", "make/helpers", "projects/finishline/week", "content"}                                          # 🗂 build #3 M1 projects                                                           # ⌨️ Terminal Everywhere             # 🎯 guided focus · 🚀 build progress
 POSTS = {"new", "send", "mode", "tier", "handoff", "handoff/back", "handoff/auto", "privacy", "card", "guide/start", "guide/answer", "guide/approve", "guide/fix", "guide/add",
          "focus", "shot", "picture", "mark", "marks/clear", "park", "buildprompt", "buildprompt/better", "consolidate", "hear",
-         "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch",                                             # 🚀 1-click build
+         "attach", "attach/remove", "build", "build/merge", "build/undo", "build/touch", "build/next", "writer",                                             # 🚀 1-click build
          "xattach", "xattach/remove", "xattach/list", "xattach/take", "meta", "worktabs", "session/backfill",
          "term/run", "term/keys", "term/paths", "survey", "survey/begin", "loop", "lifebot", "threads/continue",
          "projects/assign", "projects/sub", "projects/update", "projects/finish", "projects/place", "projects/picture", "projects/autopic", "projects/live", "decide/act", "decide/collect", "decide/panel", "decide/build", "make", "make/compare", "make/op", "make/remake", "make/send", "make/rate", "make/keep", "make/upload", "projects/finishline/tick", "projects/finishline/off",
