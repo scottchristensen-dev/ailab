@@ -354,3 +354,24 @@ def test_switchboard_spend_meter():
     html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
     for s in ('id="spendm"', "chat.spend", "until the 1st"):
         assert s in html, s
+
+
+def test_owed_routes_go_to_iris_owed(monkeypatch):            # 🧰 Owed on the Desk (2026-12-07)
+    from ailab import guided as G
+    seen = []
+
+    class R:
+        status = 200
+        def read(self): return b'{"ok": true, "items": []}'
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    class O:
+        def open(self, req, timeout=0):
+            seen.append(req.full_url)
+            return R()
+    monkeypatch.setattr(G, "_token", lambda: "t")
+    monkeypatch.setattr(G.urllib.request, "build_opener", lambda *a: O())
+    assert G.call("GET", "owed")[0] == 200 and G.call("POST", "owed/run", body={"ids": ["x"]})[0] == 200
+    assert G.call("GET", "owed/script")[0] == 404                 # only list / log / run / mark — no script reads
+    assert [u.split("/iris/")[1] for u in seen] == ["owed", "owed/run"]
