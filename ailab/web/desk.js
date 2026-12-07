@@ -216,7 +216,10 @@
     const n = $('now'); n.innerHTML = ''; n.className = 'now' + (idle ? ' idle' : '');
     if (text == null) {
       const f = chat && chat.focus, r = chat && chat.readiness;
-      if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
+      const tl = chat && (chat.messages || []).slice(-1)[0];
+      if (chat && chat.busy && tl && tl.role === 'notice' && /^🚀 Getting the build ready/.test(tl.content || '')) {
+        text = '🚀 Getting the build ready — writing the build prompt, then 🔍 a quick review…'; pct = 10; idle = false; }
+      else if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
       else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
       else if (build && !build.fin) { text = `🚀 ${build.title || 'Build'} · ${build.stage || '…'}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
       else if (r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
@@ -229,7 +232,22 @@
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
     if (onTap) n.appendChild(btn('btn', build && onTap === showBuild ? '👁 Open' : armed ? '🚀 Tap again to build' : '🚀 Build it', null, onTap));
   }
-  async function buildNow() { if (!chat || chat.busy) return; try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
+  async function buildNow() { if (!chat || chat.busy) return; if (needWriter()) return pickWriter(buildNow);
+    try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
+  /* 🧠 2026-12-07: adult work — he picks who writes the build prompt before anything starts (Claude may refuse) */
+  const hasBp = () => ((chat && chat.messages) || []).some(m => m.kind === 'buildprompt' || (m.role === 'context' && m.file));
+  const needWriter = () => chat && chat.explicit && !chat.writer_choice && !hasBp();
+  function pickWriter(then) {
+    openSide('writer', '🧠 Who writes the build prompt?', b => {
+      b.appendChild(el('div', 'note', 'This chat is adult work. Claude may refuse or argue — pick before it starts.'));
+      [['auto', '1 ⭐ Auto (recommended) — Claude first, Venice uncensored takes over if it refuses'],
+       ['venice', '2 🔓 Venice uncensored — never refuses'], ['claude', '3 🧠 Claude only']].forEach(([w, lb]) =>
+        b.appendChild(btn('btn' + (w === 'auto' ? ' pri' : ''), lb, null, async ev => {
+          ev.currentTarget.disabled = true;
+          try { setChat(await api('POST', 'writer', { id: chat.id, writer: w })); closeSide(); then(); } catch (e) { oops(e); } })));
+      b.appendChild(el('div', 'note', 'The code itself is built by Claude Code (the only builder Night Shift runs).'));
+    });
+  }
   async function rewriteBp() { if (!chat || chat.busy) return; try { setChat(await api('POST', 'buildprompt/better', { id: chat.id })); } catch (e) { oops(e); } }
   /* 🚀 2026-12-07: the chat kept saying "tap 🚀 Build it" with no button on the Desk. Plan ≥80% → one tap; under → two taps. */
   let armed = false, armT = 0;
@@ -238,6 +256,7 @@
     const r = chat.readiness;
     if (!(r && r.pct >= 80) && !armed) { armed = true; drawNow(); clearTimeout(armT); armT = setTimeout(() => { armed = false; drawNow(); }, 4000); return; }
     armed = false; clearTimeout(armT);
+    if (needWriter()) return pickWriter(goBuild);
     try { setChat(await api('POST', 'build', { id: chat.id })); drawNow('🚀 Writing the build prompt, then starting Claude Code…', null, null, false); }
     catch (e) { oops(e); }
   }
@@ -270,7 +289,8 @@
     try { window.SIDEBAR && SIDEBAR.reload && SIDEBAR.reload(); } catch (e) {}
     drawHead(); drawMode(); drawThread(); drawStarts(); watchBuild(); drawNow();
     clearTimeout(pollT); if (v.busy) pollT = setTimeout(refresh, 2000);
-    if (v.continue_chat && !v.busy) open(v.continue_chat);
+    if (v.continue_chat && !v.busy) {             /* 2026-12-07: the next chat keeps this chat's 🔨/🎨 mode */
+      const all = modes(); all[v.continue_chat] = v.mode || mode(); store(MKEY, JSON.stringify(all)); open(v.continue_chat); }
   }
   async function refresh() { try { setChat(await api('GET', 'chat?id=' + encodeURIComponent(chat.id))); } catch (e) { oops(e); } }
   async function open(id) { clear(); closeSide(); chat = { id }; await refresh(); }
