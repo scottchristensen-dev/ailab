@@ -475,6 +475,9 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
 
 
 ACCENT = {"a": "🇺🇸", "b": "🇬🇧", "e": "🇪🇸", "f": "🇫🇷", "h": "🇮🇳", "i": "🇮🇹", "j": "🇯🇵", "p": "🇧🇷", "z": "🇨🇳"}
+# Kokoro's own quality grades, best first (12-08: alphabetical gave af_alloy — ~140 Hz, reads deep — to a woman)
+VOICE_RANK = ["af_heart", "af_bella", "af_nicole", "af_sarah", "af_kore", "af_aoede", "bf_emma", "bf_isabella", "af_nova", "af_sky",
+              "am_michael", "am_fenrir", "am_puck", "am_echo", "bm_george", "bm_fable", "am_adam", "bm_lewis"]
 FEM_RX = r"\b(woman|women|female|girl|lady|she|her)\b"
 MASC_RX = r"\b(man|men|male|guy|boy|he|him)\b"
 
@@ -509,7 +512,8 @@ def pick_voices(cards: list[dict], voices: list[str]) -> dict[str, str]:
         if c["name"] in out:
             continue
         g = gender_of(c)
-        pool = [v for v in voices if v not in used and (not g or re.fullmatch(rf"[a-z]{g}_.+", v))] or [v for v in voices if v not in used] or voices
+        ranked = sorted(voices, key=lambda v: (VOICE_RANK.index(v) if v in VOICE_RANK else len(VOICE_RANK), v))
+        pool = [v for v in ranked if v not in used and (not g or re.fullmatch(rf"[a-z]{g}_.+", v))] or [v for v in ranked if v not in used] or ranked
         if pool:
             out[c["name"]] = pool[0]
             used.add(pool[0])
