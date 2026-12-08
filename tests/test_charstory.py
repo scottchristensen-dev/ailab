@@ -226,6 +226,9 @@ class OnePlace(unittest.TestCase):
         s["who"] = [p["cast"][0]["name"]]
         w = CS.beat_prompt(p, s)
         self.assertIn("Exactly one person in the picture", w)
+        self.assertIn(CS.EMPTY_BG, w)
+        s2 = dict(s, props=["frisbee"])
+        self.assertIn("exactly one frisbee", CS.beat_prompt(p, s2))
         self.assertIn("no tan lines", w)
         self.assertTrue(w.startswith(CS.NUDE_FIRST))
         self.assertEqual(s["props"], [])
