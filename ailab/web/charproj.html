@@ -84,6 +84,16 @@
   .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   main a { color: var(--accent); }
   details.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+  .beat { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; background: var(--panel2); }
+  .beat .bh { display: flex; align-items: center; gap: 8px; font-weight: 650; flex-wrap: wrap; }
+  .beat .bh .badge { margin-left: 0; }
+  .beat img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; background: var(--calm); display: block; margin: 6px 0; }
+  .beat textarea { min-height: 56px; }
+  .bible { background: var(--calm); border-radius: 10px; padding: 8px 10px; font-size: 1rem; }
+  .bible b { display: inline-block; min-width: 72px; }
+  .job { background: var(--calm); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+  .crewq { border-top: 1px solid var(--line); padding: 8px 0; }
+  .crewq .q { font-weight: 600; }
   .badge { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: .95rem; margin-left: 4px; }
 </style>
 </head>
@@ -205,11 +215,15 @@
     s6.appendChild(el('div', 'note', 'Characters were created bare (scars and birthmarks kept). Everything here is an add-on for this project only — the library card stays as created.'));
     d.cast.forEach(c => s6.appendChild(lookBlock(c)));
     left.appendChild(s6);
+    /* ⑧ 📖 story + beats (M3) */
+    left.appendChild(storySection(d));
+    /* ⑨ 🎬 crew interview */
+    left.appendChild(crewSection(d));
     /* notes + next */
     const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
     s7.appendChild(ta); left.appendChild(s7);
-    const nx = el('div', 'acts'); const nb = btn('btn pri', '📖 Next: Story + beats', 'M3 — comes next; needs a target, a genre and a mood first'); nb.disabled = true; nx.appendChild(nb);
-    nx.appendChild(el('span', 'note', d.ready ? 'Story + beats is the next build (M3).' : 'Pick a target, a genre and a mood to be ready for the story step.')); left.appendChild(nx);
+    const nx = el('div', 'acts'); const nb = btn('btn pri', '🎞 Next: Shots → clips', 'M4 — comes next; needs storyboard pictures first'); nb.disabled = true; nx.appendChild(nb);
+    nx.appendChild(el('span', 'note', (d.story && d.story.beats.some(b => b.board && b.board.file)) ? 'Shots → clips is the next build (M4).' : 'Storyboard pictures come before any clip.')); left.appendChild(nx);
     /* 📋 right now */
     right.appendChild(nowPanel(d));
   }
@@ -235,6 +249,80 @@
     const ta = el('textarea'); ta.value = lk.notes || ''; ta.onchange = () => save({ notes: ta.value }); box.appendChild(ta);
     return box;
   }
+  let pollT = 0;
+  function poll(d) { clearTimeout(pollT); const j = d.story && d.story.job; if (j && j.state === 'running') pollT = setTimeout(() => api('GET', null, '?id=' + encodeURIComponent(d.id)).then(show).catch(() => poll(d)), 3000); }
+  function storySection(d) {
+    const st = d.story || { bible: {}, beats: [], job: null }, j = st.job, bib = st.bible || {};
+    const s8 = section(8, '📖 Story + beats', st.beats.length ? st.beats.length + ' beats · ' + (bib.title || '') : (bib.title ? 'bible only' : 'not planned'));
+    poll(d);
+    if (j && j.state === 'running') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ ' + (j.kind === 'plan' ? 'Planning the story' : 'Making storyboard pictures') + '…'));
+      (j.steps || []).slice(-3).forEach(x => jb.appendChild(el('div', 'note', x.t))); s8.appendChild(jb); }
+    else if (j && j.state === 'failed') s8.appendChild(el('div', 'err', j.error || 'failed'));
+    else if (j && j.state === 'done' && j.result && j.kind === 'board') s8.appendChild(el('div', 'note', `✅ ${j.result.made} of ${j.result.asked} pictures made`));
+    const busy = j && j.state === 'running';
+    const acts = el('div', 'acts');
+    if (!st.beats.length) { const b = btn('btn pri', '✍️ Plan the story', d.ready ? 'Writes the bible, the outline and the beats' : 'Pick a target, a genre and a mood first', () => post({ op: 'story', do: 'plan' })); b.disabled = !d.ready || busy; acts.appendChild(b);
+      if (!d.ready) acts.appendChild(el('span', 'note', 'needs a target, a genre and a mood')); }
+    else { let armed = 0; const rb = btn('btn', '🔁 Re-plan', 'New bible + new beats (storyboard pictures are kept until re-made)', () => { if (!armed) { armed = setTimeout(() => { armed = 0; rb.textContent = '🔁 Re-plan'; }, 4000); rb.textContent = '🔁 Tap again — replaces every beat'; return; } clearTimeout(armed); post({ op: 'story', do: 'replan' }); }); rb.disabled = busy; acts.appendChild(rb); }
+    s8.appendChild(acts);
+    if (bib.title) { const bx = el('div', 'bible'); bx.style.marginTop = '8px';
+      const row = (k, v) => { if (!v || (Array.isArray(v) && !v.length)) return; const r = el('div'); r.appendChild(el('b', '', k)); r.appendChild(document.createTextNode(Array.isArray(v) ? v.join(' · ') : v)); bx.appendChild(r); };
+      row('Title', bib.title); row('Tone', bib.tone); row('When', bib.when); row('Places', bib.places); row('Props', bib.props); row('Rules', bib.rules);
+      if (st.writer) row('Writer', st.writer + (st.usd ? ' · $' + Number(st.usd).toFixed(3) : ''));
+      s8.appendChild(bx); }
+    if (st.outline) s8.appendChild(el('div', 'note', '🗒 ' + st.outline)).style.marginTop = '8px';
+    if (st.beats.length) {
+      const bp = st.board_plan || {}; const todo = (bp.beats || []).length;
+      const ba = el('div', 'acts'); let armed2 = 0;
+      const bb = btn('btn pri', todo ? `🎞 Make ${todo} storyboard picture${todo === 1 ? '' : 's'}` : '🎞 Storyboard complete', null, () => {
+        if (!armed2) { armed2 = setTimeout(() => { armed2 = 0; bb.textContent = `🎞 Make ${todo} storyboard picture${todo === 1 ? '' : 's'}`; }, 5000);
+          bb.textContent = `✅ Tap again — ${bp.mode === 'open' ? '🌐' : '🔒'} ${bp.mode} · ${(bp.models || []).join(' → ')} · ${bp.cost}`; return; }
+        clearTimeout(armed2); post({ op: 'story', do: 'board' }); });
+      bb.disabled = !todo || busy; ba.appendChild(bb);
+      ba.appendChild(el('span', 'note', `${bp.shape || ''} · ${bp.mode === 'open' ? '🌐 open' : '🔒 ' + bp.mode} · ${bp.cost || ''}`));
+      s8.appendChild(ba);
+      st.beats.forEach(b => s8.appendChild(beatCard(d, b, busy)));
+    }
+    return s8;
+  }
+  function beatCard(d, b, busy) {
+    const c = el('div', 'beat'); const h = el('div', 'bh');
+    h.append(el('span', '', `Beat ${b.k + 1}`), el('span', 'badge', (b.who || []).join(', ') || 'nobody'), el('span', 'badge', (b.seconds || 4) + ' s'));
+    if (b.board && b.board.file) h.appendChild(el('span', 'badge', b.board.stale ? '🎞 old picture — beat changed' : '🎞 boarded'));
+    else if (b.board && b.board.error) h.appendChild(el('span', 'badge', b.board.error));
+    c.appendChild(h);
+    if (b.board && b.board.url) { const i = el('img'); i.src = b.board.url; i.alt = 'Beat ' + (b.k + 1); i.loading = 'lazy'; c.appendChild(i); }
+    const save = extra => post({ op: 'story', do: 'beat', k: b.k, ...extra });
+    const ta = el('textarea'); ta.value = b.action || ''; ta.title = 'What happens in this beat'; ta.onchange = () => save({ action: ta.value }); c.appendChild(ta);
+    const meta = el('div', 'note', [b.where ? '📍 ' + b.where : '', b.when ? '🕒 ' + b.when : '', b.camera ? '🎥 ' + b.camera : '', (b.props || []).length ? '🧰 ' + b.props.join(', ') : ''].filter(Boolean).join(' · '));
+    c.appendChild(meta);
+    if (b.line) c.appendChild(el('div', 'note', '💬 ' + b.line));
+    c.appendChild(el('label', 'l', '🌗 Mood of this beat — ' + (d.mood_words[b.mood] || b.mood || 'none')));
+    const ch = el('div', 'chips'); (d.menus.moods || []).forEach(m => { const x = btn('chip', m, d.mood_words[m], () => save({ mood: m })); x.setAttribute('aria-pressed', b.mood === m); ch.appendChild(x); }); c.appendChild(ch);
+    const who = el('div', 'chips'); who.style.marginTop = '6px'; d.cast.forEach(x => { const on = (b.who || []).includes(x.name); const w = btn('chip', '🎭 ' + x.name, 'In this beat?', () => save({ who: on ? b.who.filter(n => n !== x.name) : [...(b.who || []), x.name] })); w.setAttribute('aria-pressed', on); who.appendChild(w); }); c.appendChild(who);
+    const a = el('div', 'acts'); const one = btn('btn', (b.board && b.board.file) ? '🎞 Re-make this picture' : '🎞 Make this picture', null, () => post({ op: 'story', do: 'board', which: [b.k] })); one.disabled = !!busy; a.appendChild(one);
+    if (b.board && b.board.prompt) { const det = el('details', 'more'); det.appendChild(el('summary', '', '📄 Words sent')); det.appendChild(el('div', 'note', b.board.prompt)); a.appendChild(det); }
+    c.appendChild(a);
+    return c;
+  }
+  function crewSection(d) {
+    const crew = d.crew || { crew: [], questions: [] }, pairs = (d.story && d.story.scene) || [];
+    const s9 = section(9, '🎬 Crew interview — set the scene', pairs.length ? pairs.length + ' answered' : 'nothing yet');
+    s9.appendChild(el('div', 'note', 'Each crew member asks what they need. Every answer rides into every storyboard picture and clip of this project. Skip what you do not care about.'));
+    const cur = new Map(pairs.map(([q, v]) => [q, v]));
+    const saveAll = () => post({ op: 'story', do: 'crew', scene: [...cur.entries()] });
+    crew.crew.forEach(cm => { const qs = crew.questions.filter(q => q.crew === cm.id); if (!qs.length) return;
+      const det = el('details', 'more'); const n = qs.filter(q => cur.has(q.id)).length;
+      det.appendChild(el('summary', '', `${cm.icon} ${cm.label}` + (n ? ` · ${n} answered` : '')));
+      qs.forEach(q => { const box = el('div', 'crewq'); box.appendChild(el('div', 'q', q.label + (q.kinds && q.kinds.includes('video') && q.kinds.length === 1 ? ' (clips only)' : '')));
+        box.appendChild(el('div', 'note', q.ask + (q.hint ? ' ' + q.hint : '')));
+        const ch = el('div', 'chips'); (q.items || []).forEach(it => { const x = btn('chip', it, null, () => { cur.get(q.id) === it ? cur.delete(q.id) : cur.set(q.id, it); saveAll(); }); x.setAttribute('aria-pressed', cur.get(q.id) === it); ch.appendChild(x); });
+        box.appendChild(ch);
+        const inp = el('input'); inp.placeholder = 'or your own words'; inp.value = (q.items || []).includes(cur.get(q.id)) ? '' : (cur.get(q.id) || ''); inp.onchange = () => { inp.value.trim() ? cur.set(q.id, inp.value.trim()) : cur.delete(q.id); saveAll(); }; inp.style.marginTop = '6px';
+        box.appendChild(inp); det.appendChild(box); });
+      s9.appendChild(det); });
+    return s9;
+  }
   function nowPanel(d) {
     const n = el('div', 'now'); const h = el('div', 'h'); h.append(el('span', '', '📋 Right now'), el('span', 'tgl badge', d.ready ? '✅ ready for story' : '⏳ setting up')); n.appendChild(h);
     const body = el('div', 'body'); n.appendChild(body);
@@ -247,6 +335,8 @@
     row('Mood', d.mood || 'pick a mood', !d.mood);
     row('Rating', d.rules.label);
     body.appendChild(el('div', 'says', d.rules.says));
+    const stb = (d.story && d.story.beats) || []; const boarded = stb.filter(b => b.board && b.board.file && !b.board.stale).length;
+    row('Story', stb.length ? `${stb.length} beats · ${boarded} boarded` + ((d.story.scene || []).length ? ` · scene ${(d.story.scene || []).length}` : '') : 'not planned', !stb.length);
     const lk = el('div', 'row'); lk.append(el('div', 'k', 'Looks')); const v = el('div', 'v'); d.cast.forEach(c => v.appendChild(el('div', 'note', (d.continuity[c.id] || '')))); lk.appendChild(v); body.appendChild(lk);
     const fo = el('div', 'row'); fo.append(el('div', 'k', 'Files'), el('div', 'v note', '~/hermes-data/ailab/character-projects/' + d.id)); body.appendChild(fo);
     return n;

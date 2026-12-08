@@ -1,0 +1,319 @@
+"""📖 Story + beats for a character project (M3 of BUILD_PROMPT_2026-12-08_character-projects.md).
+
+Scott 2026-12-08: plan + produce sequenced image/video work with his characters — story beats, mood per beat, the crew
+interview to set the scene, and 🎞 storyboard pictures FIRST (storyboard before money). This module is the planner +
+the storyboard job; story.py's prompts/parsers are reused, scene.py's crew questions set the scene for every beat.
+
+Writes: project.json["story"] = {bible, outline, beats[], scene[], form, writer, usd, job}. Pictures land beside the
+project: ~/hermes-data/ailab/character-projects/<id>/storyboard/beat-<k>.png.
+"""
+from __future__ import annotations
+
+import base64
+import secrets
+import threading
+import time
+from pathlib import Path
+
+from . import charproj as CP
+from . import scene as SC
+from . import story as ST
+
+# ---------------------------------------------------------------- prompts (the writer answers JSON; story._json reads it loosely)
+BIBLE_SYS = ("You write the story bible for Scott's project with his own invented adult characters. Reply with JSON only: "
+             "{\"title\": str, \"tone\": str, \"when\": str, \"places\": [str], \"props\": [str], \"rules\": [str]}. "
+             "Use the cast exactly as given (names, looks, what each one wears in THIS project); everyone is an adult. "
+             "when = time of day, light and weather. props = key objects that come back beat to beat, each with its look. "
+             "rules = 3–8 short lines the pictures must keep (continuity, what never happens). Match the genre, mood and "
+             "rating given. Short plain lines, no markdown.")
+BEATS_SYS = ("You plan {form} told in beats (shots). Reply with JSON only: {{\"outline\": str, \"shots\": [{{\"who\": [names], "
+             "\"where\": str, \"action\": str, \"camera\": str, \"when\": str, \"mood\": str, \"props\": [str], \"seconds\": int, "
+             "\"line\": str}}]}}. Exactly {n} beats. One clear action per beat, shown not told. camera = framing + move. "
+             "when = time + light for that beat. mood = ONE word from this list that fits the beat: {moods} (the project's "
+             "overall mood is \"{mood}\" — beats may differ from it as the story turns). props exactly as the bible names them. "
+             "line = one short spoken sentence or \"\". {extra} Never put text, signs or writing in a beat. Stay true to the bible.")
+FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats (the last beat leads back into the first)", 4),
+        "game": ("a game character's animation set told in {n} beats (idle, move, act, react — one per beat)", 4),
+        "youtube": ("a short horizontal YouTube video, 30–60 seconds", 8),
+        "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
+SHAPE = {"desk": "1:1", "game": "1:1", "youtube": "16:9", "social": "9:16"}
+RATING_WORDS = {"all": "Rating: all ages — nothing suggestive, no nudity, no gore.",
+                "mature": "Rating: mature 17+ — suggestive and violent beats allowed, no explicit nudity.",
+                "adult": "Rating: adult 18+ — nudity and adult situations allowed; everyone is an invented adult."}
+MOOD_WORDS = {"calm": "calm, still, soft light", "playful": "playful, light, bouncy energy", "warm": "warm, golden, close",
+              "dreamy": "dreamy, soft focus, haze", "tense": "tense, tight framing, hard shadows", "dark": "dark, low key, heavy shadow",
+              "epic": "epic, wide, dramatic scale", "silly": "silly, exaggerated, bright", "sensual": "sensual, slow, warm low light",
+              "melancholy": "melancholy, muted colour, quiet", "eerie": "eerie, cold light, unsettling", "bright": "bright, high key, clean"}
+CREW_SKIP = ("subject", "action")              # those two come from each beat itself
+WAIT_BOARD_S = 60 * 25                         # a whole storyboard on local models can take a while
+
+
+class StoryError(CP.ProjError):
+    pass
+
+
+# ---------------------------------------------------------------- the story block
+def block(p: dict) -> dict:
+    st = p.get("story")
+    if not isinstance(st, dict):
+        st = p["story"] = {"bible": {}, "outline": "", "beats": [], "scene": [], "form": "", "writer": "", "usd": 0.0, "job": None}
+    st.setdefault("scene", [])
+    st.setdefault("beats", [])
+    return st
+
+
+def form_for(p: dict) -> tuple[str, str, int]:
+    """(target id, the form words, beat count) — from the project's first target."""
+    t = next((x for x in p.get("targets") or [] if x in FORM), "social")
+    words, n = FORM[t]
+    return t, words.format(n=n), n
+
+
+def cast_lines(p: dict, wardrobe: dict | None = None) -> str:
+    return "\n".join(f"- {c['name']}: {c.get('brief') or ''} · in this project: {CP.continuity(c, wardrobe)}" for c in p.get("cast", []))
+
+
+def project_lines(p: dict) -> str:
+    t, words, _n = form_for(p)
+    return (f"Format: {words}.\nGenre: {p.get('genre') or 'unset'}. Mood: {p.get('mood') or 'unset'}.\n"
+            f"{RATING_WORDS.get(p.get('rating'), RATING_WORDS['adult'])}" + (f"\nHis notes: {p['notes']}" if p.get("notes") else ""))
+
+
+def plan(p: dict, writer, wardrobe: dict | None = None, replan: bool = False) -> dict:
+    """📚 bible (kept unless replan) → 🗒 outline + beats with a mood each. writer(system, user, max_tokens) → (text, who, usd)."""
+    if not p.get("cast"):
+        raise StoryError("bad_args", "🎭", "Add a character first.")
+    if not (p.get("genre") and p.get("mood") and p.get("targets")):
+        raise StoryError("not_ready", "🎯", "Pick a target, a genre and a mood first — the story is planned from them.")
+    st = block(p)
+    usd = 0.0
+    if replan or not st["bible"].get("title"):
+        text, who, u = writer(BIBLE_SYS, f"{project_lines(p)}\n\nCast:\n{cast_lines(p, wardrobe)}\n\nProject name: {p['title']}", 900)
+        usd += u
+        b = ST.clean_bible(ST._json(text, dict))
+        if not b["title"]:
+            raise StoryError("no_writer", "📚", f"The writer didn't send a story bible I can read ({who}). Try again or pick another writer.")
+        b["people"] = [{"name": c["name"], "who": CP.continuity(c, wardrobe)} for c in p["cast"]]
+        st["bible"], st["writer"] = b, who
+    t, words, n = form_for(p)
+    extra = ST.SHORT_EXTRA if t == "social" else ""
+    sys = BEATS_SYS.format(form=words, n=n, moods=", ".join(CP.MOODS), mood=p.get("mood") or "", extra=extra)
+    user = f"Story bible:\n{ST.bible_text(st['bible'])}\n\n{project_lines(p)}\n\nCast:\n{cast_lines(p, wardrobe)}"
+    text, who, u = writer(sys, user, 1600)
+    usd += u
+    d = ST._json(text, dict)
+    raw = d.get("shots") if isinstance(d.get("shots"), list) else []
+    beats = ST.clean_shots(raw, [c["name"] for c in p["cast"]], "short" if t == "social" else "long")
+    if not beats:
+        raise StoryError("no_writer", "🗒", f"The writer didn't send beats I can read ({who}). Try again or pick another writer.")
+    for s, r in zip(beats, [x for x in raw if isinstance(x, dict) and str(x.get("action") or "").strip()]):
+        m = str(r.get("mood") or "").strip().lower()
+        s["mood"] = m if m in CP.MOODS else (p.get("mood") or "")
+        s["board"] = None
+    st.update({"outline": str(d.get("outline") or "").strip()[:2000], "beats": beats, "form": t, "writer": who,
+               "usd": round(float(st.get("usd") or 0) + usd, 4), "planned": time.time()})
+    p["stage"] = "story"
+    return CP.save(p)
+
+
+def beat_set(p: dict, k: int, b: dict) -> dict:
+    """✏️ His edits to one beat; a changed beat drops its old storyboard picture (it no longer shows this beat)."""
+    st = block(p)
+    for s in st["beats"]:
+        if s["k"] != k:
+            continue
+        changed = False
+        for key in ("action", "where", "camera", "when", "line"):
+            if key in b and str(b[key] or "").strip() != s.get(key, ""):
+                s[key] = str(b[key] or "").strip()[:300]
+                changed = True
+        if "mood" in b and str(b["mood"]).lower() in CP.MOODS and b["mood"] != s.get("mood"):
+            s["mood"], changed = str(b["mood"]).lower(), True
+        if "seconds" in b:
+            try:
+                s["seconds"] = max(ST.SHOT_MIN_S, min(ST.SHOT_MAX_S, int(b["seconds"])))
+            except (TypeError, ValueError):
+                pass
+        if "who" in b and isinstance(b["who"], list):
+            names = {c["name"] for c in p["cast"]}
+            s["who"] = [w for w in b["who"] if w in names][:4]
+            changed = True
+        if changed and s.get("board"):
+            s["board"] = {**s["board"], "stale": True}
+        return CP.save(p)
+    raise StoryError("not_found", "🗒", "No such beat.")
+
+
+# ---------------------------------------------------------------- 🎬 crew interview (scene.py questions, minus the two each beat answers itself)
+def crew_questions() -> dict:
+    cat = SC.catalog()
+    qs = [q for q in cat["questions"] if q["id"] not in CREW_SKIP]
+    return {"crew": cat["crew"], "questions": [{k: q.get(k) for k in ("id", "crew", "label", "ask", "hint", "max", "quick", "kinds", "look")}
+                                               | {"items": [i["n"] for i in q.get("items") or []]} for q in qs]}
+
+
+def crew_set(p: dict, pairs) -> dict:
+    """[[qid, value], …] → kept as the project's scene; every beat's picture carries it."""
+    st = block(p)
+    known = {q["id"] for q in SC.catalog()["questions"]} - set(CREW_SKIP)
+    out = []
+    for pr in pairs if isinstance(pairs, list) else []:
+        if isinstance(pr, (list, tuple)) and len(pr) == 2 and pr[0] in known and SC.clean(pr[1]):
+            out.append([str(pr[0]), SC.clean(pr[1])])
+    st["scene"] = out[:40]
+    for s in st["beats"]:
+        if s.get("board"):
+            s["board"] = {**s["board"], "stale": True}
+    return CP.save(p)
+
+
+def scene_words(p: dict) -> str:
+    return SC.line([tuple(x) for x in block(p).get("scene") or []])
+
+
+# ---------------------------------------------------------------- 🎞 storyboard — one picture per beat, pictures before any clip money
+def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
+    cast = {c["name"]: c for c in p.get("cast", [])}
+    who = []
+    for w in s.get("who") or []:
+        c = cast.get(w)
+        if c:
+            who.append(f"{c['name']} ({c.get('brief') or ''}; {CP.continuity(c, wardrobe)})")
+    bib = block(p).get("bible") or {}
+    bits = [s.get("action") or ""]
+    if who:
+        bits.append("People: " + "; ".join(who))
+    if s.get("where"):
+        bits.append("Where: " + s["where"])
+    if s.get("when") or bib.get("when"):
+        bits.append("When: " + (s.get("when") or bib.get("when")))
+    if s.get("props"):
+        bits.append("Props: " + ", ".join(s["props"]))
+    if s.get("camera"):
+        bits.append("Camera: " + s["camera"])
+    if s.get("mood"):
+        bits.append("Mood: " + MOOD_WORDS.get(s["mood"], s["mood"]))
+    if bib.get("tone"):
+        bits.append("Tone: " + bib["tone"])
+    base = ". ".join(x.strip().rstrip(".") for x in bits if x.strip())
+    sw = scene_words(p)
+    if sw:
+        base, _ = SC.apply(base, s.get("action") or "", sw, "picture")
+    return base[:1500]
+
+
+def board_dir(pid: str) -> Path:
+    return CP._dir(pid) / "storyboard"
+
+
+def pic(pid: str, k: int) -> tuple[bytes, str]:
+    d = board_dir(pid)
+    for ext, ct in ((".png", "image/png"), (".jpg", "image/jpeg")):
+        f = d / f"beat-{int(k)}{ext}"
+        if f.is_file():
+            return f.read_bytes(), ct
+    return b"", ""
+
+
+def board_plan(p: dict) -> dict:
+    """What 🎞 Board would do — shown before the ✅ tap (storyboard before money, but pictures are still the first money)."""
+    from . import makers_chat as MK
+    st = block(p)
+    r = CP.rules(p.get("rating", "adult"))
+    mode = MK.strictest(r["privacy"], *[c.get("privacy") or "" for c in p.get("cast", [])])
+    models = MK.models_for(mode, refs=True)
+    todo = [s["k"] for s in st["beats"] if not s.get("board") or s["board"].get("stale")]
+    return {"beats": todo, "mode": mode, "models": [m.split("/")[-1] for m in models], "shape": SHAPE.get(st.get("form") or "", "9:16"),
+            "cost": "$0 — local models only" if all(m.startswith("local/") for m in models) else "cloud models bill per picture; local ones are $0",
+            "unknown_price": not all(m.startswith("local/") for m in models)}
+
+
+def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) -> dict:
+    """Make the storyboard pictures (all stale/missing beats, or `which`). note(text) reports progress. Blocking — run in a job."""
+    from . import makers_chat as MK
+    st = block(p)
+    if not st["beats"]:
+        raise StoryError("not_ready", "🗒", "Plan the story first.")
+    plan_ = board_plan(p)
+    ks = [k for k in (which if which else plan_["beats"]) if any(s["k"] == k for s in st["beats"])]
+    if not ks:
+        raise StoryError("done", "🎞", "Every beat already has its picture.")
+    cards = {c["id"]: mcp.call("cast_get", {"id": c["id"]}) for c in p["cast"]}
+    j = {"privacy": plan_["mode"], "steps": [], "usd": 0.0}
+    out = board_dir(p["id"])
+    out.mkdir(parents=True, exist_ok=True)
+    made = 0
+    for s in st["beats"]:
+        if s["k"] not in ks:
+            continue
+        note(f"🎞 Beat {s['k'] + 1} of {len(st['beats'])} — {s.get('action', '')[:60]}")
+        refs = [MK._ref(mcp, cards[c["id"]]) for c in p["cast"] if c["name"] in (s.get("who") or [])][:4]
+        prompt = beat_prompt(p, s, wardrobe)
+        try:
+            picd = MK.make_picture(mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
+        except MK.MakerError as e:
+            s["board"] = {"error": f"{e.icon} {e.message}"[:200], "at": time.time()}
+            note(f"⚠️ Beat {s['k'] + 1}: {e.message[:100]}")
+            CP.save(p)
+            continue
+        ext = ".jpg" if "jpeg" in str(picd.get("media_type") or "") else ".png"
+        for old in out.glob(f"beat-{s['k']}.*"):
+            old.unlink()
+        (out / f"beat-{s['k']}{ext}").write_bytes(base64.b64decode(picd["b64"]))
+        s["board"] = {"file": f"beat-{s['k']}{ext}", "model": picd.get("model", ""), "usd": float(picd.get("usd") or 0),
+                      "prompt": prompt, "at": time.time(), "stale": False}
+        made += 1
+        st["usd"] = round(float(st.get("usd") or 0) + float(picd.get("usd") or 0), 4)
+        CP.save(p)
+    if made:
+        p["stage"] = "storyboard"
+    CP.save(p)
+    return {"made": made, "asked": len(ks), "usd": j.get("usd", 0.0)}
+
+
+# ---------------------------------------------------------------- jobs (plan + board run in threads; the page polls the project)
+_JOBS: dict[str, dict] = {}
+_LOCK = threading.Lock()
+
+
+def start(pid: str, kind: str, fn) -> dict:
+    """Run fn() in a thread; the project's story.job shows its state until it finishes."""
+    with _LOCK:
+        live = _JOBS.get(pid)
+        if live and live["state"] == "running":
+            raise StoryError("busy", "⏳", f"Still {live['kind']}ning this project's story — wait for it.")
+        j = {"id": f"st-{secrets.token_hex(3)}", "pid": pid, "kind": kind, "state": "running", "steps": [], "at": time.time(), "result": None, "error": ""}
+        _JOBS[pid] = j
+
+    def note(t: str) -> None:
+        j["steps"].append({"t": t, "at": time.time()})
+
+    def go() -> None:
+        try:
+            j["result"] = fn(note)
+            j["state"] = "done"
+            note("✅ Done")
+        except CP.ProjError as e:
+            j["state"], j["error"] = "failed", f"{e.icon} {e.message}"
+        except Exception as e:                                   # noqa: BLE001 — the page shows plain words
+            j["state"], j["error"] = "failed", f"⚠️ {type(e).__name__}: {str(e)[:200]}"
+    threading.Thread(target=go, daemon=True).start()
+    return job(pid)
+
+
+def job(pid: str) -> dict | None:
+    j = _JOBS.get(pid)
+    return {k: j.get(k) for k in ("id", "kind", "state", "steps", "result", "error", "at")} if j else None
+
+
+def view(p: dict) -> dict:
+    """What the page needs on top of charproj.view: the story block, the job, the board plan, crew questions."""
+    st = block(p)
+    beats = []
+    for s in st["beats"]:
+        b = dict(s)
+        if b.get("board") and b["board"].get("file"):
+            b["board"] = {**b["board"], "url": f"/api/charproj/pic?id={p['id']}&k={s['k']}&t={int(b['board'].get('at') or 0)}"}
+        beats.append(b)
+    return {"story": {**st, "beats": beats, "job": job(p["id"]), "board_plan": board_plan(p) if st["beats"] else None},
+            "crew": crew_questions(), "mood_words": MOOD_WORDS}

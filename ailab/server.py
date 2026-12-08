@@ -721,6 +721,8 @@ class App:
             items = []
         v = CP.view(p, {w["id"]: w for w in items})
         v["wardrobe"] = [{k: w.get(k) for k in ("id", "name", "kind", "words")} for w in items]
+        from . import charstory as CS                        # 📖 M3
+        v.update(CS.view(p))
         try:
             lst = m.call("cast_list", {})
             v["library"] = [{k: c.get(k) for k in ("id", "name", "version", "anchor_path", "privacy")} for c in lst.get("characters", [])]
@@ -761,10 +763,62 @@ class App:
                     p = CP.cast_pin(p, str(b["pin"]), int(b.get("version") or 1))
             elif op == "look":
                 p = CP.look_set(p, str(b.get("cid") or ""), b)
+            elif op == "story":                                  # 📖 M3: plan · beat · crew · board
+                p = self._story_op(p, b)
             else:
-                raise CP.ProjError("bad_args", "❓", "op must be new, set, cast or look.")
+                raise CP.ProjError("bad_args", "❓", "op must be new, set, cast, look or story.")
             return {"ok": True, **self._cp_view(p)}
         return self._cp(go)
+
+    def _story_writer(self):
+        """The story writer for a character project: uncensored writers first (his default for his own characters)."""
+        from . import picture
+        proj = store.project("scratch")
+        order = self._rephrase_writers({"mode": "prompt"})
+
+        def write(system: str, user: str, max_tokens: int) -> tuple[str, str, float]:
+            usd, why = 0.0, "no writer set up"
+            for prov, model in order:
+                try:
+                    r = self.lab.chat(proj, prov, model, [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                                      max_tokens, cap_usd=0.25, task="lab-story")
+                except Exception as e:                           # noqa: BLE001 — next writer
+                    why = f"{model}: {str(e)[:100]}"
+                    continue
+                usd += float(r.usd or 0)
+                text = (r.text or "").strip()
+                if len(text) >= 5 and not picture.REFUSAL_RX.search(text[:120]):
+                    return text, f"{prov}/{model}", usd
+                why = f"{model} refused or wrote nothing"
+            return "", why, usd
+        return write
+
+    def _story_op(self, p: dict, b: dict) -> dict:
+        from . import charproj as CP
+        from . import charstory as CS
+        do = str(b.get("do") or "")
+        if do in ("plan", "replan"):
+            if not (p.get("genre") and p.get("mood") and p.get("targets")):
+                raise CP.ProjError("not_ready", "🎯", "Pick a target, a genre and a mood first — the story is planned from them.")
+            wardrobe = {w["id"]: w for w in self._cast_mcp().call("wardrobe_list", {}).get("items", [])}
+            writer = self._story_writer()
+            def go_plan(note):
+                note("✍️ Writing the bible and the beats…")
+                out = CS.plan(CP.load(p["id"]), writer, wardrobe, replan=(do == "replan"))
+                return {"beats": len(out["story"]["beats"]), "writer": out["story"].get("writer", "")}
+            CS.start(p["id"], "plan", go_plan)
+            return CP.load(p["id"])
+        if do == "beat":
+            return CS.beat_set(p, int(b.get("k") or 0), b)
+        if do == "crew":
+            return CS.crew_set(p, b.get("scene"))
+        if do == "board":
+            mcp = self._cast_mcp()
+            wardrobe = {w["id"]: w for w in mcp.call("wardrobe_list", {}).get("items", [])}
+            which = [int(x) for x in b.get("which") or [] if str(x).lstrip("-").isdigit()]
+            CS.start(p["id"], "board", lambda note: CS.board(CP.load(p["id"]), mcp, which, wardrobe, note))
+            return CP.load(p["id"])
+        raise CP.ProjError("bad_args", "❓", "story do must be plan, replan, beat, crew or board.")
 
     # ---------- 🎬 R3 video rebuild ----------
     def rebuild_get(self, q: dict) -> tuple[int, dict]:
@@ -2351,6 +2405,13 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "charproj.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/charproj":
                 return self._run(app.charproj_get, q)
+            if u.path == "/api/charproj/pic":              # 🎞 a storyboard picture — only inside the project's own folder
+                from . import charstory as CS
+                try:
+                    b_, ct_ = CS.pic(str((q.get("id") or [""])[0]), int((q.get("k") or ["0"])[0]))
+                except Exception:                                # noqa: BLE001 — bad id / k
+                    b_, ct_ = b"", ""
+                return self._send(200, b_, ct_) if b_ else self._send(404, b"No storyboard picture.", "text/plain; charset=utf-8")
             if u.path == "/builds":                        # 🗂 Builds library (2026-12-07) — every chat build, review + merge
                 return self._send(200, (WEB / "builds.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/desk":                          # 🖥 Desk — Claude-Desktop-style screen (Switchboard M5, 2026-12-05)
