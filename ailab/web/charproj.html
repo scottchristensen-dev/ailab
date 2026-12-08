@@ -222,15 +222,15 @@
     s6.appendChild(el('div', 'note', 'Characters were created bare (scars and birthmarks kept). Everything here is an add-on for this project only — the library card stays as created.'));
     d.cast.forEach(c => s6.appendChild(lookBlock(c)));
     left.appendChild(s6);
+    /* ⑦ notes — they feed the story step, so they sit right before it */
+    const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
+    s7.appendChild(ta); left.appendChild(s7);
     /* ⑧ 📖 story + beats (M3) */
     left.appendChild(storySection(d));
     /* ⑨ 🎬 crew interview */
     left.appendChild(crewSection(d));
     /* ⑩ 🎞 shots → clips (M4) */
     left.appendChild(clipsSection(d));
-    /* notes + next */
-    const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
-    s7.appendChild(ta); left.appendChild(s7);
     /* ⑪ 📦 exports (M5) */
     left.appendChild(exportsSection(d));
     /* 📋 right now */
