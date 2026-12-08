@@ -127,7 +127,8 @@
   }
   /* 2026-12-08: who built it — 💳 plan · 🔑 API key · 🔀 backup model · ⏸ waiting (+ model when known) */
   const LANE = { plan: '💳 plan', api: '🔑 API key', alt: '🔀', wait: '⏸ waiting' };
-  function laneTxt(r) { const m = (r.model || '').split('/').pop(); const l = r.lane || 'plan';
+  function laneTxt(r) { if (!r.lane) return '';   /* older server: no lane sent → say nothing rather than guess */
+    const m = (r.model || '').split('/').pop(), l = r.lane;
     return l === 'alt' ? '🔀 ' + (m || 'backup model') : (LANE[l] || l) + (m && l !== 'wait' ? ' · ' + m : ''); }
   function card(r) {
     const c = el('div', 'card');
