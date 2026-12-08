@@ -229,7 +229,7 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     if s.get("when") or bib.get("when"):
         bits.append("When: " + (s.get("when") or bib.get("when")))
     if s.get("props"):                                           # 12-08: "frisbee" drew two — each prop exactly once
-        bits.append("Props: " + ", ".join(f"exactly one {x}" for x in s["props"]))
+        bits.append("Props: " + ", ".join("exactly one " + re.sub(r"^(a|an|the|one)\s+", "", str(x).strip(), flags=re.I) for x in s["props"]))
     if s.get("camera"):
         bits.append("Camera: " + s["camera"])
     if s.get("mood"):
