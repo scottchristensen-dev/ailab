@@ -168,7 +168,8 @@ def _join_clips(p: dict, beats: list[dict], shape: str, wavs: dict, d: Path) -> 
     for s in beats:
         clip = CC.clip_file(p["id"], s["k"])
         out = d / f"p{s['k']:03d}.mp4"
-        secs = int(s["clip"].get("seconds") or s.get("seconds") or 4)
+        real = _dur(clip)                                          # live 12-08: Wan 5B gives 5 s for an 8 s beat → 3 s frozen
+        secs = max(1, int(real + 0.5)) if real else int(s["clip"].get("seconds") or s.get("seconds") or 4)
         w = wavs.get(s["k"])
         if w is not None:                                         # a line can run longer than the clip: the clip holds its last frame
             secs = max(secs, int(_dur(w) + 0.99))
@@ -248,7 +249,7 @@ def _see_through(frames: list[Path], matte) -> int:
         bgr = cv2.imread(str(f), cv2.IMREAD_COLOR)
         if bgr is None:
             continue
-        a = matte(bgr)
+        a = matte(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))           # Hermes's matte.alpha takes RGB
         a = np.clip(a * 255 if a.dtype != np.uint8 and a.max() <= 1.0 else a, 0, 255).astype(np.uint8)
         if a.shape[:2] != bgr.shape[:2]:
             a = cv2.resize(a, (bgr.shape[1], bgr.shape[0]))

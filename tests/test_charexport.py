@@ -148,6 +148,14 @@ class Exports(unittest.TestCase):
         p2 = CE.to_publishing(p, post=lambda u, b: self.fail("sent twice"))           # already handed: no repeat
         self.assertTrue(p2["exports"]["video"]["handed"]["publishing"]["ok"])
 
+    def test_pieces_use_the_real_clip_length(self):
+        p = _clipped("adult", "desk")
+        for s in p["story"]["beats"][:2]:
+            s["clip"]["seconds"] = 8                                                 # asked 8 s, the files are 2 s
+        p = CP.save(p)
+        rec = CE.desk(p, self.note)["exports"]["desk"]
+        self.assertAlmostEqual(rec["seconds"], 4.0 - CE.XFADE_S, delta=0.25)
+
     def test_bad_export_names_refused(self):
         p = _clipped()
         for bad in ("../project.json", "x/../../a", "", ".hidden"):
