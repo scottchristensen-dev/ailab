@@ -210,8 +210,46 @@ class OnePlace(unittest.TestCase):
         bs = p["story"]["beats"]
         self.assertEqual(len({b.get("where") for b in bs}), 1)
         self.assertTrue(all(b["camera"] == CS.ONE_PLACE_CAMERA for b in bs))
+        self.assertTrue(all(b["where"] == CS.ONE_PLACE_WHERE for b in bs))
         self.assertIn("ONE place", CS.FORM["desk"][0])
         self.assertIn("same pose the first beat starts", CS.FORM["desk"][0])
+
+
+    def test_one_person_words_clean_skin_and_add_ons(self):
+        p = CP.new("Loop", [CARDS["c-ash-1"]], "adult")
+        p = CP.set_fields(p, {"targets": ["desk"], "genre": "slice of life", "mood": "calm"})
+        p = CS.plan(p, fake_writer)
+        s = p["story"]["beats"][0]
+        s["who"] = [p["cast"][0]["name"]]
+        w = CS.beat_prompt(p, s)
+        self.assertIn("Exactly one person in the picture", w)
+        self.assertIn("no tan lines", w)
+        self.assertTrue(CS.bare_beat(p, s))
+        p = CP.look_set(p, p["cast"][0]["id"], {"add_ons": {"tattoos": ["rose @ left shoulder"]}})
+        self.assertFalse(CS.bare_beat(p, s))
+        self.assertNotIn("no tan lines", CS.beat_prompt(p, s))
+
+    def test_board_retries_once_when_the_card_is_full(self):
+        from ailab import makers_chat as MK
+        p = CP.new("Loop", [CARDS["c-ash-1"]], "adult")
+        p = CP.set_fields(p, {"targets": ["desk"], "genre": "slice of life", "mood": "calm"})
+        p = CS.plan(p, fake_writer)
+        calls = []
+
+        def fake(*a, **kw):
+            calls.append(kw)
+            if len(calls) == 1:
+                raise MK.MakerError("Picture failed: ComfyUI failed: CLIPTextEncode #4: RuntimeError VRAM grow failed", "🖼")
+            return {"b64": base64.b64encode(b"\x89PNG fake").decode(), "media_type": "image/png", "model": "local/x", "usd": 0}
+        old_mp, old_ref, old_wait = MK.make_picture, MK._ref, CS.OOM_WAIT_S
+        MK.make_picture, MK._ref, CS.OOM_WAIT_S = fake, (lambda m, c: ""), 0
+        try:
+            out = CS.board(p, FakeMCP(), [0], {}, lambda t: None)
+        finally:
+            MK.make_picture, MK._ref, CS.OOM_WAIT_S = old_mp, old_ref, old_wait
+        self.assertEqual(out["made"], 1)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("extra people", calls[0]["negative"])
 
 
 if __name__ == "__main__":

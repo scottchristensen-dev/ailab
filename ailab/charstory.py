@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import secrets
+import re
 import threading
 import time
 from pathlib import Path
@@ -41,7 +42,11 @@ FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats: ONE plac
         "youtube": ("a short horizontal YouTube video, 30–60 seconds", 8),
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
 ONE_PLACE = ("desk", "game")
-ONE_PLACE_CAMERA = "fixed camera, full body head to toe, centred, plain backdrop"
+ONE_PLACE_CAMERA = "fixed camera, full body head to toe with space above the head and below the feet, centred"
+ONE_PLACE_WHERE = "plain evenly lit light-grey studio backdrop, empty floor, nothing else in the picture"
+EXTRA_PEOPLE_NEG = "extra people, second person, another woman, another man, background people, crowd, reflection of a person"
+OOM_RX = re.compile(r"VRAM|out of memory|CUDA error", re.I)
+OOM_WAIT_S = 20
 SHAPE = {"desk": "1:1", "game": "1:1", "youtube": "16:9", "social": "9:16"}
 RATING_WORDS = {"all": "Rating: all ages — nothing suggestive, no nudity, no gore.",
                 "mature": "Rating: mature 17+ — suggestive and violent beats allowed, no explicit nudity.",
@@ -116,10 +121,9 @@ def plan(p: dict, writer, wardrobe: dict | None = None, replan: bool = False) ->
         m = str(r.get("mood") or "").strip().lower()
         s["mood"] = m if m in CP.MOODS else (p.get("mood") or "")
         s["board"] = None
-    if t in ONE_PLACE and beats:                                 # desk / game: one spot + one fixed full-body camera, whatever the writer did
-        for s in beats[1:]:
-            s["where"] = beats[0].get("where") or s.get("where") or ""
-        for s in beats:
+    if t in ONE_PLACE and beats:                                 # desk / game: plain backdrop + one fixed full-body camera, whatever the writer did
+        for s in beats:                                          # (live 12-08: "home office" drew desks, lamps and a stranger)
+            s["where"] = ONE_PLACE_WHERE
             s["camera"] = ONE_PLACE_CAMERA
     st.update({"outline": str(d.get("outline") or "").strip()[:2000], "beats": beats, "form": t, "writer": who,
                "usd": round(float(st.get("usd") or 0) + usd, 4), "planned": time.time()})
@@ -194,6 +198,12 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     bits = [s.get("action") or ""]
     if who:
         bits.append("People: " + "; ".join(who))
+        n = len(who)
+        bits.append(f"Exactly {'one person' if n == 1 else f'{n} people'} in the picture "
+                    f"({', '.join(w.split(' (')[0] for w in who)}) — nobody else")
+        if bare_beat(p, s):
+            from . import cast as CA                              # noqa: PLC0415
+            bits.append(CA.CLEAN_SKIN_WORDS)
     if s.get("where"):
         bits.append("Where: " + s["where"])
     if s.get("when") or bib.get("when"):
@@ -211,6 +221,14 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     if sw:
         base, _ = SC.apply(base, s.get("action") or "", sw, "picture")
     return base[:1500]
+
+
+def bare_beat(p: dict, s: dict) -> bool:
+    """Every person in the beat is as created (no closet, no add-ons) → the bare-body rule: clean skin + nude negative."""
+    cast = {c["name"]: c for c in p.get("cast", [])}
+    ppl = [cast[w] for w in s.get("who") or [] if w in cast]
+    return bool(ppl) and all(not (c.get("look") or {}).get("closet") and
+                             not any(((c.get("look") or {}).get("add_ons") or {}).get(k) for k in CP.ADD_ONS) for c in ppl)
 
 
 def board_dir(pid: str) -> Path:
@@ -260,8 +278,17 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
         note(f"🎞 Beat {s['k'] + 1} of {len(st['beats'])} — {s.get('action', '')[:60]}")
         refs = [MK._ref(mcp, cards[c["id"]]) for c in p["cast"] if c["name"] in (s.get("who") or [])][:4]
         prompt = beat_prompt(p, s, wardrobe)
+        args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
+        kw = {"bare": bare_beat(p, s), "negative": EXTRA_PEOPLE_NEG if s.get("who") else ""}
         try:
-            picd = MK.make_picture(mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
+            try:
+                picd = MK.make_picture(*args, **kw)
+            except MK.MakerError as e:                           # live 12-08: the first picture after ComfyUI wakes can hit "VRAM grow failed"
+                if not OOM_RX.search(e.message or ""):
+                    raise
+                note(f"⏳ Beat {s['k'] + 1}: the card was full — trying once more in {OOM_WAIT_S} s")
+                time.sleep(OOM_WAIT_S)
+                picd = MK.make_picture(*args, **kw)
         except MK.MakerError as e:
             s["board"] = {"error": f"{e.icon} {e.message}"[:200], "at": time.time()}
             note(f"⚠️ Beat {s['k'] + 1}: {e.message[:100]}")
