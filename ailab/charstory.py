@@ -46,6 +46,7 @@ FORM = {"desk": ("a seamless looping clip of an on-screen companion character (a
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
 ONE_PLACE = ("desk", "game")
 ONE_PLACE_SECONDS = 5
+NUDE_FIRST = "Fully nude adult, bare lower body, no underwear, no briefs, no panties, no clothing at all"
 ONE_PLACE_CAMERA = "fixed camera, full body head to toe with space above the head and below the feet, centred"
 ONE_PLACE_WHERE = "plain evenly lit light-grey studio backdrop, empty floor, nothing else in the picture"
 EXTRA_PEOPLE_NEG = "extra people, second person, another woman, another man, background people, crowd, reflection of a person"
@@ -209,8 +210,8 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
                     f"({', '.join(w.split(' (')[0] for w in who)}) — nobody else")
         if bare_beat(p, s):
             from . import cast as CA                              # noqa: PLC0415
-            if p.get("rating") == "adult":                       # live 12-08: FLUX.2 Klein ignores the negative and adds briefs
-                bits.append("nude, no clothing, no underwear")
+            if p.get("rating") == "adult":                       # live 12-08: Klein ignores the negative and adds briefs — said
+                bits.insert(0, NUDE_FIRST)                       # first, the words carry more weight (2 of 4 still had briefs at the end)
             bits.append(CA.CLEAN_SKIN_WORDS)
     if s.get("where"):
         bits.append("Where: " + s["where"])

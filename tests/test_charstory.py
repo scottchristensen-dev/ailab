@@ -227,7 +227,7 @@ class OnePlace(unittest.TestCase):
         w = CS.beat_prompt(p, s)
         self.assertIn("Exactly one person in the picture", w)
         self.assertIn("no tan lines", w)
-        self.assertIn("no underwear", w)
+        self.assertTrue(w.startswith(CS.NUDE_FIRST))
         self.assertEqual(s["props"], [])
         self.assertTrue(CS.bare_beat(p, s))
         p = CP.look_set(p, p["cast"][0]["id"], {"add_ons": {"tattoos": ["rose @ left shoulder"]}})
