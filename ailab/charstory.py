@@ -10,6 +10,7 @@ project: ~/hermes-data/ailab/character-projects/<id>/storyboard/beat-<k>.png.
 from __future__ import annotations
 
 import base64
+import os
 import secrets
 import re
 import threading
@@ -223,6 +224,23 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     return base[:1500]
 
 
+COMFY_URL = os.environ.get("COMFY_URL", "http://127.0.0.1:8188")
+
+
+def comfy_free() -> bool:
+    """Ask gandalf's ComfyUI to unload its models and free the card (its own /free API). Best effort; True = it answered.
+    Live 12-08: 20 s alone wasn't enough — the next picture only worked after a failed run made ComfyUI let go."""
+    import json as _j                                             # noqa: PLC0415
+    import urllib.request                                         # noqa: PLC0415
+    try:
+        req = urllib.request.Request(COMFY_URL + "/free", data=_j.dumps({"unload_models": True, "free_memory": True}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10):                # noqa: S310 — loopback
+            return True
+    except Exception:                                             # noqa: BLE001
+        return False
+
+
 def bare_beat(p: dict, s: dict) -> bool:
     """Every person in the beat is as created (no closet, no add-ons) → the bare-body rule: clean skin + nude negative."""
     cast = {c["name"]: c for c in p.get("cast", [])}
@@ -286,7 +304,8 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
             except MK.MakerError as e:                           # live 12-08: the first picture after ComfyUI wakes can hit "VRAM grow failed"
                 if not OOM_RX.search(e.message or ""):
                     raise
-                note(f"⏳ Beat {s['k'] + 1}: the card was full — trying once more in {OOM_WAIT_S} s")
+                freed = comfy_free()
+                note(f"⏳ Beat {s['k'] + 1}: the card was full — {'ComfyUI let go of its models, ' if freed else ''}trying once more in {OOM_WAIT_S} s")
                 time.sleep(OOM_WAIT_S)
                 picd = MK.make_picture(*args, **kw)
         except MK.MakerError as e:

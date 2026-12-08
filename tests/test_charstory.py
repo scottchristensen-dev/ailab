@@ -241,14 +241,16 @@ class OnePlace(unittest.TestCase):
             if len(calls) == 1:
                 raise MK.MakerError("Picture failed: ComfyUI failed: CLIPTextEncode #4: RuntimeError VRAM grow failed", "🖼")
             return {"b64": base64.b64encode(b"\x89PNG fake").decode(), "media_type": "image/png", "model": "local/x", "usd": 0}
-        old_mp, old_ref, old_wait = MK.make_picture, MK._ref, CS.OOM_WAIT_S
-        MK.make_picture, MK._ref, CS.OOM_WAIT_S = fake, (lambda m, c: ""), 0
+        old_mp, old_ref, old_wait, old_free = MK.make_picture, MK._ref, CS.OOM_WAIT_S, CS.comfy_free
+        freed = []
+        MK.make_picture, MK._ref, CS.OOM_WAIT_S, CS.comfy_free = fake, (lambda m, c: ""), 0, (lambda: freed.append(1) or True)
         try:
             out = CS.board(p, FakeMCP(), [0], {}, lambda t: None)
         finally:
-            MK.make_picture, MK._ref, CS.OOM_WAIT_S = old_mp, old_ref, old_wait
+            MK.make_picture, MK._ref, CS.OOM_WAIT_S, CS.comfy_free = old_mp, old_ref, old_wait, old_free
         self.assertEqual(out["made"], 1)
         self.assertEqual(len(calls), 2)
+        self.assertEqual(freed, [1])
         self.assertIn("extra people", calls[0]["negative"])
 
 
