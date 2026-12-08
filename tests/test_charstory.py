@@ -262,5 +262,32 @@ class OnePlace(unittest.TestCase):
         self.assertIn("extra people", calls[0]["negative"])
 
 
+
+class Lines(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AILAB_HOME"] = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AILAB_HOME", None)
+
+    def test_desk_and_game_ask_for_a_line_every_beat(self):
+        self.assertIn("EVERY beat has a line", CS.FORM["desk"][0])
+        self.assertIn("EVERY beat has a line", CS.FORM["game"][0])
+
+    def test_editing_only_the_line_keeps_the_picture(self):
+        p = CP.new("Loop", [CARDS["c-ash-1"]], "adult")
+        p = CP.set_fields(p, {"targets": ["desk"], "genre": "slice of life", "mood": "calm"})
+        p = CS.plan(p, fake_writer)
+        p["story"]["beats"][0]["board"] = {"file": "beat-0.png", "at": 1, "stale": False}
+        p = CS.beat_set(CP.save(p), 0, {"line": "Hi there, back to work?"})
+        b = p["story"]["beats"][0]
+        self.assertEqual(b["line"], "Hi there, back to work?")
+        self.assertFalse(b["board"]["stale"])
+        p = CS.beat_set(p, 0, {"action": "she waves with her right hand"})
+        self.assertTrue(p["story"]["beats"][0]["board"]["stale"])
+
+
 if __name__ == "__main__":
     unittest.main()

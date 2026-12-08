@@ -307,7 +307,8 @@
     const ta = el('textarea'); ta.value = b.action || ''; ta.title = 'What happens in this beat'; ta.onchange = () => save({ action: ta.value }); c.appendChild(ta);
     const meta = el('div', 'note', [b.where ? '📍 ' + b.where : '', b.when ? '🕒 ' + b.when : '', b.camera ? '🎥 ' + b.camera : '', (b.props || []).length ? '🧰 ' + b.props.join(', ') : ''].filter(Boolean).join(' · '));
     c.appendChild(meta);
-    if (b.line) c.appendChild(el('div', 'note', '💬 ' + b.line));
+    c.appendChild(el('label', 'l', '💬 Spoken line (voice in the 🎬 video export · sound only, the picture stays)'));
+    const li = el('input'); li.value = b.line || ''; li.placeholder = 'what is said in this beat — empty = silent'; li.maxLength = 300; li.onchange = () => save({ line: li.value }); c.appendChild(li);
     c.appendChild(el('label', 'l', '🌗 Mood of this beat — ' + (d.mood_words[b.mood] || b.mood || 'none')));
     const ch = el('div', 'chips'); (d.menus.moods || []).forEach(m => { const x = btn('chip', m, d.mood_words[m], () => save({ mood: m })); x.setAttribute('aria-pressed', b.mood === m); ch.appendChild(x); }); c.appendChild(ch);
     const who = el('div', 'chips'); who.style.marginTop = '6px'; d.cast.forEach(x => { const on = (b.who || []).includes(x.name); const w = btn('chip', '🎭 ' + x.name, 'In this beat?', () => save({ who: on ? b.who.filter(n => n !== x.name) : [...(b.who || []), x.name] })); w.setAttribute('aria-pressed', on); who.appendChild(w); }); c.appendChild(who);

@@ -39,9 +39,11 @@ FORM = {"desk": ("a seamless looping clip of an on-screen companion character (a
                  "chair, no laptop, no objects in hand; ONE place for every beat (same where, same "
                  "camera: fixed, full body head to toe, plain uncluttered backdrop), small idle actions that a person on a "
                  "desktop could watch for minutes, and the last beat ends in "
-                 "the same pose the first beat starts from so it loops", 4),
+                 "the same pose the first beat starts from so it loops. EVERY beat has a line: 3–10 words the companion says out "
+                 "loud to the person at the screen (friendly idle chatter, never the same twice)", 4),
         "game": ("a game character's animation set told in {n} beats (idle, move, act, react — one per beat): ONE place, "
-                 "fixed camera, full body head to toe on a plain backdrop, each beat a short repeatable motion", 4),
+                 "fixed camera, full body head to toe on a plain backdrop, each beat a short repeatable motion. EVERY beat has a "
+                 "line: a 1–6 word game voice line for that animation (idle quip, effort shout, reaction)", 4),
         "youtube": ("a short horizontal YouTube video, 30–60 seconds", 8),
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
 ONE_PLACE = ("desk", "game")
@@ -148,7 +150,7 @@ def beat_set(p: dict, k: int, b: dict) -> dict:
         for key in ("action", "where", "camera", "when", "line"):
             if key in b and str(b[key] or "").strip() != s.get(key, ""):
                 s[key] = str(b[key] or "").strip()[:300]
-                changed = True
+                changed = changed or key != "line"              # 12-08: a spoken line is sound only — the picture still fits
         if "mood" in b and str(b["mood"]).lower() in CP.MOODS and b["mood"] != s.get("mood"):
             s["mood"], changed = str(b["mood"]).lower(), True
         if "seconds" in b:
