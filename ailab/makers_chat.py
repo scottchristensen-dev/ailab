@@ -252,12 +252,14 @@ def _wait(mcp, key: str, limit: int) -> dict:
 
 
 def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], name: str, shape: str = "",
-                 bare: bool = False) -> dict:
-    """Try each allowed model until a picture comes back → {b64, media_type, model, usd, library}."""
+                 bare: bool = False, negative: str = "") -> dict:
+    """Try each allowed model until a picture comes back → {b64, media_type, model, usd, library}.
+    negative = extra negative words (e.g. charstory's "extra people" for a one-person beat)."""
     last = "no model fits this privacy mode"
     for m in models:
+        neg = (cast.NUDE_NEGATIVE + ", " + picture.NO_TEXT) if bare else picture.NO_TEXT
         args = {"prompt": prompt[:1500], "model": m, "name": name[:40], "task": "lab-art:makers",
-                "negative_prompt": (cast.NUDE_NEGATIVE + ", " + picture.NO_TEXT) if bare else picture.NO_TEXT}
+                "negative_prompt": (negative + ", " + neg) if negative else neg}
         if refs and (m in (REF_LOCAL, REF_CLOUD) or m in character_models.models("angles")):
             args["reference_images"] = [r for r in refs if r][:4]
         if m.startswith("local/"):
