@@ -193,5 +193,26 @@ class Routes(Srv):
         self.assertEqual(code, 404)
 
 
+
+class OnePlace(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AILAB_HOME"] = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AILAB_HOME", None)
+
+    def test_desk_beats_share_place_and_camera(self):
+        p = CP.new("Loop", [CARDS["c-ash-1"]], "adult")
+        p = CP.set_fields(p, {"targets": ["desk"], "genre": "slice of life", "mood": "calm"})
+        p = CS.plan(p, fake_writer)
+        bs = p["story"]["beats"]
+        self.assertEqual(len({b.get("where") for b in bs}), 1)
+        self.assertTrue(all(b["camera"] == CS.ONE_PLACE_CAMERA for b in bs))
+        self.assertIn("ONE place", CS.FORM["desk"][0])
+        self.assertIn("same pose the first beat starts", CS.FORM["desk"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
