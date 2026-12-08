@@ -32,10 +32,16 @@ BEATS_SYS = ("You plan {form} told in beats (shots). Reply with JSON only: {{\"o
              "when = time + light for that beat. mood = ONE word from this list that fits the beat: {moods} (the project's "
              "overall mood is \"{mood}\" — beats may differ from it as the story turns). props exactly as the bible names them. "
              "line = one short spoken sentence or \"\". {extra} Never put text, signs or writing in a beat. Stay true to the bible.")
-FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats (the last beat leads back into the first)", 4),
-        "game": ("a game character's animation set told in {n} beats (idle, move, act, react — one per beat)", 4),
+FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats: ONE place for every beat (same where, same "
+                 "camera: fixed, full body head to toe, plain uncluttered backdrop), small idle actions that a person on a "
+                 "desktop could watch for minutes (stretch, look around, wave, sway, sit back), and the last beat ends in "
+                 "the same pose the first beat starts from so it loops", 4),
+        "game": ("a game character's animation set told in {n} beats (idle, move, act, react — one per beat): ONE place, "
+                 "fixed camera, full body head to toe on a plain backdrop, each beat a short repeatable motion", 4),
         "youtube": ("a short horizontal YouTube video, 30–60 seconds", 8),
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
+ONE_PLACE = ("desk", "game")
+ONE_PLACE_CAMERA = "fixed camera, full body head to toe, centred, plain backdrop"
 SHAPE = {"desk": "1:1", "game": "1:1", "youtube": "16:9", "social": "9:16"}
 RATING_WORDS = {"all": "Rating: all ages — nothing suggestive, no nudity, no gore.",
                 "mature": "Rating: mature 17+ — suggestive and violent beats allowed, no explicit nudity.",
@@ -110,6 +116,11 @@ def plan(p: dict, writer, wardrobe: dict | None = None, replan: bool = False) ->
         m = str(r.get("mood") or "").strip().lower()
         s["mood"] = m if m in CP.MOODS else (p.get("mood") or "")
         s["board"] = None
+    if t in ONE_PLACE and beats:                                 # desk / game: one spot + one fixed full-body camera, whatever the writer did
+        for s in beats[1:]:
+            s["where"] = beats[0].get("where") or s.get("where") or ""
+        for s in beats:
+            s["camera"] = ONE_PLACE_CAMERA
     st.update({"outline": str(d.get("outline") or "").strip()[:2000], "beats": beats, "form": t, "writer": who,
                "usd": round(float(st.get("usd") or 0) + usd, 4), "planned": time.time()})
     p["stage"] = "story"
