@@ -213,6 +213,7 @@ class OnePlace(unittest.TestCase):
         self.assertTrue(all(b["where"] == CS.ONE_PLACE_WHERE for b in bs))
         self.assertIn("ONE place", CS.FORM["desk"][0])
         self.assertIn("same pose the first beat starts", CS.FORM["desk"][0])
+        self.assertIn("never a single word", CS.BEATS_SYS)
 
 
     def test_one_person_words_clean_skin_and_add_ons(self):
