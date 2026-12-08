@@ -420,9 +420,9 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
                     notes.append("🎙 Narration needs Hermes — the film is silent where lines were.")
                     break
                 args = {"text": line[:400]}
-                who = [w for w in (s.get("who") or []) if w in names]
-                if voice == "each" and voices and who:
-                    args["voice"] = voices[names.index(who[0]) % len(voices)]
+                sp = speaker_of(s, names)
+                if voice == "each" and voices and sp:
+                    args["voice"] = voices[names.index(sp) % len(voices)]
                 note(f"🎙 Voice for beat {s['k'] + 1}…")
                 try:
                     r = mcp.call("narrate", args)
@@ -463,6 +463,15 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
     rec = {"file": target.name, "at": time.time(), "seconds": round(_dur(target), 1), "shape": shape, "voice": voice,
            "music": music if song else "", "lines": len(wavs), "notes": notes, "handed": {}}
     return _store(p, "video", rec)
+
+
+def speaker_of(s: dict, names: list[str]) -> str:
+    """Who says this beat's line: the planned speaker, else the people in the beat take turns by beat number
+    (12-08 live: every beat listed Cynthia first, so 🗣 'a voice per character' gave all 5 lines her voice)."""
+    if s.get("speaker") in names:
+        return s["speaker"]
+    who = [w for w in (s.get("who") or []) if w in names]
+    return who[int(s.get("k") or 0) % len(who)] if who else ""
 
 
 def _song(mid: str) -> Path | None:
