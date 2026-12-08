@@ -234,8 +234,8 @@
     if (pct != null) { const b = el('span', 'bar'), i = el('i'); i.style.width = Math.min(100, pct) + '%'; b.appendChild(i); b.setAttribute('role', 'progressbar'); b.setAttribute('aria-valuenow', String(pct)); b.setAttribute('aria-valuemin', '0'); b.setAttribute('aria-valuemax', '100'); n.appendChild(b); }
     const mkm = mode() === 'make';
     /* 🎨 2026-12-07 (Scott): in Make the main button MAKES the picture/video; 🛠 stays, small, for the code build */
-    if (mkm && auto && chat && !chat.busy && !(mk && mk.state === 'running') && makeWhat()) {
-      const w = makeWhat();
+    if (mkm && auto && chat && !chat.busy && !(mk && mk.state === 'running')) {   /* 2026-12-07: ALWAYS the make button in 🎨 */
+      const w = makeWhat() || { label: '🎨 Make it', why: 'Type what to make (a picture, or a video/clip), then tap here' };
       n.appendChild(btn('btn pri', w.label, w.why, makeNow));
       if (onTap && onTap !== showBuild)
         n.appendChild(btn('btn', armed ? '🛠 Tap again' : '🛠', 'Build the tool — changes the Lab code (shows in 🗂 Builds), makes no picture', onTap));
@@ -264,7 +264,8 @@
     return vid ? { action: { tool: 'clip_make', args: { prompt: p }, label: '🎬 ' + p.slice(0, 40) }, label: '🎬 Make the video', why: 'Makes the video now (from ' + (box ? 'the box' : 'your last message') + ')' }
                : { action: { tool: 'picture_make', args: { prompt: p }, label: '🖼 ' + p.slice(0, 40) }, label: '🎨 Make the picture', why: 'Makes the picture now (from ' + (box ? 'the box' : 'your last message') + ')' };
   }
-  function makeNow() { const w = makeWhat(); if (!w) return oops(new Error('Say what to make first.'));
+  function makeNow() { const w = makeWhat();
+    if (!w) { const b = $('box'); b.placeholder = 'Say what to make — e.g. "a 5-second video of waves at sunset"'; b.focus(); return; }
     if ($('box').value.trim()) $('box').value = ''; runAction(w.action); }
   async function buildNow() { if (!chat || chat.busy) return; if (needWriter()) return pickWriter(buildNow);
     try { setChat(await api('POST', 'build', { id: chat.id })); } catch (e) { oops(e); } }
