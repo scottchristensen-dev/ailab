@@ -42,6 +42,7 @@ WAIT_PIC, WAIT_VID, WAIT_LOCAL_VID = 10 * 60, 20 * 60, 60 * 60   # a local clip 
 BACKDROP = "plain light-grey background, even soft light, realistic photo"
 VIEWS = {"front": "front view, facing the camera", "left": "left side view, full profile facing left",
          "back": "back view, facing away from the camera", "right": "right side view, full profile facing right"}
+NUDE_VIEWS = (("right", "side"), ("back", "back"), ("left", "side-left"))   # fixed order after the front (M2, 2026-12-07)
 _JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
 
@@ -262,25 +263,38 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
         raise MakerError("Every character needs an age — 18 or over.", "🔞") from None
     if not name or age < 18:
         raise MakerError("Characters are named adults — age 18 or over.", "🔞")
-    brief = " ".join(str(a.get("brief") or "").split())[:500] or name
+    brief = no_outfit(" ".join(str(a.get("brief") or "").split())[:500]) or name   # M2: nude — no "wearing …"
     mode = _mode(j)
-    prompt = f"{name}, a {age}-year-old {brief}. {cast.PICTURE_WORDS}"
-    pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name)
+    prompt = f"{name}, a {age}-year-old {brief}. {cast.NUDE_PICTURE_WORDS}"
+    _step(j, "🧍 front view (anchor) …")
+    pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name, shape="9:16")
     made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
                                   "source": f"ailab makers:{j.get('chat', '')}"[:200]})
     if a.get("body_notes"):
         mcp.call("cast_set", {"id": made["id"], "body_notes": str(a["body_notes"])})
     if mode != "open":
         mcp.call("cast_set", {"id": made["id"], "privacy": mode})       # made in private → stays private
-    out = _save(mcp, made["id"], "body", pic, name="anchor", prompt=prompt)
+    out = _save(mcp, made["id"], "body", pic, name=f"{name}-front", prompt=prompt, tags=["front"], note="front view")
     out = {**out, "name": made["name"]}
-    if a.get("views", True):                                    # auto-chain the medical 4-view set (Scott 2026-12-05)
+    views, failed, sheet = [out], [], [pic["b64"]]
+    if a.get("views", True):                 # M2 (Scott 2026-12-07): front → right, back, left from the front; no dress step
+        notes = a.get("body_notes") or ""
+        for v, tag in NUDE_VIEWS:
+            vp = (f"The same person as the reference picture — {name}, a {age}-year-old {brief}{'. ' + notes if notes else ''}. "
+                  f"Nude, no clothing, full body head to feet, {VIEWS[v]}, standing, arms relaxed. {BACKDROP}")
+            _step(j, f"🧍 {v} view …")
+            try:
+                vpic = make_picture(mcp, j, vp, nude_models(j, mode, refs=True), [out["path"]], f"{name} {v}", shape="9:16")
+            except MakerError as e:
+                failed.append(f"{v}: {e.message}")
+                continue
+            views.append(_save(mcp, made["id"], "body", vpic, name=f"{name}-{v}", prompt=vp, tags=[tag], note=f"{v} view"))
+            sheet.append(vpic["b64"])
         try:
-            v = _body_views(mcp, j, {"id": made["id"], "nude": True})
-            out.update(views=v["views"], failed=v["failed"])
-        except MakerError as e:
-            out.update(views=[], failed=[e.message])
-    return out
+            mcp.call("cast_make", {"id": made["id"], "sheet_b64": sheet})   # the card's sheet: front, right, back, left
+        except HermesRefused as e:
+            failed.append(f"sheet: {e}")
+    return {**out, "views": views, "failed": failed}
 
 
 def _character_dress(mcp, j: dict, a: dict) -> dict:

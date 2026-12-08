@@ -61,6 +61,9 @@ class FakeHermes:
         if tool == "video_models":
             return {"models": self.vrows}
         if tool == "cast_make":
+            if a.get("id"):                                            # add to a card (M2: the 4-view sheet)
+                self.cards[a["id"]]["sheet"] = list(a.get("sheet_b64") or [])
+                return {"id": a["id"], "name": self.cards[a["id"]]["name"]}
             cid = "c-" + a["name"].lower() + "-9z9z9z"
             self.cards[cid] = {"id": cid, "name": a["name"], "brief": a["brief"], "anchor_path": "", "privacy": ""}
             self.layers[cid] = {"body": [], "wardrobe": [], "anatomy": [], "renders": []}
@@ -138,9 +141,21 @@ class MakersChat(unittest.TestCase):
         j = self.go("character_make", {"name": "Ines", "age": 29, "brief": "woman, short dark hair"})
         cid = j["result"]["id"]
         self.assertEqual(len(j["result"]["views"]), 4)
-        self.assertEqual(len(self.h.layers[cid]["body"]), 5)                  # anchor + 4 views
+        body = self.h.layers[cid]["body"]
+        self.assertEqual([e["tags"] for e in body], [["front"], ["side"], ["back"], ["side-left"]])   # M2: fixed order
+        imgs = [a for t, a in self.h.calls if t == "image_make"]
+        self.assertIn("nude", imgs[0]["prompt"]); self.assertNotIn("reference_images", imgs[0])
+        self.assertTrue(all(a.get("reference_images") == [body[0]["abs"]] for a in imgs[1:4]), imgs[1:4])   # from the front
+        self.assertTrue(all("light-grey background" in a["prompt"] for a in imgs[:4]))
+        self.assertEqual(len(self.h.cards[cid]["sheet"]), 4)                  # card sheet: all 4 views
+        self.assertFalse([t for t, _ in self.h.calls if t.startswith("wardrobe")])   # no dress step
         k = self.go("character_make", {"name": "Rosa", "age": 33, "brief": "woman", "views": False})
         self.assertEqual(len(self.h.layers[k["result"]["id"]]["body"]), 1)
+
+    def test_character_brief_loses_its_outfit_words(self):
+        self.go("character_make", {"name": "Vera", "age": 30, "brief": "woman, tall, wearing a blue coat", "views": False})
+        p = [a for t, a in self.h.calls if t == "image_make"][-1]["prompt"]
+        self.assertNotIn("wearing", p); self.assertNotIn("blue coat", p)
 
     def test_garment_picture_then_used_when_dressing(self):
         g = self.go("garment_make", {"id": "w-dress-02"})
@@ -160,7 +175,7 @@ class MakersChat(unittest.TestCase):
         made = j["result"]["made"]
         self.assertEqual(len(made), 3)
         self.assertEqual(len({m["name"] for m in made}), 3)
-        briefs = [a["brief"] for t, a in self.h.calls if t == "cast_make"]
+        briefs = [a["brief"] for t, a in self.h.calls if t == "cast_make" and not a.get("id")]
         self.assertTrue(all(": woman," in b and "healthy" in b for b in briefs), briefs)
         self.assertTrue(all(m["views"] == 4 for m in made))
         c = self.go("cast_batch", {"count": 12, "cap": 0.06, "seed": 1})     # $0.01 a picture → stops after 2 characters
