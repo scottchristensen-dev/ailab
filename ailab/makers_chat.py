@@ -102,6 +102,22 @@ def no_outfit(brief: str) -> str:
     return re.sub(r",?\s*wearing [^,.]*", "", brief or "").strip(" ,")
 
 
+# 2026-12-08: invented ADULTS only — never words that push a character toward a childlike look (improve + creation)
+YOUTH_RX = (r"\b(?:child\w*|kids?|kiddie|teen\w*|young[- ]looking|youthful(?:ly)?|girlish|boyish|school ?girl|school ?boy|"
+            r"loli\w*|shota\w*|baby[- ]?face\w*|under ?age\w*|minors?|little (?:girl|boy)|barely legal|jail ?bait|"
+            r"pre[- ]?pubescent|flat[- ]chested child)\b")
+
+
+def adult_only(text: str) -> tuple[str, list[str]]:
+    """Drop any clause with a youth word → (clean text, the removed clauses)."""
+    keep, gone = [], []
+    for part in re.split(r"[,;.]\s*", text or ""):
+        part = part.strip()
+        if part:
+            (gone if re.search(YOUTH_RX, part, re.I) else keep).append(part)
+    return ", ".join(keep), gone
+
+
 def split_add_ons(text: str) -> tuple[str, list[str]]:
     """2026-12-08 (Scott): pull tan lines, tattoos, piercings, underwear, clothing and accessories out of a first-creation
     brief (they're later add-ons) → (clean brief, the parts set aside). Scars/birthmarks/moles/freckles stay."""
@@ -283,14 +299,19 @@ def _loose(pic: dict, name: str) -> dict:
 
 # ---------------------------------------------------------------- the six tools
 def _character_make(mcp, j: dict, a: dict) -> dict:
-    name = " ".join(str(a.get("name") or "").split())[:40]
+    remake = str(a.get("remake_of") or "")                       # 🔁 2026-12-08: same character, new version
+    old = _card(mcp, remake) if remake else {}
+    name = " ".join(str(a.get("name") or old.get("name") or "").split())[:40]
     try:
-        age = int(a.get("age"))
+        age = int(a.get("age") or old.get("age"))
     except (TypeError, ValueError):
         raise MakerError("Every character needs an age — 18 or over.", "🔞") from None
     if not name or age < 18:
         raise MakerError("Characters are named adults — age 18 or over.", "🔞")
-    brief, later = split_add_ons(" ".join(str(a.get("brief") or "").split())[:500])   # M2: nude; 12-08: bare body only
+    brief, gone = adult_only(" ".join(str(a.get("brief") or "").split())[:500])
+    if gone:
+        _step(j, "🔞 Removed (adults only): " + "; ".join(gone)[:200])
+    brief, later = split_add_ons(brief)                                     # M2: nude; 12-08: bare body only
     brief = brief or name
     notes0, later_n = split_add_ons(str(a.get("body_notes") or ""))
     later += later_n
@@ -300,9 +321,14 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
     prompt = f"{name}, a {age}-year-old {brief}. {cast.NUDE_PICTURE_WORDS}"
     _step(j, "🧍 front view (anchor) …")
     pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name, shape="9:16", bare=True)
-    made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
-                                  "source": f"ailab makers:{j.get('chat', '')}"[:200]})
-    if notes0:
+    if remake:                                                   # keep the current look as v<n>, this one is v<n+1>
+        st = mcp.call("cast_state", {"id": remake, "action": "snapshot"})
+        made = mcp.call("cast_make", {"id": remake, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"]})
+        _step(j, f"🕘 v{st.get('version', 2) - 1} kept — this is v{st.get('version', 2)}")
+    else:                                                        # 📝 new characters start as drafts (✅ Save adds them)
+        made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
+                                      "source": f"ailab makers:{j.get('chat', '')}"[:200], "status": "draft"})
+    if notes0 or remake:
         mcp.call("cast_set", {"id": made["id"], "body_notes": notes0})
     if mode != "open":
         mcp.call("cast_set", {"id": made["id"], "privacy": mode})       # made in private → stays private
@@ -328,7 +354,8 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
             mcp.call("cast_make", {"id": made["id"], "sheet_b64": sheet})   # the card's sheet: front, right, back, left
         except HermesRefused as e:
             failed.append(f"sheet: {e}")
-    return {**out, "views": views, "failed": failed, **({"later": later} if later else {})}
+    return {**out, "views": views, "failed": failed, "status": "saved" if remake and old.get("status") != "draft" else "draft",
+            **({"later": later} if later else {}), **({"remake_of": remake} if remake else {})}
 
 
 def _character_dress(mcp, j: dict, a: dict) -> dict:

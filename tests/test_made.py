@@ -86,6 +86,35 @@ class Routes(AgentOn):
         self.assertIn("your own words work too", r["message"])
         self.assertEqual(self.req("/api/agent/rephrase", {"project": "scratch", "text": " "})[0], 400)
 
+    def test_character_improve_keeps_bare_body_and_adults_only(self):
+        """✨ 2026-12-08: whatever the writer says, add-ons are set aside and youth words removed; sys prompt = character rules."""
+        seen = []
+        def chat(proj, prov, model, msgs, *a, **k):
+            seen.append(msgs[0]["content"])
+            return Brain(["A petite adult woman with long black hair, elfin features, rose tattoo on her hip, girlish face, "
+                          "scar on her left knee"]).chat(proj, prov, model, msgs, *a, **k)
+        self.lab.chat = chat
+        code, r, _ = self.req("/api/agent/rephrase", {"project": "scratch", "mode": "prompt", "kind": "character",
+                                                      "text": "4'10 woman wth long black hair, elvin features, tan lines"})
+        self.assertEqual(code, 200, r)
+        self.assertNotIn("tattoo", r["text"])
+        self.assertNotIn("girlish", r["text"])
+        self.assertIn("scar on her left knee", r["text"])
+        self.assertIn("rose tattoo on her hip", r["set_aside"])
+        self.assertIn("tan lines", r["set_aside"])
+        self.assertEqual(r["removed"], ["girlish face"])
+        self.assertIn("fully grown adult", seen[0])
+
+    def test_improve_writes_tags_for_anime_models(self):
+        seen = []
+        def chat(proj, prov, model, msgs, *a, **k):
+            seen.append(msgs[0]["content"])
+            return Brain(["1girl, red hair"]).chat(proj, prov, model, msgs, *a, **k)
+        self.lab.chat = chat
+        self.req("/api/agent/rephrase", {"project": "scratch", "mode": "prompt", "kind": "image", "target": "local/illustrious-xl",
+                                         "text": "a girl with red hair"})
+        self.assertIn("comma tags", seen[0])
+
     def test_rephrase_skips_the_loading_placeholder(self):
         # 2026-11-24 live: the pane's model box still said ⏳ → "⏳ is not a valid model ID" (HTTP 400)
         seen = []

@@ -40,7 +40,11 @@
     const m = mode();
     $('m-build').setAttribute('aria-checked', String(m === 'build')); $('m-make').setAttribute('aria-checked', String(m === 'make'));
     $('box').placeholder = m === 'make' ? 'What should we make?' : 'What should we build or fix?';
+    boxKind();
   }
+  /* ✨ 2026-12-08: the main box tells the improver what it holds — build / picture / video */
+  function boxKind() { const b = $('box'); b.dataset.improve = mode() !== 'make' ? 'build' : (VIDEO_RX.test(b.value) ? 'video' : 'image'); }
+  $('box').addEventListener('input', () => boxKind());
   $('m-build').onclick = () => setMode('build'); $('m-make').onclick = () => setMode('make');
   const START = {
     build: [['🧭 Plan a feature', 'Help me plan a new feature: '], ['🐞 Fix something', 'Something is broken: '],
@@ -533,23 +537,47 @@
         const g = el('div', 'thumbs lib');
         d.characters.forEach(c => { const t = btn('', null, 'Open ' + c.name, () => character(c.id));
           if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.loading = 'lazy'; t.appendChild(i); }
-          t.appendChild(el('span', 'cap', (c.privacy === 'local' ? '🏠 ' : c.privacy === 'private' ? '🔒 ' : '') + c.name)); g.appendChild(t); });
+          t.appendChild(el('span', 'cap', (c.status === 'draft' ? '📝 ' : '') + (c.privacy === 'local' ? '🏠 ' : c.privacy === 'private' ? '🔒 ' : '') + c.name)); g.appendChild(t); });
         b.appendChild(g);
       });
     } catch (e) { oops(e); }
+  }
+  /* 📝 2026-12-08 (Scott: "once a character is built, i should be able to save or adjust/change") */
+  function stateStrip(id, c, d) {
+    const draft = (c.status || 'saved') === 'draft', v = c.version || 1, s = el('div', 'strip' + (draft ? ' draft' : ''));
+    s.appendChild(el('div', 'st', (draft ? '📝 Draft — not in the library yet' : '✅ Saved in the library') + ` · v${v}`));
+    const set = async (action, extra) => { try { await lab('POST', 'state', { id, action, ...(extra || {}) }); } catch (e) { oops(e); return false; } return true; };
+    const a = el('div', 'acts');
+    if (draft) a.appendChild(btn('btn pri', '✅ Save to library', 'Add this character to the shared library', async () => { if (await set('save')) character(id); }));
+    a.appendChild(btn('btn', '🔁 Remake with changes', 'Same character, new pictures — this look is kept as a version', () =>
+      newCharacter({ ...c, body_notes: (d && d.body_notes) || c.body_notes || '' })));
+    if (draft) { let armed = 0; const del = btn('btn', '🗑 Discard', 'Throw this draft away', async () => {
+        if (!armed) { armed = setTimeout(() => { armed = 0; del.textContent = '🗑 Discard'; }, 4000); del.textContent = '🗑 Tap again to discard'; return; }
+        clearTimeout(armed); if (await set('discard')) { closeSide(); library(); } }); a.appendChild(del); }
+    s.appendChild(a);
+    const vs = c.versions || [];
+    if (vs.length) { const det = el('details'); det.appendChild(el('summary', '', `🕘 Versions (${vs.length})`));
+      const g = el('div', 'thumbs');
+      vs.slice().reverse().forEach(x => { const box = el('div', 'layer');
+        if (x.anchor_path) { const i = el('img'); i.src = pic(x.anchor_path); i.alt = 'v' + x.v; i.loading = 'lazy'; box.appendChild(i); }
+        box.appendChild(btn('btn', `↩ Use v${x.v}`, `Bring v${x.v} back (the current look is kept too)`, async () => { if (await set('restore', { version: x.v })) character(id); }));
+        g.appendChild(box); });
+      det.appendChild(g); s.appendChild(det); }
+    return s;
   }
   const LAYW = { body: '🧍 Body', wardrobe: '👗 Wardrobe', anatomy: '🩺 Anatomy (medical)', renders: '🖼 Renders' };
   async function character(id) {
     try {
       const d = await lab('GET', 'character?id=' + encodeURIComponent(id)), c = d.card || {};
       openSide('ch' + id, '🎭 ' + (c.name || id), b => {
+        b.appendChild(stateStrip(id, c, d));                         /* 📝 / ✅ · v<n> — first thing he sees */
         if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.className = 'anchor'; b.appendChild(i); }
         b.appendChild(el('div', 'note', c.brief || ''));
         const ps = el('select'); ps.setAttribute('aria-label', 'This character’s privacy');
         Object.entries(PRIVW).forEach(([v, t]) => ps.appendChild(new Option(t, v))); ps.value = d.privacy || '';
         ps.onchange = async () => { try { await lab('POST', 'privacy', { id, privacy: ps.value }); } catch (e) { oops(e); } };
         const w = el('label', 'pin'); w.append(el('span', '', '🔒 Privacy for this character'), ps); b.appendChild(w);
-        const cut = el('input'); cut.type = 'text'; cut.placeholder = '🩺 Cutaway, e.g. right knee, side view'; cut.setAttribute('aria-label', 'Anatomy view to make');
+        const cut = el('input'); cut.type = 'text'; cut.placeholder = '🩺 Cutaway, e.g. right knee, side view'; cut.setAttribute('aria-label', 'Anatomy view to make'); cut.dataset.improve = 'image';
         /* medical first, no clothing step (Scott 2026-12-05); 👗 is only for clothing modeling */
         const a = el('div', 'acts'); a.append(
           btn('btn pri', '🧍 Body views (4)', 'Front, left, back, right — no clothing — saved to 🧍 Body', () =>
@@ -647,7 +675,7 @@
         b.appendChild(mvRow);
         const add = el('details'); add.appendChild(el('summary', '', '＋ New clothing item'));
         const n = el('input'), wds = el('input'), k = el('select'); n.type = 'text'; wds.type = 'text';
-        n.placeholder = 'Name (e.g. Teal scrubs)'; wds.placeholder = 'How it looks (e.g. teal hospital scrubs, short sleeves)';
+        n.placeholder = 'Name (e.g. Teal scrubs)'; wds.placeholder = 'How it looks (e.g. teal hospital scrubs, short sleeves)'; wds.dataset.improve = 'image';
         n.setAttribute('aria-label', 'Item name'); wds.setAttribute('aria-label', 'How it looks'); k.setAttribute('aria-label', 'Kind');
         (wd.kinds || ['other']).forEach(x => k.appendChild(new Option(x, x)));
         const mk = el('label', 'tick'), mkc = el('input'); mkc.type = 'checkbox'; mkc.checked = true; mk.append(mkc, el('span', '', '👕 Also make its picture'));
@@ -657,7 +685,7 @@
                 if (mkc.checked) runAction({ tool: 'garment_make', args: { id: r.item.id }, label: '👕 Picture of ' + r.item.name });
                 dressPicker(sel.value); } catch (e) { oops(e); } }));
         b.appendChild(add);
-        const look = el('input'); look.type = 'text'; look.placeholder = '✏ Or say it (optional)'; look.setAttribute('aria-label', 'Extra outfit words');
+        const look = el('input'); look.type = 'text'; look.placeholder = '✏ Or say it (optional)'; look.setAttribute('aria-label', 'Extra outfit words'); look.dataset.improve = 'image';
         b.appendChild(look);
         b.appendChild(btn('btn pri', '🎨 3. Render', 'Make the picture — it saves to the character’s 👗 layer', () => {
           if (!picked.size && !look.value.trim()) return oops(new Error('👗 Dress is for clothing modeling — tick an item. For medical work use 🧍 Body views on the character.'));
@@ -674,7 +702,7 @@
       const mix = el('select'); mix.setAttribute('aria-label', 'Who');
       [['women', 'All women'], ['mostly women', 'Mostly women (1 in 10 men)'], ['any', 'Any']].forEach(([v, t]) => mix.appendChild(new Option(t, v)));
       const cap = el('input'); cap.type = 'number'; cap.min = '0.5'; cap.step = '0.5'; cap.value = '3'; cap.setAttribute('aria-label', 'Spend cap in dollars');
-      const notes = el('input'); notes.type = 'text'; notes.placeholder = 'Extra words for all (optional)'; notes.setAttribute('aria-label', 'Extra words');
+      const notes = el('input'); notes.type = 'text'; notes.placeholder = 'Extra words for all (optional)'; notes.setAttribute('aria-label', 'Extra words'); notes.dataset.improve = 'character';
       [['How many (1–12)', n], ['Who', mix], ['💵 Spend cap $', cap]].forEach(([t, i]) => { const w = el('label', 'pin'); w.append(el('span', '', t), i); b.appendChild(w); });
       b.appendChild(notes);
       b.appendChild(btn('btn pri', '👥 Make them', null, () => {
@@ -683,25 +711,55 @@
       }));
     });
   }
-  function newCharacter() {
-    openSide('newchar', '🧍 New character', b => {
-      b.appendChild(el('div', 'note', 'Invented adults only. The front view is made first (it becomes the anchor), then right, back and left from it — 4 nude views on a grey background. Then the character joins the shared library.'));
+  /* 🧍 New character — and 🔁 Remake with changes (same character, next version). 2026-12-08 (Scott): labeled options paired
+     with a live "What will be made" card; ✨ improve on the looks; add-ons (tattoos, clothes, tan lines…) wait for a project. */
+  const ADDON_RX = /tan[ -]?lines?|tattoo\w*|piercings?|pierced|earrings?|nose ring|jewel\w*|necklace|bracelet|anklet|underwear|\bbra\b|panties|lingerie|thong|bikini|swimsuit|clothing|clothes|outfit|wearing|dress(ed)?\b|shoes?|socks?|stockings?|\bhat\b|glasses|accessor\w*/i;
+  function newCharacter(old) {
+    const re = old && old.id ? old : null;
+    openSide('newchar', re ? '🔁 Remake ' + re.name : '🧍 New character', b => {
+      b.appendChild(el('div', 'note', re
+        ? `Same character, new pictures. The current look is kept as v${re.version || 1} (↩ you can go back to it); this becomes v${(re.version || 1) + 1}. Projects keep the version they use.`
+        : 'Invented adults only. The front view is made first (it becomes the anchor), then right, back and left from it — 4 nude views on a grey background. It starts as a 📝 draft: ✅ Save adds it to the library.'));
       const f = {};
       const who = el('select'); who.setAttribute('aria-label', 'Woman or man');      /* live 12-05: a brief without it was left to the model */
       [['woman', 'Woman'], ['man', 'Man'], ['', 'Say it in the looks']].forEach(([v, t]) => who.appendChild(new Option(t, v)));
-      [['name', 'Name'], ['age', 'Age (18+)'], ['brief', 'Looks in plain words (hair, build, skin, height)'], ['body_notes', 'Body notes (optional)']].forEach(([k, ph]) => {
-        const i = el('input'); i.type = k === 'age' ? 'number' : 'text'; if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
-        i.placeholder = ph; i.setAttribute('aria-label', ph); f[k] = i; b.appendChild(i); });
-      b.insertBefore(who, f.brief);
+      const field = (k, label, ph) => { const w = el('label', 'fld'), i = el('input'); i.type = k === 'age' ? 'number' : 'text';
+        if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
+        i.placeholder = ph; i.setAttribute('aria-label', label); f[k] = i; w.append(el('span', 'lb', label), i); b.appendChild(w); return w; };
+      if (!re) { field('name', '① Name', 'e.g. Ashley'); field('age', '② Age (18+)', 'e.g. 24'); }
+      const ww = el('label', 'fld'); ww.append(el('span', 'lb', re ? '① Woman or man' : '③ Woman or man'), who); b.appendChild(ww);
+      field('brief', re ? '② Looks — change what you want' : '④ Looks (hair, face, build, skin, height)', 'e.g. very short, long black hair, elfin face');
+      field('body_notes', re ? '③ Body notes (optional)' : '⑤ Body notes (optional — scars, birthmarks)', 'e.g. scar on left knee');
+      f.brief.dataset.improve = 'character'; f.body_notes.dataset.improve = 'character';
+      if (re) { const br = String(re.brief || '').replace(/^[^:]{1,40}:\s*/, '');
+        const g = (br.match(/^(woman|man)\b,?\s*/i) || [])[1]; if (g) who.value = g.toLowerCase();
+        f.brief.value = br.replace(/^(woman|man)\b,?\s*/i, ''); f.body_notes.value = re.body_notes || ''; }
       const vw = el('label', 'tick'), vc = el('input'); vc.type = 'checkbox'; vc.checked = true; vw.append(vc, el('span', '', '🧍 Make all 4 nude views (untick: front only)')); b.appendChild(vw);
-      b.appendChild(btn('btn pri', '🎨 Make the 4 nude views', null, () => {
+      /* 👁 the live card — every choice above, as it will be used */
+      const live = el('div', 'live'); live.setAttribute('aria-live', 'polite'); b.appendChild(live);
+      const row = (k, v, cls) => { const r = el('div', 'row' + (cls ? ' ' + cls : '')); r.append(el('span', 'k', k), el('span', 'v', v)); live.appendChild(r); };
+      const draw = () => { live.innerHTML = ''; live.appendChild(el('b', '', '👁 What will be made'));
+        const name = re ? re.name : (f.name.value.trim() || '—'), age = re ? re.age : parseInt(f.age.value, 10);
+        row('🧍 Who', `${name} · ${age ? age : '—'} · ${who.value ? (who.value === 'woman' ? 'Woman' : 'Man') : 'from the looks'}`);
+        if (!re && f.age.value && !(age >= 18)) row('🔞', 'Age must be 18 or over', 'warn');
+        const parts = [f.brief.value, f.body_notes.value].join(', ').split(/[,;.]\s*/).map(x => x.trim()).filter(Boolean);
+        const later = parts.filter(x => ADDON_RX.test(x)), keep = parts.filter(x => !ADDON_RX.test(x));
+        row('📝 Looks', keep.join(', ') || '—');
+        if (later.length) row('⏸ Later', later.join(' · ') + ' — left out now, add in a make or project', 'warn');
+        row('🖼 Pictures', vc.checked ? '4 views: front → right, back, left · grey background' : 'Front view only · grey background');
+        row('📂 Saves as', re ? `v${(re.version || 1) + 1} of ${re.name} (v${re.version || 1} kept)` : '📝 Draft — ✅ Save adds it to the library'); };
+      [who, vc, ...Object.values(f)].forEach(x => { x.addEventListener('input', draw); x.addEventListener('change', draw); }); draw();
+      b.appendChild(btn('btn pri', re ? '🔁 Remake the views' : '🎨 Make the 4 nude views', null, () => {
+        const brief = [who.value, f.brief.value.trim()].filter(Boolean).join(', ');
+        if (re) return runAction({ tool: 'character_make', args: { remake_of: re.id, brief, body_notes: f.body_notes.value.trim(), views: vc.checked }, label: '🔁 Remake ' + re.name });
         const age = parseInt(f.age.value, 10);
         if (!f.name.value.trim() || !(age >= 18)) return oops(new Error('🔞 A name and an age of 18 or over.'));
-        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: [who.value, f.brief.value.trim()].filter(Boolean).join(', '), body_notes: f.body_notes.value.trim(), views: vc.checked }, label: '🧍 Make ' + f.name.value.trim() });
+        runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief, body_notes: f.body_notes.value.trim(), views: vc.checked }, label: '🧍 Make ' + f.name.value.trim() });
       }));
-      f.name.focus();
+      (re ? f.brief : f.name).focus();
     });
   }
+
 
   /* 📱 2026-12-08 Argus: the soft keyboard doesn't shrink a fixed panel, so the New character form's 🎨 button sat behind it
      and #sidebody had nothing to scroll. Fit the side panel to the visible part of the screen while the keyboard is up. */
