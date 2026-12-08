@@ -102,9 +102,13 @@
     wrap.appendChild(btn);
   }
   function scan(root) { (root || document).querySelectorAll('[data-improve]').forEach(attach); }
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
-    if (n.nodeType !== 1) return; if (n.matches && n.matches('[data-improve]')) attach(n); else if (n.querySelectorAll) scan(n);
-  }))).observe(document.documentElement, { childList: true, subtree: true });
+  /* attributes too: the Desk sets data-improve on its existing main box after load (boxKind) — 2026-12-08 Argus */
+  new MutationObserver(ms => ms.forEach(m => {
+    if (m.type === 'attributes') { if (m.target.matches && m.target.matches('[data-improve]')) attach(m.target); return; }
+    m.addedNodes.forEach(n => {
+      if (n.nodeType !== 1) return; if (n.matches && n.matches('[data-improve]')) attach(n); else if (n.querySelectorAll) scan(n);
+    });
+  })).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-improve'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => scan()); else scan();
   window.Improve = { attach, scan };
 })();
