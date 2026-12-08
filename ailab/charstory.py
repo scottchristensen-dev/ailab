@@ -30,13 +30,13 @@ BIBLE_SYS = ("You write the story bible for Scott's project with his own invente
              "rating given. Short plain lines, no markdown.")
 BEATS_SYS = ("You plan {form} told in beats (shots). Reply with JSON only: {{\"outline\": str, \"shots\": [{{\"who\": [names], "
              "\"where\": str, \"action\": str, \"camera\": str, \"when\": str, \"mood\": str, \"props\": [str], \"seconds\": int, "
-             "\"line\": str}}]}}. Exactly {n} beats. One clear action per beat, shown not told. camera = framing + move. "
+             "\"line\": str}}]}}. Exactly {n} beats. One clear action per beat, shown not told — action is one full sentence of what the body does from start to end (e.g. "she raises both arms overhead, rises onto her toes, then lets her arms fall back to her sides"), never a single word. camera = framing + move. "
              "when = time + light for that beat. mood = ONE word from this list that fits the beat: {moods} (the project's "
              "overall mood is \"{mood}\" — beats may differ from it as the story turns). props exactly as the bible names them. "
              "line = one short spoken sentence or \"\". {extra} Never put text, signs or writing in a beat. Stay true to the bible.")
 FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats: ONE place for every beat (same where, same "
                  "camera: fixed, full body head to toe, plain uncluttered backdrop), small idle actions that a person on a "
-                 "desktop could watch for minutes (stretch, look around, wave, sway, sit back), and the last beat ends in "
+                 "desktop could watch for minutes, and the last beat ends in "
                  "the same pose the first beat starts from so it loops", 4),
         "game": ("a game character's animation set told in {n} beats (idle, move, act, react — one per beat): ONE place, "
                  "fixed camera, full body head to toe on a plain backdrop, each beat a short repeatable motion", 4),
