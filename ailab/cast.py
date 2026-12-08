@@ -48,8 +48,9 @@ NAMES_BY = {"woman": ["Mara", "Tess", "Ines", "Lena", "Suki", "Nell", "Vera", "R
 PICTURE_WORDS = ("full body, standing, facing the camera, arms relaxed, plain light-grey background, even soft light, "
                  "realistic photo")
 # 2026-12-07 nude 4-view M2 (Scott): new characters are made nude, adult and invented; front view first, grey backdrop
-NUDE_PICTURE_WORDS = ("an invented adult, nude, no clothing, full body head to feet, standing, front view facing the camera, "
-                      "arms relaxed, plain light-grey background, even soft light, realistic photo")
+NUDE_PICTURE_WORDS = ("an invented adult, nude, no clothing, full body head to feet, straight-on front view: body and face "
+                      "square to the camera, standing straight, feet apart, arms down at the sides, neutral reference pose, "
+                      "not posing, plain light-grey background, even soft light, realistic photo")
 APART_PTS = [
     {"q": "Are these clearly two different people, with different hair colour, different body build and different clothes?",
      "want": True, "what": "two clearly different people", "kind": "apart"},
