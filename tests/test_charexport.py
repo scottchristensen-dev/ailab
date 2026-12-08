@@ -193,6 +193,17 @@ class Exports(unittest.TestCase):
         self.assertEqual(CE.speaker_of({"k": 1, "who": ["Ash", "Cyn"]}, names), "Cyn")
         self.assertEqual(CE.speaker_of({"k": 3, "who": []}, names), "")
 
+    def test_voice_picks_card_then_gender_then_distinct(self):
+        voices = ["am_adam", "af_heart", "af_bella", "bm_george"]
+        cards = [{"name": "Cyn", "brief": "short black woman with long hair"}, {"name": "Ash", "brief": "tall woman, freckles", "voice": "af_bella"},
+                 {"name": "Ben", "brief": "a bearded man"}]
+        got = CE.pick_voices(cards, voices)
+        self.assertEqual(got["Ash"], "af_bella")                     # the card's own pick wins
+        self.assertEqual(got["Cyn"], "af_heart")                     # a woman gets a female voice, not the first in the list
+        self.assertEqual(got["Ben"], "am_adam")
+        self.assertEqual(CE.voice_label("af_heart"), "🇺🇸 ♀ Heart")
+        self.assertEqual(CE.voice_label("bm_george"), "🇬🇧 ♂ George")
+
     def test_bad_export_names_refused(self):
         p = _clipped()
         for bad in ("../project.json", "x/../../a", "", ".hidden"):
@@ -220,6 +231,13 @@ class Routes(Srv):
     def tearDown(self):
         os.environ.pop("HERMES_ROOT", None)
         super().tearDown()
+
+    def test_voice_try_and_voices_in_view(self):
+        p = _clipped("adult", "desk")
+        _, d, _ = self.req("/api/charproj", {"op": "voice_try", "voice": "af_heart", "text": "Hi"})
+        self.assertTrue(d["ok"] and d["b64"])
+        _, d, _ = self.req("/api/charproj?id=" + p["id"])
+        self.assertIn("voices", d)
 
     def test_export_job_and_file_route(self):
         p = _clipped("adult", "desk")

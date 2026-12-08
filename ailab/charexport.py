@@ -404,14 +404,23 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
     with tempfile.TemporaryDirectory() as d:
         D = Path(d)
         if voice != "off":
-            voices, names = [], [c["name"] for c in p.get("cast", [])]
+            voices, names, picks = [], [c["name"] for c in p.get("cast", [])], {}
             if voice == "each" and mcp is not None:
                 try:
                     voices = [v if isinstance(v, str) else v.get("id", "") for v in mcp.call("narrate_status", {}).get("voices") or []]
+                    cards = []
+                    for c in p.get("cast", []):
+                        try:
+                            cards.append({**mcp.call("cast_get", {"id": c["id"]}), "name": c["name"]})
+                        except Exception:                         # noqa: BLE001
+                            cards.append({"name": c["name"], "brief": c.get("brief", "")})
+                    picks = pick_voices(cards, voices)
                 except Exception:                                 # noqa: BLE001
                     voices = []
                 if not voices:
                     notes.append("🗣 No voice list from Hermes — one narrator instead.")
+                else:
+                    notes.append("🗣 " + " · ".join(f"{n}: {voice_label(v)}" for n, v in picks.items()))
             for s in beats:
                 line = (s.get("line") or "").strip()
                 if not line:
@@ -421,8 +430,8 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
                     break
                 args = {"text": line[:400]}
                 sp = speaker_of(s, names)
-                if voice == "each" and voices and sp:
-                    args["voice"] = voices[names.index(sp) % len(voices)]
+                if voice == "each" and picks.get(sp):
+                    args["voice"] = picks[sp]
                 note(f"🎙 Voice for beat {s['k'] + 1}…")
                 try:
                     r = mcp.call("narrate", args)
@@ -463,6 +472,48 @@ def video(p: dict, mcp, voice: str, music: str, note) -> dict:
     rec = {"file": target.name, "at": time.time(), "seconds": round(_dur(target), 1), "shape": shape, "voice": voice,
            "music": music if song else "", "lines": len(wavs), "notes": notes, "handed": {}}
     return _store(p, "video", rec)
+
+
+ACCENT = {"a": "🇺🇸", "b": "🇬🇧", "e": "🇪🇸", "f": "🇫🇷", "h": "🇮🇳", "i": "🇮🇹", "j": "🇯🇵", "p": "🇧🇷", "z": "🇨🇳"}
+FEM_RX = r"\b(woman|women|female|girl|lady|she|her)\b"
+MASC_RX = r"\b(man|men|male|guy|boy|he|him)\b"
+
+
+def voice_label(v: str) -> str:
+    """af_heart → '🇺🇸 ♀ Heart' (Kokoro ids: accent letter + f/m + name)."""
+    m = re.fullmatch(r"([a-z])([fm])_([a-z0-9]+)", v or "")
+    if not m:
+        return v
+    return f"{ACCENT.get(m.group(1), '🌐')} {'♀' if m.group(2) == 'f' else '♂'} {m.group(3).title()}"
+
+
+def gender_of(card: dict) -> str:
+    t = " ".join(str(card.get(k) or "") for k in ("brief", "body_notes", "traits")).lower()
+    if re.search(FEM_RX, t):
+        return "f"
+    if re.search(MASC_RX, t):
+        return "m"
+    return ""
+
+
+def pick_voices(cards: list[dict], voices: list[str]) -> dict[str, str]:
+    """name → narrator voice. The card's own 🗣 voice first; else one by the brief (a woman gets a female voice), each
+    character a different one (12-08 live: list order gave Cynthia a ~145 Hz voice)."""
+    out, used = {}, set()
+    for c in cards:
+        v = c.get("voice")
+        if v and (not voices or v in voices):
+            out[c["name"]] = v
+            used.add(v)
+    for c in cards:
+        if c["name"] in out:
+            continue
+        g = gender_of(c)
+        pool = [v for v in voices if v not in used and (not g or re.fullmatch(rf"[a-z]{g}_.+", v))] or [v for v in voices if v not in used] or voices
+        if pool:
+            out[c["name"]] = pool[0]
+            used.add(pool[0])
+    return out
 
 
 def speaker_of(s: dict, names: list[str]) -> str:

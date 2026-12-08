@@ -729,9 +729,15 @@ class App:
         v.update(CE.view(p))
         if p.get("_estimate"):
             v["estimate"] = p["_estimate"]
+        if getattr(self, "_voices", None) is None:              # 🗣 Kokoro voice list, asked once per Lab run
+            try:
+                self._voices = [x if isinstance(x, str) else x.get("id", "") for x in m.call("narrate_status", {}).get("voices") or []]
+            except Exception:                                  # noqa: BLE001
+                self._voices = []
+        v["voices"] = [{"id": x, "label": CE.voice_label(x)} for x in sorted(self._voices, key=lambda x: (x[1:2] != "f", x))]
         try:
             lst = m.call("cast_list", {})
-            v["library"] = [{k: c.get(k) for k in ("id", "name", "version", "anchor_path", "privacy")} for c in lst.get("characters", [])]
+            v["library"] = [{k: c.get(k) for k in ("id", "name", "version", "anchor_path", "privacy", "voice", "brief")} for c in lst.get("characters", [])]
         except Exception:                                      # noqa: BLE001
             v["library"] = []
         return v
@@ -755,7 +761,14 @@ class App:
                 for c in p["cast"]:
                     self._cast_mcp().call("cast_pin", {"id": c["id"], "project": p["id"]})
                 return {"ok": True, **self._cp_view(p)}
+            if op == "voice_try":                                # 🗣 ▶ hear a voice before picking it ($0, local Kokoro)
+                r = self._cast_mcp().call("narrate", {"text": str(b.get("text") or "Hi, this is my voice.")[:160],
+                                                      "voice": str(b.get("voice") or "")[:40]})
+                return {"ok": True, "b64": r.get("b64", ""), "voice": r.get("voice", "")}
             p = CP.load(str(b.get("id") or ""))
+            if op == "voice":                                    # 🗣 a character's voice, on the Hermes card (every project)
+                self._cast_mcp().call("cast_set", {"id": str(b.get("cid") or ""), "voice": str(b.get("voice") or "")})
+                return {"ok": True, **self._cp_view(p)}
             if op == "set":
                 p = CP.set_fields(p, b)
             elif op == "cast":
