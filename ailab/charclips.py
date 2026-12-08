@@ -173,7 +173,9 @@ def make(p: dict, mcp, which: list[int] | None, mode: str, wardrobe: dict | None
     out.mkdir(parents=True, exist_ok=True)
     model = (est["ai"] or {}).get("model", "") if mode == "ai" else ""
     local = model.startswith("local/")
-    need = kairos.NEED_LOCAL_VIDEO if local else kairos.NEED_CLOUD_VIDEO if mode == "ai" else kairos.NEED_FFMPEG
+    # 2026-12-08 live: the batch slot booked 5 GB VRAM and Hermes's own video_make (CardSlot → Kairos "wan") queued behind it.
+    # Hermes books the card per clip, so the Lab's batch slot is only a marker (RAM + threads, no VRAM).
+    need = kairos.NEED_BATCH_MARK if local else kairos.NEED_CLOUD_VIDEO if mode == "ai" else kairos.NEED_FFMPEG
     made, usd = 0, 0.0
     with kairos.slot("charproj-clips", f"🎞 {p['title']} — {len(beats)} clips", need, note, lane=3) as ks:
         if ks["kairos"]:

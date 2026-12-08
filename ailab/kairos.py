@@ -16,6 +16,7 @@ from pathlib import Path
 HEARTBEAT_S = 30
 CLAIM_POLL_S = 10
 NEED_LOCAL_VIDEO = {"vram_gb": 5, "ram_gb": 6, "threads": 4}      # gandalf's 6 GB card: a local clip is the heavy slot
+NEED_BATCH_MARK = {"ram_gb": 1, "threads": 1}                  # a batch of local clips: Hermes books the card per clip itself
 NEED_CLOUD_VIDEO = {"net": 1, "ram_gb": 1, "threads": 1}
 NEED_FFMPEG = {"ram_gb": 1, "threads": 2}
 
