@@ -278,5 +278,13 @@ class Routes(Srv):
         self.assertIn(d3.get("code"), ("blocked", "bad_args"))
 
 
+
+class BatchSlot(unittest.TestCase):
+    def test_local_batch_slot_books_no_vram(self):
+        self.assertNotIn("vram_gb", kairos.NEED_BATCH_MARK)              # Hermes's CardSlot books the card per clip
+        src = (Path(CC.__file__)).read_text(encoding="utf-8")
+        self.assertIn("NEED_BATCH_MARK if local", src)
+
+
 if __name__ == "__main__":
     unittest.main()
