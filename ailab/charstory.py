@@ -126,6 +126,7 @@ def plan(p: dict, writer, wardrobe: dict | None = None, replan: bool = False) ->
         for s in beats:                                          # (live 12-08: "home office" drew desks, lamps and a stranger)
             s["where"] = ONE_PLACE_WHERE
             s["camera"] = ONE_PLACE_CAMERA
+            s["props"] = []                                      # live 12-08: bible props floated in her hands (laptop, mug)
     st.update({"outline": str(d.get("outline") or "").strip()[:2000], "beats": beats, "form": t, "writer": who,
                "usd": round(float(st.get("usd") or 0) + usd, 4), "planned": time.time()})
     p["stage"] = "story"
@@ -204,6 +205,8 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
                     f"({', '.join(w.split(' (')[0] for w in who)}) — nobody else")
         if bare_beat(p, s):
             from . import cast as CA                              # noqa: PLC0415
+            if p.get("rating") == "adult":                       # live 12-08: FLUX.2 Klein ignores the negative and adds briefs
+                bits.append("nude, no clothing, no underwear")
             bits.append(CA.CLEAN_SKIN_WORDS)
     if s.get("where"):
         bits.append("Where: " + s["where"])

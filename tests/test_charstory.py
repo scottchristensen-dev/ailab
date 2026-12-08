@@ -224,10 +224,15 @@ class OnePlace(unittest.TestCase):
         w = CS.beat_prompt(p, s)
         self.assertIn("Exactly one person in the picture", w)
         self.assertIn("no tan lines", w)
+        self.assertIn("no underwear", w)
+        self.assertEqual(s["props"], [])
         self.assertTrue(CS.bare_beat(p, s))
         p = CP.look_set(p, p["cast"][0]["id"], {"add_ons": {"tattoos": ["rose @ left shoulder"]}})
         self.assertFalse(CS.bare_beat(p, s))
         self.assertNotIn("no tan lines", CS.beat_prompt(p, s))
+        p = CP.set_fields(p, {"rating": "all"})
+        p = CP.look_set(p, p["cast"][0]["id"], {"add_ons": {"tattoos": []}})
+        self.assertNotIn("nude", CS.beat_prompt(p, s))                         # 🟢 never says nude
 
     def test_board_retries_once_when_the_card_is_full(self):
         from ailab import makers_chat as MK
