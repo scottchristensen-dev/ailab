@@ -93,7 +93,8 @@
   .bible b { display: inline-block; min-width: 72px; }
   .job { background: var(--calm); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
   .crewq { border-top: 1px solid var(--line); padding: 8px 0; }
-  .crewq .q { font-weight: 600; }
+  .crewq .q, .est .q { font-weight: 600; margin-top: 8px; }
+  .est a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; margin-top: 6px; }
   .beat video { width: 100%; max-height: 320px; border-radius: 10px; background: var(--calm); display: block; margin: 6px 0; }
   .est { border: 1px solid var(--accent); border-radius: 12px; padding: 10px; margin: 8px 0; background: var(--panel2); }
   .est .opt { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; margin-top: 6px; }
@@ -230,8 +231,8 @@
     /* notes + next */
     const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
     s7.appendChild(ta); left.appendChild(s7);
-    const nx = el('div', 'acts'); const nb = btn('btn pri', '📦 Next: Exports', 'M5 — desk buddy loop · game pack · video with audio → Quick Cut → Publishing'); nb.disabled = true; nx.appendChild(nb);
-    nx.appendChild(el('span', 'note', Object.keys(d.clips || {}).length ? 'Exports are the next build (M5).' : 'Clips come before exports.')); left.appendChild(nx);
+    /* ⑪ 📦 exports (M5) */
+    left.appendChild(exportsSection(d));
     /* 📋 right now */
     right.appendChild(nowPanel(d));
   }
@@ -357,6 +358,57 @@
     }
     return s10;
   }
+  let HB = null;                                  /* Hermes address: Settings hermes_url, else this host on :8780 */
+  async function hermesBase() { if (HB !== null) return HB; try { const s = await (await fetch('/api/state')).json(); HB = String((s && s.hermes_url) || '').replace(/\/+$/, ''); } catch (e) { HB = ''; } if (!HB) HB = location.protocol + '//' + location.hostname + ':8780'; return HB; }
+  function hlink(path, txt, title) { const a = el('a', 'btn', txt); a.target = '_blank'; a.rel = 'noopener'; if (title) a.title = title; a.href = '#'; hermesBase().then(b => { a.href = b + path; }); return a; }
+  function twoTap(cls, txt, title, go) { let armed = 0; const b = btn(cls, txt, title, () => { if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = txt; }, 4000); b.textContent = 'Tap again to send'; return; } clearTimeout(armed); armed = 0; go(); }); return b; }
+  function exportsSection(d) {
+    const o = d.export_options || {}, ex = d.exports || {}, st = d.story || {}, j = st.job, busy = j && j.state === 'running';
+    const made = Object.keys(ex).filter(k => !ex[k].gone).length;
+    const s11 = section(11, '📦 Exports', made ? `${made} of 3 made` : (o.beats ? `${o.beats} clips ready` : 'needs clips'));
+    s11.appendChild(el('div', 'note', 'Each export is a file in the project folder first, then handed to the Hermes place it belongs. The rating decides what may be published.'));
+    if (j && j.kind === 'export' && j.state === 'running') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ Exporting…')); (j.steps || []).slice(-3).forEach(x => jb.appendChild(el('div', 'note', x.t))); s11.appendChild(jb); }
+    if (j && j.kind === 'export' && j.state === 'failed') s11.appendChild(el('div', 'err', j.error || 'Export failed'));
+    if (!o.beats) { s11.appendChild(el('div', 'note', (o.desk && o.desk.why) || 'Make the clips first (⑩).')); return s11; }
+    if ((o.missing || []).length) s11.appendChild(el('div', 'note', `Left out: beat${o.missing.length === 1 ? '' : 's'} ${o.missing.map(k => k + 1).join(', ')} — no fresh clip.`));
+    const card = (kind, opt, extra) => { const r = ex[kind]; const box = el('div', 'est'); const h = el('div', ''); h.append(el('b', '', (d.export_kinds || {})[kind] || kind)); if (r && !r.gone) h.append(el('span', 'badge', r.stale ? '⚠️ clips changed since' : '✅ made')); box.appendChild(h);
+      box.appendChild(el('div', 'note', opt.words)); if (extra) extra(box);
+      const go = btn('btn pri', (r && !r.gone ? '🔁 Make again' : '▶ Make it'), 'Runs on gandalf — $0 except narration', () => post({ op: 'story', do: 'export', kind, ...(box._args ? box._args() : {}) })); go.disabled = !!busy || !opt.ok; const a = el('div', 'acts'); a.appendChild(go); box.appendChild(a);
+      if (r && !r.gone) (r.notes || []).forEach(n => box.appendChild(el('div', 'note', n)));
+      return [box, r && !r.gone ? r : null, a]; };
+    /* 🎭 desk */
+    { const [box, r, a] = card('desk', o.desk);
+      if (r) { const v = el('video'); v.src = r.url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.controls = true; v.style.width = '100%'; v.style.maxWidth = '320px'; v.style.borderRadius = '10px'; box.insertBefore(v, a);
+        const hb = (r.handed || {}).buddy || {}; box.appendChild(hb.ok ? hlink('/eidolon?buddy=' + encodeURIComponent(hb.id), '🎭 Open in Desk buddy', 'Cut it out (see-through) and put it on the desk') : el('div', 'note', '🎭 ' + (hb.why || 'Not handed to Desk buddy'))); }
+      s11.appendChild(box); }
+    /* 🎮 game */
+    { const [box, r, a] = card('game', o.game, b => b.appendChild(el('div', 'note', 'Animations: ' + (o.game.anims || []).join(' · '))));
+      if (r) { if (r.sheet_url) { const i = el('img'); i.src = r.sheet_url; i.alt = 'Sprite sheet'; i.style.width = '100%'; i.style.background = 'repeating-conic-gradient(#8884 0 25%, #0000 0 50%) 0 0/16px 16px'; i.style.borderRadius = '8px'; box.insertBefore(i, a); }
+        const dl = el('a', 'btn', '⬇ Download the Godot pack (.zip)'); dl.href = r.url; dl.setAttribute('download', r.file); box.appendChild(dl);
+        box.appendChild(el('div', 'note', (r.see_through ? 'See-through sprites' : 'Backdrop kept') + ` · ${r.frames} frames × ${(r.anims || []).length} animations · ${r.cell} px cells`)); }
+      s11.appendChild(box); }
+    /* 🎬 video */
+    { let voice = (ex.video && ex.video.voice) || 'off', music = (ex.video && ex.video.music) || '';
+      const [box, r, a] = card('video', o.video, b => {
+        const vh = el('div', 'q', '🎙 Voice'); b.appendChild(vh); const vc = el('div', 'chips');
+        Object.entries(o.voices || {}).forEach(([k, lab]) => { const c = btn('chip', lab, null, () => { voice = k; [...vc.children].forEach(x => x.setAttribute('aria-pressed', x === c)); }); c.setAttribute('aria-pressed', k === voice); vc.appendChild(c); });
+        b.appendChild(vc); b.appendChild(el('div', 'note', o.video.lines ? `${o.video.lines} beat${o.video.lines === 1 ? ' has a' : 's have'} a spoken line (📄 on the beat card).` : 'No beat has a spoken line yet — voice stays quiet until one does.'));
+        b.appendChild(el('div', 'q', '🎵 Music under it')); const sel = el('select'); const n0 = el('option', '', 'No music'); n0.value = ''; sel.appendChild(n0);
+        (o.music || []).forEach(m => { const op = el('option', '', m.title + (m.s ? ` (${Math.floor(m.s / 60)}:${String(m.s % 60).padStart(2, '0')})` : '')); op.value = m.id; if (m.id === music) op.selected = true; sel.appendChild(op); });
+        sel.onchange = () => { music = sel.value; }; b.appendChild(sel); if (!(o.music || []).length) b.appendChild(el('div', 'note', 'No songs found in Hermes ▸ Songs & videos.'));
+        b.appendChild(el('div', 'note', o.sfx)); b._args = () => ({ voice, music }); });
+      if (r) { const v = el('video'); v.src = r.url; v.controls = true; v.playsInline = true; v.style.width = '100%'; v.style.maxHeight = '60vh'; v.style.borderRadius = '10px'; box.insertBefore(v, a);
+        box.appendChild(el('div', 'note', `${r.seconds} s · ${r.shape} · ${(o.voices || {})[r.voice] || ''}` + (r.music ? ' · 🎵 song' : '')));
+        const h = r.handed || {}, acts = el('div', 'acts');
+        if (h.quickcut && h.quickcut.ok) acts.appendChild(hlink(h.quickcut.link, '✂️ Open in Quick Cut', 'In Songs & videos' + (h.quickcut.private ? ' (🔒 private)' : '')));
+        else { const q = twoTap('btn', '✂️ Send to Quick Cut', 'Copies the film into Hermes ▸ Songs & videos' + (d.rating !== 'all' ? ' as 🔒 private' : ''), () => post({ op: 'story', do: 'quickcut' })); q.disabled = !!busy; acts.appendChild(q); }
+        if (h.publishing && h.publishing.ok) acts.appendChild(hlink(h.publishing.link, '📣 Open Publishing', 'In the Publishing library'));
+        else { const pb = twoTap('btn', '📣 Send to Publishing', o.publish.ok ? 'Into the Publishing library (you still schedule it there)' : o.publish.why, () => post({ op: 'story', do: 'publish' })); pb.disabled = !o.publish.ok || !!busy; acts.appendChild(pb); }
+        box.appendChild(acts);
+        if (!o.publish.ok) box.appendChild(el('div', 'note', '🔞 ' + o.publish.why)); else if (o.publish.age_gate) box.appendChild(el('div', 'note', '🟡 Mature: turn on the age gate when you schedule it.')); }
+      s11.appendChild(box); }
+    return s11;
+  }
   function crewSection(d) {
     const crew = d.crew || { crew: [], questions: [] }, pairs = (d.story && d.story.scene) || [];
     const s9 = section(9, '🎬 Crew interview — set the scene', pairs.length ? pairs.length + ' answered' : 'nothing yet');
@@ -389,6 +441,7 @@
     body.appendChild(el('div', 'says', d.rules.says));
     const stb = (d.story && d.story.beats) || []; const boarded = stb.filter(b => b.board && b.board.file && !b.board.stale).length;
     const clipsN = Object.values(d.clips || {}).filter(c => c.file && !c.stale).length; if (clipsN) row('Clips', clipsN + ' made');
+    const exK = Object.entries(d.exports || {}).filter(([k, r]) => !r.gone).map(([k]) => ({ desk: '🎭', game: '🎮', video: '🎬' })[k]); if (exK.length) row('Exports', exK.join(' ') + ' made');
     row('Story', stb.length ? `${stb.length} beats · ${boarded} boarded` + ((d.story.scene || []).length ? ` · scene ${(d.story.scene || []).length}` : '') : 'not planned', !stb.length);
     const lk = el('div', 'row'); lk.append(el('div', 'k', 'Looks')); const v = el('div', 'v'); d.cast.forEach(c => v.appendChild(el('div', 'note', (d.continuity[c.id] || '')))); lk.appendChild(v); body.appendChild(lk);
     const fo = el('div', 'row'); fo.append(el('div', 'k', 'Files'), el('div', 'v note', '~/hermes-data/ailab/character-projects/' + d.id)); body.appendChild(fo);
