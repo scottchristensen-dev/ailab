@@ -48,6 +48,7 @@ FORM = {"desk": ("a seamless looping clip of an on-screen companion character (a
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
 ONE_PLACE = ("desk", "game")
 ONE_PLACE_SECONDS = 5
+EMPTY_BG = "The place is empty apart from them: no passers-by, no other people anywhere in the background, not even far away"
 NUDE_FIRST = "Fully nude adult, bare lower body, no underwear, no briefs, no panties, no clothing at all"
 ONE_PLACE_CAMERA = "fixed camera, full body head to toe with space above the head and below the feet, centred"
 ONE_PLACE_WHERE = "plain evenly lit light-grey studio backdrop, empty floor, nothing else in the picture"
@@ -217,6 +218,7 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
         n = len(who)
         bits.append(f"Exactly {'one person' if n == 1 else f'{n} people'} in the picture "
                     f"({', '.join(w.split(' (')[0] for w in who)}) — nobody else")
+        bits.append(EMPTY_BG)                                    # 12-08 Coffee run: street/park beats filled with passers-by
         if bare_beat(p, s):
             from . import cast as CA                              # noqa: PLC0415
             if p.get("rating") == "adult":                       # live 12-08: Klein ignores the negative and adds briefs — said
@@ -226,8 +228,8 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
         bits.append("Where: " + s["where"])
     if s.get("when") or bib.get("when"):
         bits.append("When: " + (s.get("when") or bib.get("when")))
-    if s.get("props"):
-        bits.append("Props: " + ", ".join(s["props"]))
+    if s.get("props"):                                           # 12-08: "frisbee" drew two — each prop exactly once
+        bits.append("Props: " + ", ".join("exactly one " + re.sub(r"^(a|an|the|one)\s+", "", str(x).strip(), flags=re.I) for x in s["props"]))
     if s.get("camera"):
         bits.append("Camera: " + s["camera"])
     if s.get("mood"):

@@ -94,7 +94,7 @@ class Plan(unittest.TestCase):
         p = CS.crew_set(p, [["setting", "a quiet beach"], ["lens", "85mm"], ["subject", "ignored"], ["bogus", "x"], ["time", ""]])
         self.assertEqual([x[0] for x in p["story"]["scene"]], ["setting", "lens"])
         words = CS.beat_prompt(p, p["story"]["beats"][0], {})
-        for part in ("Ashley drags a red cooler", "Ashley (tall, red hair; Ashley (v2)", "Mood: playful", "Props: a red cooler", "Camera: wide"):
+        for part in ("Ashley drags a red cooler", "Ashley (tall, red hair; Ashley (v2)", "Mood: playful", "Props: exactly one red cooler", "Camera: wide"):
             self.assertIn(part, words)
         self.assertIn("beach", words.lower())
         self.assertLessEqual(len(words), 1500)
@@ -226,6 +226,9 @@ class OnePlace(unittest.TestCase):
         s["who"] = [p["cast"][0]["name"]]
         w = CS.beat_prompt(p, s)
         self.assertIn("Exactly one person in the picture", w)
+        self.assertIn(CS.EMPTY_BG, w)
+        s2 = dict(s, props=["frisbee"])
+        self.assertIn("exactly one frisbee", CS.beat_prompt(p, s2))
         self.assertIn("no tan lines", w)
         self.assertTrue(w.startswith(CS.NUDE_FIRST))
         self.assertEqual(s["props"], [])
