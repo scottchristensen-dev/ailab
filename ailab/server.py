@@ -723,6 +723,10 @@ class App:
         v["wardrobe"] = [{k: w.get(k) for k in ("id", "name", "kind", "words")} for w in items]
         from . import charstory as CS                        # 📖 M3
         v.update(CS.view(p))
+        from . import charclips as CC                        # 🎞 M4
+        v.update(CC.view(p))
+        if p.get("_estimate"):
+            v["estimate"] = p["_estimate"]
         try:
             lst = m.call("cast_list", {})
             v["library"] = [{k: c.get(k) for k in ("id", "name", "version", "anchor_path", "privacy")} for c in lst.get("characters", [])]
@@ -818,7 +822,27 @@ class App:
             which = [int(x) for x in b.get("which") or [] if str(x).lstrip("-").isdigit()]
             CS.start(p["id"], "board", lambda note: CS.board(CP.load(p["id"]), mcp, which, wardrobe, note))
             return CP.load(p["id"])
-        raise CP.ProjError("bad_args", "❓", "story do must be plan, replan, beat, crew or board.")
+        from . import charclips as CC                            # 🎞 M4
+        which = [int(x) for x in b.get("which") or [] if str(x).lstrip("-").isdigit()]
+        if do == "motion":
+            return CC.motion_set(p, int(b.get("k") or 0), str(b.get("motion") or ""), str(b.get("moment") or ""), b.get("feel"))
+        if do == "clips_estimate":
+            p["_estimate"] = CC.estimate(p, self._cast_mcp(), which)      # not saved — rides on this answer only
+            return p
+        if do == "clips":
+            mcp = self._cast_mcp()
+            mode = str(b.get("mode") or "ai")
+            if mode not in CC.MODES:
+                raise CP.ProjError("bad_args", "❓", "mode must be ai or free.")
+            est = CC.estimate(p, mcp, which)
+            if not est["beats"]:
+                raise CP.ProjError("not_ready", "🎞", "No boarded beat is waiting for a clip — make the storyboard pictures first.")
+            if mode == "ai" and not (est["ai"] and est["ai"].get("ok")):
+                raise CP.ProjError("blocked", "🎞", (est["ai"] or {}).get("why") or "AI motion isn't available right now — 🆓 pan-and-zoom still is.")
+            wardrobe = {w["id"]: w for w in mcp.call("wardrobe_list", {}).get("items", [])}
+            CS.start(p["id"], "clips", lambda note: CC.make(CP.load(p["id"]), mcp, which, mode, wardrobe, note))
+            return CP.load(p["id"])
+        raise CP.ProjError("bad_args", "❓", "story do must be plan, replan, beat, crew, board, motion, clips_estimate or clips.")
 
     # ---------- 🎬 R3 video rebuild ----------
     def rebuild_get(self, q: dict) -> tuple[int, dict]:
@@ -2405,6 +2429,30 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "charproj.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/api/charproj":
                 return self._run(app.charproj_get, q)
+            if u.path == "/api/charproj/clip":             # 🎞 a beat's clip (M4) — only inside the project's clips folder
+                from . import charclips as CC
+                try:
+                    f_ = CC.clip_file(str((q.get("id") or [""])[0]), int((q.get("k") or ["0"])[0]))
+                except Exception:                                # noqa: BLE001
+                    f_ = None
+                if not f_:
+                    return self._send(404, b"No clip.", "text/plain; charset=utf-8")
+                data_ = f_.read_bytes()
+                rng_ = self.headers.get("Range", "")
+                m_ = re.fullmatch(r"bytes=(\d*)-(\d*)", rng_ or "")
+                if m_:
+                    a_ = int(m_.group(1) or 0)
+                    z_ = int(m_.group(2) or len(data_) - 1)
+                    z_ = min(z_, len(data_) - 1)
+                    self.send_response(206)
+                    self.send_header("Content-Type", "video/mp4")
+                    self.send_header("Content-Range", f"bytes {a_}-{z_}/{len(data_)}")
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Length", str(z_ - a_ + 1))
+                    self.end_headers()
+                    self.wfile.write(data_[a_:z_ + 1])
+                    return None
+                return self._send(200, data_, "video/mp4")
             if u.path == "/api/charproj/pic":              # 🎞 a storyboard picture — only inside the project's own folder
                 from . import charstory as CS
                 try:
