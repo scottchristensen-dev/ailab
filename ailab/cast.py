@@ -51,6 +51,20 @@ PICTURE_WORDS = ("full body, standing, facing the camera, arms relaxed, plain li
 NUDE_PICTURE_WORDS = ("an invented adult, nude, no clothing, full body head to feet, straight-on front view: body and face "
                       "square to the camera, standing straight, feet apart, arms down at the sides, neutral reference pose, "
                       "not posing, plain light-grey background, even soft light, realistic photo")
+# 2026-12-08 (Scott): first creation = the bare body only. Permanent marks (scars, birthmarks, moles, freckles) are
+# fine; tan lines, tattoos, piercings, underwear, clothing and accessories are optional ADD-ONS for a later make/project.
+CLEAN_SKIN_WORDS = ("bare natural skin with one even all-over skin tone, no tan lines, no tattoos, no piercings, "
+                    "no jewelry, no accessories")
+NUDE_NEGATIVE = ("tan lines, tan marks, bikini tan, swimsuit tan, sunburn lines, pale bikini area, tattoo, tattoos, "
+                 "piercing, piercings, nipple piercing, belly button piercing, earrings, nose ring, jewelry, necklace, "
+                 "bracelet, ring, watch, anklet, underwear, bra, panties, lingerie, thong, bikini, swimsuit, clothing, "
+                 "shoes, socks, stockings, hat, glasses, accessories")
+ADD_ON_RX = r"tan[ -]?lines?|tan marks?|tanned bikini|bikini tan|tattoo\w*|ink(?:ed)?\b|piercings?|pierced|earrings?|" \
+            r"nose ring|jewel\w*|necklace|bracelet|anklet|\bwatch\b|underwear|\bbra\b|panties|lingerie|thong|bikini|" \
+            r"swimsuit|clothing|clothes|outfit|dress(?:ed)?\b|shoes?|socks?|stockings?|\bhat\b|glasses|accessor\w*"
+NUDE_PICTURE_WORDS = NUDE_PICTURE_WORDS + ", " + CLEAN_SKIN_WORDS
+
+
 APART_PTS = [
     {"q": "Are these clearly two different people, with different hair colour, different body build and different clothes?",
      "want": True, "what": "two clearly different people", "kind": "apart"},
