@@ -42,7 +42,8 @@
   function nameFrom(u){ try { var p = decodeURIComponent(new URL(u, location.href).pathname.split('/').pop() || ''); return p.replace(/\.[a-z0-9]{2,5}$/i, ''); } catch (e){ return ''; } }
 
   /* ---------- which elements qualify ---------- */
-  function skipZone(el){ return !!el.closest('[data-no-lightbox],.hlb,.hg-v,.hxv,[contenteditable=""],[contenteditable="true"],[data-hn-overlay],dialog,[aria-modal="true"]'); }
+  function closedFold(el){ var d = el.closest('details:not([open])'); return !!d && !el.closest('summary'); }   // some phone Chromes give hidden fold content a size
+  function skipZone(el){ return closedFold(el) || !!el.closest('[data-no-lightbox],.hlb,.hg-v,.hxv,[contenteditable=""],[contenteditable="true"],[data-hn-overlay],dialog,[aria-modal="true"]'); }
   function interactive(el){
     for (var n = el; n && n !== document.body && n.nodeType === 1; n = n.parentElement){
       if (n.hasAttribute('data-hlb')) return false;
@@ -92,7 +93,7 @@
   /* ---------- the viewer ---------- */
   function open(list, i, opts){
     list = (list || []).filter(function(x){ return x && x.src; }); if (!list.length) return;
-    css(); close(true);
+    css(); close(true, true);
     var root = mk('div', 'hlb'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Picture and video viewer');
     root.tabIndex = -1; root.setAttribute('data-hn-overlay', ''); root.setAttribute('data-hn-close', '#hlb-x');
     var title = mk('div', 'hlb-t'), pos = mk('div', 'hlb-pos');
@@ -103,7 +104,8 @@
     var prev = mk('button', 'hlb-nav l', '‹'), next = mk('button', 'hlb-nav r', '›');
     prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous'); next.setAttribute('aria-label', 'Next');
     root.appendChild(top); root.appendChild(stage);
-    V = {root: root, list: list, i: 0, back: document.activeElement, media: null, opts: opts || {}};
+    V = {root: root, list: list, i: 0, back: document.activeElement, media: null, opts: opts || {}, hist: false};
+    try { history.pushState({hlb: 1}, ''); V.hist = true; } catch (e){}   // the phone's Back button closes the viewer, not the page (Argus 2026-12-08)
     function clearMedia(){ var m = V.media; if (m && m.tagName === 'VIDEO'){ try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e){} }
       Array.prototype.slice.call(stage.children).forEach(function(c){ if (c !== prev && c !== next) c.remove(); }); V.media = null; }
     function fail(){ var m = mk('div', 'hlb-msg', '⚠️ This one would not open here — try ⤢ to open it in its own tab.'); stage.insertBefore(m, prev); }
@@ -142,12 +144,14 @@
     document.body.appendChild(root); document.body.classList.add('hlb-lock');
     try { root.focus({preventScroll: true}); } catch (e){ root.focus(); }
     show(i || 0); }
-  function close(quiet){
+  function close(quiet, fromPop){
     if (!V) return; var v = V; V = null;
+    if (v.hist && !fromPop){ try { if (history.state && history.state.hlb) history.back(); } catch (e){} }
     if (v.media && v.media.tagName === 'VIDEO'){ try { v.media.pause(); } catch (e){} }
     v.root.remove(); document.body.classList.remove('hlb-lock');
     if (!quiet && v.back && v.back.focus && v.back.isConnected){ try { v.back.focus({preventScroll: true}); } catch (e){} } }
 
+  window.addEventListener('popstate', function(){ if (V) close(false, true); });
   document.addEventListener('keydown', function(e){
     if (!V) return; var t = e.target && e.target.tagName;
     if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return;
