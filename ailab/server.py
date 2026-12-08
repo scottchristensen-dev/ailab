@@ -665,8 +665,9 @@ class App:
         def go():
             m = self._cast_mcp()
             if not cid:
-                lst = m.call("cast_list", {})
-                return {"ok": True, "characters": [{k: c.get(k) for k in ("id", "name", "brief", "anchor_path", "privacy", "uses")}
+                lst = m.call("cast_list", {"drafts": True})                 # 📝 the Lab shelf shows its drafts too
+                return {"ok": True, "characters": [{k: c.get(k) for k in ("id", "name", "brief", "anchor_path", "privacy", "uses",
+                                                                          "status", "version")}
                                                    for c in lst.get("characters", [])]}
             return {"ok": True, "card": m.call("cast_get", {"id": cid}), **m.call("cast_layers", {"id": cid})}
         return self._mk(go)
@@ -687,6 +688,14 @@ class App:
     def makers_check(self, b: dict) -> tuple[int, dict]:
         return self._mk(lambda: {"ok": True, "entry": self._cast_mcp().call("cast_check", {
             k: b.get(k) for k in ("id", "file", "verdict", "by", "note") if b.get(k) is not None})})
+
+    def makers_state(self, b: dict) -> tuple[int, dict]:
+        """📝 ✅ save · 🗑 discard (drafts) · ↩ restore a version (2026-12-08)."""
+        act = str(b.get("action") or "")
+        if act not in ("save", "discard", "restore"):
+            return 400, {"ok": False, "code": "bad_args", "icon": "❓", "message": "action must be save, discard or restore."}
+        return self._mk(lambda: {"ok": True, **self._cast_mcp().call("cast_state", {
+            k: b.get(k) for k in ("id", "action", "version") if b.get(k) is not None})})
 
     def makers_privacy(self, b: dict) -> tuple[int, dict]:
         return self._mk(lambda: {"ok": True, **self._cast_mcp().call("cast_set", {"id": b.get("id"), "privacy": str(b.get("privacy") or "")})})
@@ -1311,7 +1320,19 @@ class App:
                      "image": ("a picture", "framing, light, setting, mood and fine detail", 110),
                      "text": ("a piece of writing", "voice, length, shape and who it is for", 120),
                      "build": ("software an AI builder will make", "what it does, what is on the screen and how to check it works", 160),
+                     "character": ("a new character's first reference picture", "face shape, eye colour, hair, skin tone, build", 90),
                      "": ("the AI Lab", "the details a model needs to do it well", 140)}
+
+    # ✨ 2026-12-08 (Scott): character kind — bare body first; add-ons come later; adults only
+    CHAR_SYS = ("Scott is creating a new invented adult character. Rewrite his description as a clear, accurate prompt for "
+                "the character's first reference picture. Keep every physical detail he gave: face, hair, eyes, skin tone, "
+                "build, body proportions and permanent marks such as scars, birthmarks, moles or freckles. Fix spelling. Turn "
+                "exact heights and sizes into clear proportion words that keep his meaning. Add only what is missing for a "
+                "consistent character: {adds}. The character is a fully grown adult with clearly adult facial features and "
+                "body. Do NOT add or keep clothing, underwear, tan lines, tattoos, piercings, jewelry or accessories — those "
+                "are added later. Do not describe pose, background or camera. Plain words, one paragraph, at most {words} "
+                "words. Reply with the description only.")
+    TAGS_NOTE = (" The picture model reads Danbooru-style comma tags, not sentences: reply with comma-separated tags only.")
 
     @staticmethod
     def _taste(root) -> dict:
@@ -1364,6 +1385,8 @@ class App:
     def _improve_msgs(self, b: dict, text: str, taste: dict | None = None) -> list[dict]:
         ids = [x for x in (b.get("ctypes") or []) if isinstance(x, str)]
         kind = next((k for k in ("video", "image", "text") if k in ids), "build" if ids else "")
+        if str(b.get("kind") or "") in self.IMPROVE_KINDS:            # ✨ 2026-12-08: the box says what it holds
+            kind = str(b["kind"])
         what, adds, words = self.IMPROVE_KINDS[kind]
         prev, fix = str(b.get("previous") or "").strip()[:4000], str(b.get("fix") or "").strip()[:600]
         user = "His words: " + text
@@ -1385,7 +1408,10 @@ class App:
             user += "\n\nShot recipes he took from videos in this project (framing, camera and light that he liked): " + " || ".join(taste["recipes"])
         if prev:
             user += "\n\nYour last version: " + prev + ("\n\nHe says to fix: " + fix if fix else "\n\nGive a fresh, different take.")
-        return [{"role": "system", "content": self.IMPROVE_SYS.format(what=what, adds=adds, words=words)}, {"role": "user", "content": user}]
+        sys_ = (self.CHAR_SYS if kind == "character" else self.IMPROVE_SYS).format(what=what, adds=adds, words=words)
+        if re.search(r"illustrious|pony|noob|anime", str(b.get("target") or ""), re.I):
+            sys_ += self.TAGS_NOTE
+        return [{"role": "system", "content": sys_}, {"role": "user", "content": user}]
 
     def agent_rephrase(self, b: dict) -> tuple[int, dict]:
         """🪄 Help me say it: rough words → a clear change request Scott can edit before it runs."""
@@ -1413,8 +1439,16 @@ class App:
                 continue
             usd += float(r.usd or 0)
             out = (r.text or "").strip().strip('"').strip()
+            extra = {}
+            if out and improve and b.get("kind") == "character":       # ✨ 2026-12-08: the rules hold whatever the writer said
+                from . import makers_chat as MKC
+                out, gone = MKC.adult_only(out)
+                _, gone_in = MKC.adult_only(text)
+                out, later = MKC.split_add_ons(out)
+                _, later_in = MKC.split_add_ons(text)
+                extra = {"set_aside": list(dict.fromkeys(later_in + later)), "removed": list(dict.fromkeys(gone_in + gone))}
             if out and len(out) <= max_len and not picture.REFUSAL_RX.search(out[:80]):
-                return 200, {"ok": True, "text": out, "usd": round(usd, 6), "writer": f"{prov}/{model}",
+                return 200, {"ok": True, "text": out, "usd": round(usd, 6), "writer": f"{prov}/{model}", **extra,
                              **({"learned": {"kept": len(taste["kept"]), "tossed": len(taste["tossed"])}} if improve else {})}
             why = f"{model} didn't give a usable rewrite"
         return 200, {"ok": False, "code": "no_writer", "icon": "🪄",
@@ -2504,7 +2538,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._run(getattr(app, "bd_" + p.rsplit("/", 1)[1]), b)
             if p == "/api/story/bible":                    # 📖 M3 edit the story bible
                 return self._run(app.story_bible, b)
-            if p in ("/api/makers/run", "/api/makers/wardrobe", "/api/makers/check", "/api/makers/privacy"):   # 🎨 M6
+            if p in ("/api/makers/run", "/api/makers/wardrobe", "/api/makers/check", "/api/makers/privacy",
+                     "/api/makers/state"):                    # 🎨 M6 · 📝 drafts (2026-12-08)
                 return self._run(getattr(app, "makers_" + p.rsplit("/", 1)[1]), b if isinstance(b, dict) else {})
             if p in ("/api/cast/character", "/api/cast/use", "/api/cast/leave"):   # ⭐ 📇 asset library M1
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)

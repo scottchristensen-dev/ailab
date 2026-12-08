@@ -62,12 +62,22 @@ class FakeHermes:
             return {"models": self.vrows}
         if tool == "cast_make":
             if a.get("id"):                                            # add to a card (M2: the 4-view sheet)
-                self.cards[a["id"]]["sheet"] = list(a.get("sheet_b64") or [])
+                if a.get("sheet_b64") is not None:
+                    self.cards[a["id"]]["sheet"] = list(a.get("sheet_b64") or [])
+                if a.get("brief"):
+                    self.cards[a["id"]]["brief"] = a["brief"]
                 return {"id": a["id"], "name": self.cards[a["id"]]["name"]}
             cid = "c-" + a["name"].lower() + "-9z9z9z"
-            self.cards[cid] = {"id": cid, "name": a["name"], "brief": a["brief"], "anchor_path": "", "privacy": ""}
+            self.cards[cid] = {"id": cid, "name": a["name"], "age": a.get("age"), "brief": a["brief"], "anchor_path": "",
+                               "privacy": "", "status": a.get("status") or "saved", "version": 1}
             self.layers[cid] = {"body": [], "wardrobe": [], "anatomy": [], "renders": []}
             return {"id": cid, "name": a["name"]}
+        if tool == "cast_state":
+            c = self.cards[a["id"]]
+            if a["action"] == "snapshot":
+                c["version"] = int(c.get("version") or 1) + 1
+                self.layers[a["id"]]["body"] = []
+            return {"ok": True, "id": a["id"], "version": c.get("version", 1)}
         if tool == "cast_set":
             if "privacy" in a:
                 self.cards[a["id"]]["privacy"] = a["privacy"]
@@ -112,6 +122,28 @@ class MakersChat(unittest.TestCase):
             self.assertNotIn("nose ring", a["prompt"])
         self.assertEqual(sorted(j["result"]["later"]), ["a belly piercing", "nose ring", "rose tattoo", "tan lines"])
         self.assertIn("freckles", imgs[1]["prompt"])
+
+    def test_new_character_is_a_draft_and_remake_keeps_id(self):
+        """📝 2026-12-08: new → draft; 🔁 remake → same id, snapshot first, new brief, 4 views again."""
+        j = self.go("character_make", {"name": "Lena", "age": 30, "brief": "woman, long brown hair"})
+        cid = j["result"]["id"]
+        mk = [a for t, a in self.h.calls if t == "cast_make" and not a.get("id")][0]
+        self.assertEqual((mk["status"], j["result"]["status"]), ("draft", "draft"))
+        self.h.calls.clear()
+        k = self.go("character_make", {"remake_of": cid, "brief": "woman, short brown hair, freckles"})
+        self.assertEqual(k["state"], "done", k)
+        tools = [t for t, _ in self.h.calls]
+        self.assertLess(tools.index("cast_state"), tools.index("cast_make"))
+        self.assertEqual(k["result"]["id"], cid)
+        self.assertEqual(self.h.cards[cid]["version"], 2)
+        self.assertIn("short brown hair", self.h.cards[cid]["brief"])
+        self.assertEqual(len([t for t in tools if t == "image_make"]), 4)
+
+    def test_youth_words_never_reach_the_prompt(self):
+        j = self.go("character_make", {"name": "Nell", "age": 25, "brief": "woman, long red hair, girlish baby face", "views": False})
+        p = [a for t, a in self.h.calls if t == "image_make"][0]["prompt"]
+        self.assertNotIn("girlish", p)
+        self.assertIn("long red hair", p)
 
     def test_character_made_then_dressed_in_two_outfits(self):
         j = self.go("character_make", {"name": "Tess", "age": 31, "brief": "short, curly black hair"})
