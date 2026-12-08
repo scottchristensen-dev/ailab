@@ -250,7 +250,7 @@ class KairosSlot(unittest.TestCase):
 class Page(unittest.TestCase):
     def test_clips_section(self):
         for part in ("🎞 Shots → clips", "💲 Estimate time + cost", "do: 'clips_estimate'", "do: 'clips', mode: 'ai'", "do: 'clips', mode: 'free'",
-                     "do: 'motion'", "🏃 Motion", "Kairos", "📦 Next: Exports"):
+                     "do: 'motion'", "🏃 Motion", "Kairos", "📦 Exports"):
             self.assertIn(part, HTML, part)
 
 

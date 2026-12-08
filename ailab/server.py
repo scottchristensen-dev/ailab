@@ -725,6 +725,8 @@ class App:
         v.update(CS.view(p))
         from . import charclips as CC                        # 🎞 M4
         v.update(CC.view(p))
+        from . import charexport as CE                       # 📦 M5
+        v.update(CE.view(p))
         if p.get("_estimate"):
             v["estimate"] = p["_estimate"]
         try:
@@ -826,6 +828,22 @@ class App:
         which = [int(x) for x in b.get("which") or [] if str(x).lstrip("-").isdigit()]
         if do == "motion":
             return CC.motion_set(p, int(b.get("k") or 0), str(b.get("motion") or ""), str(b.get("moment") or ""), b.get("feel"))
+        from . import charexport as CE                           # 📦 M5 exports
+        if do == "export":
+            kind = str(b.get("kind") or "")
+            if kind not in CE.KINDS:
+                raise CP.ProjError("bad_args", "❓", "kind must be desk, game or video.")
+            mcp = self._cast_mcp()
+            voice, music = str(b.get("voice") or "off"), str(b.get("music") or "")
+            fn = {"desk": lambda note: CE.desk(CP.load(p["id"]), note)["exports"]["desk"].get("handed"),
+                  "game": lambda note: CE.game(CP.load(p["id"]), note, mcp)["exports"]["game"].get("notes"),
+                  "video": lambda note: CE.video(CP.load(p["id"]), mcp, voice, music, note)["exports"]["video"].get("notes")}[kind]
+            CS.start(p["id"], "export", fn)
+            return CP.load(p["id"])
+        if do == "quickcut":
+            return CE.to_quickcut(p)
+        if do == "publish":
+            return CE.to_publishing(p)
         if do == "clips_estimate":
             p["_estimate"] = CC.estimate(p, self._cast_mcp(), which)      # not saved — rides on this answer only
             return p
@@ -2453,6 +2471,37 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                     self.wfile.write(data_[a_:z_ + 1])
                     return None
                 return self._send(200, data_, "video/mp4")
+            if u.path == "/api/charproj/export":           # 📦 an export file (M5) — only inside the project's exports folder
+                from . import charexport as CE
+                try:
+                    f_ = CE.ex_file(str((q.get("id") or [""])[0]), str((q.get("f") or [""])[0]))
+                except Exception:                                # noqa: BLE001
+                    f_ = None
+                if not f_:
+                    return self._send(404, b"No such export.", "text/plain; charset=utf-8")
+                ct_ = {".mp4": "video/mp4", ".png": "image/png", ".zip": "application/zip"}.get(f_.suffix, "application/octet-stream")
+                data_ = f_.read_bytes()
+                m_ = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", "") or "")
+                if m_ and ct_ == "video/mp4":
+                    a_ = int(m_.group(1) or 0)
+                    z_ = min(int(m_.group(2) or len(data_) - 1), len(data_) - 1)
+                    self.send_response(206)
+                    self.send_header("Content-Type", ct_)
+                    self.send_header("Content-Range", f"bytes {a_}-{z_}/{len(data_)}")
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Length", str(z_ - a_ + 1))
+                    self.end_headers()
+                    self.wfile.write(data_[a_:z_ + 1])
+                    return None
+                if ct_ == "application/zip":
+                    self.send_response(200)
+                    self.send_header("Content-Type", ct_)
+                    self.send_header("Content-Disposition", f'attachment; filename="{f_.name}"')
+                    self.send_header("Content-Length", str(len(data_)))
+                    self.end_headers()
+                    self.wfile.write(data_)
+                    return None
+                return self._send(200, data_, ct_)
             if u.path == "/api/charproj/pic":              # 🎞 a storyboard picture — only inside the project's own folder
                 from . import charstory as CS
                 try:
