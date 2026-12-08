@@ -200,8 +200,10 @@ class Exports(unittest.TestCase):
         got = CE.pick_voices(cards, voices)
         self.assertEqual(got["Ash"], "af_bella")                     # the card's own pick wins
         self.assertEqual(got["Cyn"], "af_heart")                     # a woman gets a female voice, not the first in the list
-        self.assertEqual(got["Ben"], "am_adam")
+        self.assertEqual(got["Ben"], "bm_george")                   # ranked above am_adam
         self.assertEqual(CE.voice_label("af_heart"), "🇺🇸 ♀ Heart")
+        two = CE.pick_voices([{"name": "A", "brief": "woman"}, {"name": "B", "brief": "woman"}], ["af_alloy", "af_aoede", "af_bella", "af_heart"])
+        self.assertEqual(two, {"A": "af_heart", "B": "af_bella"})            # ranked, not alphabetical
         self.assertEqual(CE.voice_label("bm_george"), "🇬🇧 ♂ George")
 
     def test_bad_export_names_refused(self):
