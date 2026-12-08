@@ -102,6 +102,28 @@ def no_outfit(brief: str) -> str:
     return re.sub(r",?\s*wearing [^,.]*", "", brief or "").strip(" ,")
 
 
+def split_add_ons(text: str) -> tuple[str, list[str]]:
+    """2026-12-08 (Scott): pull tan lines, tattoos, piercings, underwear, clothing and accessories out of a first-creation
+    brief (they're later add-ons) → (clean brief, the parts set aside). Scars/birthmarks/moles/freckles stay."""
+    keep, later = [], []
+    for clause in re.split(r"[,;.]\s*", no_outfit(text or "")):
+        bits = re.split(r"(\s+(?:with|and|plus)\s+)", clause.strip())
+        out, carry = "", ""
+        for k in range(0, len(bits), 2):
+            piece, joint = bits[k].strip(), (bits[k - 1] if k else "")
+            if not piece:
+                continue
+            if re.search(cast.ADD_ON_RX, piece, re.I):
+                later.append(piece)
+                carry = carry or joint                  # "man with a watch and green eyes" → "man with green eyes"
+            else:
+                out += ((carry or joint) if out else "") + piece
+                carry = ""
+        if out:
+            keep.append(out)
+    return ", ".join(keep), later
+
+
 # ---------------------------------------------------------------- jobs
 def run(mcp, action: dict, privacy: str = "open", chat: str = "", sync: bool = False) -> dict:
     tool = str((action or {}).get("tool") or "")
@@ -213,12 +235,13 @@ def _wait(mcp, key: str, limit: int) -> dict:
             return {"state": "failed", "error": {"message": f"nothing came back after {limit // 60} minutes"}}
 
 
-def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], name: str, shape: str = "") -> dict:
+def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], name: str, shape: str = "",
+                 bare: bool = False) -> dict:
     """Try each allowed model until a picture comes back → {b64, media_type, model, usd, library}."""
     last = "no model fits this privacy mode"
     for m in models:
         args = {"prompt": prompt[:1500], "model": m, "name": name[:40], "task": "lab-art:makers",
-                "negative_prompt": picture.NO_TEXT}
+                "negative_prompt": (cast.NUDE_NEGATIVE + ", " + picture.NO_TEXT) if bare else picture.NO_TEXT}
         if refs and (m in (REF_LOCAL, REF_CLOUD) or m in character_models.models("angles")):
             args["reference_images"] = [r for r in refs if r][:4]
         if m.startswith("local/"):
@@ -267,29 +290,35 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
         raise MakerError("Every character needs an age — 18 or over.", "🔞") from None
     if not name or age < 18:
         raise MakerError("Characters are named adults — age 18 or over.", "🔞")
-    brief = no_outfit(" ".join(str(a.get("brief") or "").split())[:500]) or name   # M2: nude — no "wearing …"
+    brief, later = split_add_ons(" ".join(str(a.get("brief") or "").split())[:500])   # M2: nude; 12-08: bare body only
+    brief = brief or name
+    notes0, later_n = split_add_ons(str(a.get("body_notes") or ""))
+    later += later_n
+    if later:
+        _step(j, "⏸ Left out for now (add later in a make or project): " + "; ".join(later)[:200])
     mode = _mode(j)
     prompt = f"{name}, a {age}-year-old {brief}. {cast.NUDE_PICTURE_WORDS}"
     _step(j, "🧍 front view (anchor) …")
-    pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name, shape="9:16")
+    pic = make_picture(mcp, j, prompt, nude_models(j, mode, refs=False), [], name, shape="9:16", bare=True)
     made = mcp.call("cast_make", {"name": name, "age": age, "brief": f"{name}: {brief}"[:600], "anchor_b64": pic["b64"],
                                   "source": f"ailab makers:{j.get('chat', '')}"[:200]})
-    if a.get("body_notes"):
-        mcp.call("cast_set", {"id": made["id"], "body_notes": str(a["body_notes"])})
+    if notes0:
+        mcp.call("cast_set", {"id": made["id"], "body_notes": notes0})
     if mode != "open":
         mcp.call("cast_set", {"id": made["id"], "privacy": mode})       # made in private → stays private
     out = _save(mcp, made["id"], "body", pic, name=f"{name}-front", prompt=prompt, tags=["front"], note="front view")
     out = {**out, "name": made["name"]}
     views, failed, sheet = [out], [], [pic["b64"]]
     if a.get("views", True):                 # M2 (Scott 2026-12-07): front → right, back, left from the front; no dress step
-        notes = a.get("body_notes") or ""
+        notes = notes0
         for v, tag in NUDE_VIEWS:
             vp = (f"The same person as the reference picture — {name}, a {age}-year-old {brief}{'. ' + notes if notes else ''}. "
                   f"Nude, no clothing, full body head to feet, {NUDE_VIEW_WORDS[v]}. Standing straight, arms down at the "
-                  f"sides, neutral reference pose. {BACKDROP}")
+                  f"sides, neutral reference pose. {cast.CLEAN_SKIN_WORDS}. {BACKDROP}")
             _step(j, f"🧍 {v} view …")
             try:
-                vpic = make_picture(mcp, j, vp, nude_models(j, mode, refs=True), [out["path"]], f"{name} {v}", shape="9:16")
+                vpic = make_picture(mcp, j, vp, nude_models(j, mode, refs=True), [out["path"]], f"{name} {v}", shape="9:16",
+                                    bare=True)
             except MakerError as e:
                 failed.append(f"{v}: {e.message}")
                 continue
@@ -299,7 +328,7 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
             mcp.call("cast_make", {"id": made["id"], "sheet_b64": sheet})   # the card's sheet: front, right, back, left
         except HermesRefused as e:
             failed.append(f"sheet: {e}")
-    return {**out, "views": views, "failed": failed}
+    return {**out, "views": views, "failed": failed, **({"later": later} if later else {})}
 
 
 def _character_dress(mcp, j: dict, a: dict) -> dict:
@@ -335,7 +364,7 @@ def _body_views(mcp, j: dict, a: dict) -> dict:
                   f"anatomical pose, arms slightly away from the body. Clinical, neutral, non-sexual. {BACKDROP}")
         _step(j, f"🧍 {v} view …")
         try:
-            pic = make_picture(mcp, j, prompt, (nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)), [ref], f"{c['name']} {v}", shape="9:16")   # 🩺 standalone clinical views stay off the nude list (Scott 2026-12-07)
+            pic = make_picture(mcp, j, prompt, (nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)), [ref], f"{c['name']} {v}", shape="9:16", bare=True)   # 🩺 standalone clinical views stay off the nude list (Scott 2026-12-07)
         except MakerError as e:
             failed.append(f"{v}: {e.message}")
             continue

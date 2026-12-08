@@ -94,6 +94,25 @@ class MakersChat(unittest.TestCase):
     def go(self, tool, args, privacy="open"):
         return MK.run(self.h, {"tool": tool, "args": args}, privacy, "ch-1", sync=True)
 
+    def test_first_creation_is_bare_body_add_ons_set_aside(self):
+        """2026-12-08 (Scott): no tan lines/tattoos/piercings/clothes/accessories at creation; scars stay."""
+        j = self.go("character_make", {"name": "Kaia", "age": 27, "views": True,
+                                       "brief": "woman with tan lines and a belly piercing, scar on left knee, rose tattoo",
+                                       "body_notes": "freckles, nose ring"})
+        self.assertEqual(j["state"], "done", j)
+        imgs = [a for t, a in self.h.calls if t == "image_make"]
+        self.assertEqual(len(imgs), 4)
+        for a in imgs:
+            self.assertIn("tan lines", a["negative_prompt"])
+            self.assertIn("tattoo", a["negative_prompt"])
+            self.assertIn("no tan lines", a["prompt"])
+            self.assertIn("scar on left knee", a["prompt"])
+            self.assertNotIn("belly piercing", a["prompt"])
+            self.assertNotIn("rose tattoo", a["prompt"])
+            self.assertNotIn("nose ring", a["prompt"])
+        self.assertEqual(sorted(j["result"]["later"]), ["a belly piercing", "nose ring", "rose tattoo", "tan lines"])
+        self.assertIn("freckles", imgs[1]["prompt"])
+
     def test_character_made_then_dressed_in_two_outfits(self):
         j = self.go("character_make", {"name": "Tess", "age": 31, "brief": "short, curly black hair"})
         self.assertEqual(j["state"], "done", j)
