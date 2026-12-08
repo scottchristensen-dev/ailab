@@ -104,6 +104,9 @@
   .now .bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; flex: 0 0 90px; }
   .now .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
   .now.idle { color: var(--dim); }
+  /* 2026-12-08 Argus: on a phone the two Make buttons squeezed the text to "🟢 Pla…" → text gets its own line */
+  @media (max-width: 560px) { .now { flex-wrap: wrap; row-gap: 6px; } .now .tx { flex: 1 0 100%; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .now .bar { flex: 1 1 60px; } }
   .starts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .starts .chip { flex: 0 0 auto; }
   .comp { display: flex; gap: 8px; align-items: flex-end; } .comp textarea { flex: 1; }
   .comp .btn.pri { min-width: 76px; }
