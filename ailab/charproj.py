@@ -101,6 +101,22 @@ def rules(rating: str) -> dict:
     return {"rating": rating if rating in RATINGS else "adult", **r}
 
 
+SEX_RX = re.compile(r"\b(breasts?|boobs?|bust(y)?|cleavage|nipples?|areolae?|ass|butt|booty|buttocks|vagina|vulva|pussy|labia|"
+                    r"penis|cock|genitals?|crotch|groin|pubic|shaved|nude|naked|sexy|seductive|sensual|voluptuous|"
+                    r"\d{2}\s?[a-h]{1,3}\b|[a-h]{1,3}[- ]?cups?)", re.I)
+
+
+def brief_for(c: dict, rating: str) -> str:
+    """The character brief as it may go into words for this rating. 🔞 adult: as written. 🟢/🟡: parts naming sexual body
+    features are dropped (hair, face, height, build stay). 12-08: Coffee run (🟢, bound for Publishing) carried cup sizes and
+    genital words from the brief into every picture prompt."""
+    b = str(c.get("brief") or "")
+    if rules(rating)["rating"] == "adult":
+        return b
+    parts = [x.strip() for x in re.split(r"[,;]", b)]
+    return ", ".join(x for x in parts if x and not SEX_RX.search(x))
+
+
 def cast_entry(card: dict) -> dict:
     """One character pinned at its current version (Scott: version-pinned cast)."""
     return {"id": card["id"], "name": card.get("name") or card["id"], "version": int(card.get("version") or 1),

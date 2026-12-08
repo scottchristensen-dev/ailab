@@ -89,7 +89,7 @@ def form_for(p: dict) -> tuple[str, str, int]:
 
 
 def cast_lines(p: dict, wardrobe: dict | None = None) -> str:
-    return "\n".join(f"- {c['name']}: {c.get('brief') or ''} · in this project: {CP.continuity(c, wardrobe)}" for c in p.get("cast", []))
+    return "\n".join(f"- {c['name']}: {CP.brief_for(c, p.get('rating', 'adult'))} · in this project: {CP.continuity(c, wardrobe)}" for c in p.get("cast", []))
 
 
 def project_lines(p: dict) -> str:
@@ -210,7 +210,7 @@ def beat_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     for w in s.get("who") or []:
         c = cast.get(w)
         if c:
-            who.append(f"{c['name']} ({c.get('brief') or ''}; {CP.continuity(c, wardrobe)})")
+            who.append(f"{c['name']} ({CP.brief_for(c, p.get('rating', 'adult'))}; {CP.continuity(c, wardrobe)})")
     bib = block(p).get("bible") or {}
     bits = [s.get("action") or ""]
     if who:
