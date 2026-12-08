@@ -256,6 +256,17 @@
       const row = el('div', 'addrow'); const inp = el('input'); inp.placeholder = a.id === 'tattoos' ? 'rose @ left shoulder' : a.id === 'piercings' ? 'small silver nose stud' : a.id === 'clothes' ? 'one-off item not in the wardrobe' : a.id === 'accessories' ? 'thin gold chain' : 'bikini';
       const go = () => { const v = inp.value.trim(); if (!v) return; save({ add_ons: { [a.id]: [...cur, v] } }); }; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
       row.append(inp, btn('btn', '➕', 'Add', go)); box.append(tags, row); });
+    /* 🗣 the character's voice (on the library card — every project uses it) */
+    { const lib = (P.library || []).find(x => x.id === c.id) || {}; const vs = P.voices || [];
+      box.appendChild(el('label', 'l', '🗣 Voice — ' + (lib.voice ? (vs.find(x => x.id === lib.voice) || {}).label || lib.voice : 'automatic (picked from the description)')));
+      if (!vs.length) box.appendChild(el('div', 'note', 'No narrator voices — Hermes\'s local voice isn\'t running.'));
+      else { const row = el('div', 'addrow'); const sel = el('select'); const o0 = el('option', '', 'Automatic (from the description)'); o0.value = ''; sel.appendChild(o0);
+        vs.forEach(x => { const o = el('option', '', x.label); o.value = x.id; if (x.id === lib.voice) o.selected = true; sel.appendChild(o); });
+        sel.onchange = () => post({ op: 'voice', cid: c.id, voice: sel.value });
+        const pl = btn('btn', '▶ Hear', 'Hear this voice say a line ($0, on gandalf)', async () => { pl.disabled = true; pl.textContent = '…';
+          try { const r = await api('POST', { op: 'voice_try', voice: sel.value || 'af_heart', text: `Hi, I'm ${c.name}.` }); new Audio('data:audio/wav;base64,' + r.b64).play(); } catch (e) { oops(e); }
+          pl.disabled = false; pl.textContent = '▶ Hear'; });
+        row.append(sel, pl); box.appendChild(row); } }
     box.appendChild(el('label', 'l', '✏️ Look notes (hair for this project, makeup, anything the pictures must keep)'));
     const ta = el('textarea'); ta.value = lk.notes || ''; ta.onchange = () => save({ notes: ta.value }); box.appendChild(ta);
     return box;
