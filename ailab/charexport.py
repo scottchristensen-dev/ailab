@@ -326,8 +326,9 @@ def game(p: dict, note, mcp=None, see_through: bool = True) -> dict:
             if see:
                 notes.append(f"✂️ See-through on the card: {m['done']} frames · {m.get('ms_per_frame')} ms each · {m.get('engine') or 'BiRefNet'}")
             else:
+                card = f" (card: {m.get('free_gb')} GB free, cap {m.get('cap_gb')} GB)" if m.get("cap_gb") else ""
                 notes.append("Backdrops kept — " + (m.get("error") or f"only {m.get('done', 0)} of {len(allf)} frames were cut out")
-                             + ". 🎭 Desk buddy can cut one out.")
+                             + card + ". 🎭 Desk buddy can cut one out.")
         else:
             notes.append("Backdrops kept (see-through was off).")
         rows = []
