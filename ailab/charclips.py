@@ -107,7 +107,7 @@ def clip_prompt(p: dict, s: dict, wardrobe: dict | None = None) -> str:
     who = [cast[w] for w in (s.get("who") or []) if w in cast][:MAX_WHO_NAMED]
     if who:
         bits.append("People (keep each one exactly as in the starting picture): " + "; ".join(
-            f"{c['name']} = {c.get('brief') or ''}, {CP.continuity(c, wardrobe)}" for c in who))
+            f"{c['name']} = {CP.brief_for(c, p.get('rating', 'adult'))}, {CP.continuity(c, wardrobe)}" for c in who))
         if len(who) > 1:
             bits.append("Everyone stays themselves — no face swaps, no one changes clothes or hair between frames")
     cam = s.get("camera") or (mo.get("camera") if mo.get("camera") and mo["camera"] != "still" else "") or "slow push-in"

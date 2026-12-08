@@ -164,5 +164,16 @@ class Routes(Srv):
         self.assertEqual((d["ok"], d["code"]), (False, "not_found"))
 
 
+
+class Brief(unittest.TestCase):
+    def test_sexual_parts_dropped_below_adult(self):
+        c = {"brief": "woman, short black woman with long hair, large breasts, slim waist, full ass, shaved vagina, 32DD bust, freckles"}
+        self.assertEqual(CP.brief_for(c, "adult"), c["brief"])
+        clean = CP.brief_for(c, "all")
+        self.assertEqual(clean, "woman, short black woman with long hair, slim waist, freckles")
+        self.assertEqual(CP.brief_for(c, "mature"), clean)
+        self.assertEqual(CP.brief_for({"brief": ""}, "all"), "")
+
+
 if __name__ == "__main__":
     unittest.main()
