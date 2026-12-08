@@ -42,6 +42,10 @@ WAIT_PIC, WAIT_VID, WAIT_LOCAL_VID = 10 * 60, 20 * 60, 60 * 60   # a local clip 
 BACKDROP = "plain light-grey background, even soft light, realistic photo"
 VIEWS = {"front": "front view, facing the camera", "left": "left side view, full profile facing left",
          "back": "back view, facing away from the camera", "right": "right side view, full profile facing right"}
+# 2026-12-08 (Cynthia test): the right AND left views both faced the picture's right — say the direction in picture terms
+NUDE_VIEW_WORDS = {"right": "exact side profile: the right shoulder is nearest the camera and the nose points to the RIGHT edge of the picture",
+                   "back": "seen from directly behind: the back faces the camera, face not visible",
+                   "left": "exact side profile: the left shoulder is nearest the camera and the nose points to the LEFT edge of the picture"}
 NUDE_VIEWS = (("right", "side"), ("back", "back"), ("left", "side-left"))   # fixed order after the front (M2, 2026-12-07)
 _JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
@@ -281,7 +285,8 @@ def _character_make(mcp, j: dict, a: dict) -> dict:
         notes = a.get("body_notes") or ""
         for v, tag in NUDE_VIEWS:
             vp = (f"The same person as the reference picture — {name}, a {age}-year-old {brief}{'. ' + notes if notes else ''}. "
-                  f"Nude, no clothing, full body head to feet, {VIEWS[v]}, standing, arms relaxed. {BACKDROP}")
+                  f"Nude, no clothing, full body head to feet, {NUDE_VIEW_WORDS[v]}. Standing straight, arms down at the "
+                  f"sides, neutral reference pose. {BACKDROP}")
             _step(j, f"🧍 {v} view …")
             try:
                 vpic = make_picture(mcp, j, vp, nude_models(j, mode, refs=True), [out["path"]], f"{name} {v}", shape="9:16")

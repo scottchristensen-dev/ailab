@@ -224,6 +224,11 @@
       else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
       else if (build && !build.fin && build.state === 'waiting') { text = `⏸ ${build.title || 'Build'} · ${(build.now || '').replace(/^⏸ /, '')}`; onTap = showBuild; idle = false; }
       else if (build && !build.fin) { text = `${build.lane === 'api' ? '🔑' : build.lane === 'alt' ? '🔀' : '🚀'} ${build.title || 'Build'} · ${build.stage || '…'}${build.lane === 'api' ? ' · API key' : build.lane === 'alt' ? ` · ${(build.model || 'backup model').split('/').pop()}` : ''}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
+      else if (mk && mk.state === 'done' && mode() === 'make') {           /* ✅ 2026-12-08: say the make finished, tap to see it */
+        const n = ((mk.result || {}).views || []).length; text = `✅ Made: ${mk.label.replace(/^\S+\s/, '')}${n > 1 ? ` · ${n} views` : ''}`; onTap = () => showResult(mk); idle = false; }
+      else if (mk && mk.state === 'failed' && mode() === 'make') { text = `⚠️ ${mk.label.replace(/^\S+\s/, '')} didn't finish — ${mk.error || ''}`; idle = false; }
+      else if (r && mode() === 'make') { text = '🎨 Ready — type what to make, or tap a starter'; idle = true;
+        onTap = goBuild; }                                  /* the build plan lives in 🔨 Build; 🛠 still reaches it */
       else if (r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
         onTap = goBuild; }                                  /* 2026-12-07: shown in Build AND Make mode, starts the build here */
       else if (f && f.project) text = `🎯 ${f.project}${f.area && f.area !== 'all' ? ' · ' + f.area : ''}${f.mode ? ' · ' + f.mode : ''}`;
@@ -236,7 +241,10 @@
     /* 🎨 2026-12-07 (Scott): in Make the main button MAKES the picture/video; 🛠 stays, small, for the code build */
     if (mkm && auto && chat && !chat.busy && !(mk && mk.state === 'running')) {   /* 2026-12-07: ALWAYS the make button in 🎨 */
       const w = makeWhat() || { label: '🎨 Make it', why: 'Type what to make (a picture, or a video/clip), then tap here' };
-      n.appendChild(btn('btn pri', w.label, w.why, makeNow));
+      if (mk && mk.state === 'done' && onTap && onTap !== goBuild && onTap !== showBuild) {
+        n.appendChild(btn('btn pri', '👁 See it', 'Open what was just made', onTap));
+        n.appendChild(btn('btn', w.label, w.why, makeNow)); onTap = goBuild;
+      } else n.appendChild(btn('btn pri', w.label, w.why, makeNow));
       if (onTap && onTap !== showBuild)
         n.appendChild(btn('btn', armed ? '🛠 Tap again' : '🛠', 'Build the tool — changes the Lab code (shows in 🗂 Builds), makes no picture', onTap));
       else if (onTap) n.appendChild(btn('btn', '👁 Open', null, onTap));
@@ -463,6 +471,11 @@
     const r = j.result || {};
     openSide('mk' + j.id, '🎨 ' + j.label, b => {
       if (r.video) { const v = el('video'); v.controls = true; v.playsInline = true; v.src = pic(r.path); b.appendChild(v); b.appendChild(el('div', 'note', r.path)); }
+      else if ((r.views || []).length > 1) {                           /* 🧍 2026-12-08: all 4 views, in order */
+        const names = ['Front', 'Right side', 'Back', 'Left side'];
+        r.views.forEach((v, k) => { b.appendChild(el('div', 'note', names[k] || `View ${k + 1}`)); const i = el('img'); i.src = pic(v.path); i.alt = j.label + ' ' + (names[k] || k + 1); i.loading = 'lazy'; b.appendChild(i); });
+        if ((r.failed || []).length) b.appendChild(el('div', 'note', '⚠️ Not made: ' + r.failed.join('; ')));
+      }
       else if (r.path) { const i = el('img'); i.src = pic(r.path); i.alt = j.label; b.appendChild(i); }
       const line = [r.model ? '🧠 ' + r.model : '', r.layer ? '📁 ' + r.layer : '', r.check === 'unchecked' ? '🟡 waits for sister ✅' : ''].filter(Boolean).join(' · ');
       if (line) b.appendChild(el('div', 'note', line));
