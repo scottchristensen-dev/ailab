@@ -380,7 +380,7 @@
     ['🎨 Make', [
       ['📚', 'Characters', 'The shared library — layers, 🩺 checks, privacy', () => '#library'],
       ['👗', 'Wardrobe', 'Pick a character, pick clothes, render', () => '#wardrobe'],
-      ['🧍', 'New character', 'Name, age, looks → anchor picture', () => '#newchar'],
+      ['🧍', 'New character', 'Name, age, looks → 4 nude views', () => '#newchar'],
     ]],
     ['Lab pages', [
       ['🗂', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
@@ -656,7 +656,7 @@
   }
   function batchPicker() {                       /* 👥 many varied characters, each with its 4 body views (Scott 2026-12-05) */
     openSide('batch', '👥 Batch of characters', b => {
-      b.appendChild(el('div', 'note', 'Invented adults with varied heritage, height and healthy body types. Each gets an anchor picture and the 4 body views. Stops at the spend cap; local models cost $0.'));
+      b.appendChild(el('div', 'note', 'Invented adults with varied heritage, height and healthy body types. Each gets 4 nude views (front, right, back, left). Stops at the spend cap; local models cost $0.'));
       const n = el('input'); n.type = 'number'; n.min = '1'; n.max = '12'; n.value = '6'; n.inputMode = 'numeric'; n.setAttribute('aria-label', 'How many (1–12)');
       const mix = el('select'); mix.setAttribute('aria-label', 'Who');
       [['women', 'All women'], ['mostly women', 'Mostly women (1 in 10 men)'], ['any', 'Any']].forEach(([v, t]) => mix.appendChild(new Option(t, v)));
@@ -672,7 +672,7 @@
   }
   function newCharacter() {
     openSide('newchar', '🧍 New character', b => {
-      b.appendChild(el('div', 'note', 'Invented adults only. One anchor picture is made, then the character joins the shared library.'));
+      b.appendChild(el('div', 'note', 'Invented adults only. The front view is made first (it becomes the anchor), then right, back and left from it — 4 nude views on a grey background. Then the character joins the shared library.'));
       const f = {};
       const who = el('select'); who.setAttribute('aria-label', 'Woman or man');      /* live 12-05: a brief without it was left to the model */
       [['woman', 'Woman'], ['man', 'Man'], ['', 'Say it in the looks']].forEach(([v, t]) => who.appendChild(new Option(t, v)));
@@ -680,8 +680,8 @@
         const i = el('input'); i.type = k === 'age' ? 'number' : 'text'; if (k === 'age') { i.min = '18'; i.inputMode = 'numeric'; }
         i.placeholder = ph; i.setAttribute('aria-label', ph); f[k] = i; b.appendChild(i); });
       b.insertBefore(who, f.brief);
-      const vw = el('label', 'tick'), vc = el('input'); vc.type = 'checkbox'; vc.checked = true; vw.append(vc, el('span', '', '🧍 Also make the 4 body views')); b.appendChild(vw);
-      b.appendChild(btn('btn pri', '🎨 Make the anchor picture', null, () => {
+      const vw = el('label', 'tick'), vc = el('input'); vc.type = 'checkbox'; vc.checked = true; vw.append(vc, el('span', '', '🧍 Make all 4 nude views (untick: front only)')); b.appendChild(vw);
+      b.appendChild(btn('btn pri', '🎨 Make the 4 nude views', null, () => {
         const age = parseInt(f.age.value, 10);
         if (!f.name.value.trim() || !(age >= 18)) return oops(new Error('🔞 A name and an age of 18 or over.'));
         runAction({ tool: 'character_make', args: { name: f.name.value.trim(), age, brief: [who.value, f.brief.value.trim()].filter(Boolean).join(', '), body_notes: f.body_notes.value.trim(), views: vc.checked }, label: '🧍 Make ' + f.name.value.trim() });

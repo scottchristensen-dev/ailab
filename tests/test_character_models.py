@@ -103,7 +103,7 @@ class CharacterModels(unittest.TestCase):
         self.assertEqual(j["state"], "done")
         ms = self.h.models()
         self.assertEqual(ms[0], "venice/lustify-v8")                       # front
-        self.assertTrue(all(m == "venice/qwen-edit-uncensored" for m in ms[1:]) and len(ms) == 5)   # 4 views on angles
+        self.assertTrue(all(m == "venice/qwen-edit-uncensored" for m in ms[1:]) and len(ms) == 4)   # M2: front + right, back, left on angles
         refs = [a.get("reference_images") for t, a in self.h.calls if t == "image_make"][1:]
         self.assertTrue(all(refs))
 
@@ -143,4 +143,4 @@ class ClinicalBodyViews(unittest.TestCase):
     def test_standalone_body_views_skip_the_nude_list(self):
         src = (Path(__file__).resolve().parents[1] / "ailab" / "makers_chat.py").read_text()
         self.assertIn('nude_models(j, mode, refs=True) if a.get("nude") else models_for(mode, refs=True)', src)
-        self.assertIn('{"id": made["id"], "nude": True}', src)
+        self.assertNotIn('_body_views(mcp, j, {"id": made["id"]', src)     # M2: character_make makes its own nude views
