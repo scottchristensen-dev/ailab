@@ -198,7 +198,8 @@ class Page(unittest.TestCase):
         self.assertIn("'📦 Exports'", HTML)
         self.assertIn("do: 'export'", HTML)
         self.assertIn("do: 'publish'", HTML)
-        self.assertNotIn("nb.disabled = true", HTML)                                 # the old disabled "Next: Exports" is gone
+        self.assertNotIn("nb.disabled = true", HTML)
+        self.assertIn(".beat img { width: 100%; height: 320px;", HTML)              # Argus 12-08: lazy pictures were 0 px → taps lost their place                                 # the old disabled "Next: Exports" is gone
 
 
 @unittest.skipUnless(FF, "ffmpeg needed")
