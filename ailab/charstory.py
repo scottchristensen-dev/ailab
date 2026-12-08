@@ -30,7 +30,7 @@ BIBLE_SYS = ("You write the story bible for Scott's project with his own invente
              "rating given. Short plain lines, no markdown.")
 BEATS_SYS = ("You plan {form} told in beats (shots). Reply with JSON only: {{\"outline\": str, \"shots\": [{{\"who\": [names], "
              "\"where\": str, \"action\": str, \"camera\": str, \"when\": str, \"mood\": str, \"props\": [str], \"seconds\": int, "
-             "\"line\": str}}]}}. Exactly {n} beats. One clear action per beat, shown not told — action is one full sentence of what the body does from start to end (e.g. "she raises both arms overhead, rises onto her toes, then lets her arms fall back to her sides"), never a single word. camera = framing + move. "
+             "\"line\": str}}]}}. Exactly {n} beats. One clear action per beat, shown not told — action is one full sentence of what the body does from start to end (e.g. \"she raises both arms overhead, rises onto her toes, then lets her arms fall back to her sides\"), never a single word. camera = framing + move. "
              "when = time + light for that beat. mood = ONE word from this list that fits the beat: {moods} (the project's "
              "overall mood is \"{mood}\" — beats may differ from it as the story turns). props exactly as the bible names them. "
              "line = one short spoken sentence or \"\". {extra} Never put text, signs or writing in a beat. Stay true to the bible.")
