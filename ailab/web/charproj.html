@@ -94,6 +94,12 @@
   .job { background: var(--calm); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
   .crewq { border-top: 1px solid var(--line); padding: 8px 0; }
   .crewq .q { font-weight: 600; }
+  .beat video { width: 100%; max-height: 320px; border-radius: 10px; background: var(--calm); display: block; margin: 6px 0; }
+  .est { border: 1px solid var(--accent); border-radius: 12px; padding: 10px; margin: 8px 0; background: var(--panel2); }
+  .est .opt { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; margin-top: 6px; }
+  .est .opt:disabled { opacity: .6; cursor: default; }
+  .est .opt .s { color: var(--dim); font-size: 1rem; display: block; margin-top: 2px; }
+  .mrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .mrow select { flex: 1 1 160px; }
   .badge { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: .95rem; margin-left: 4px; }
 </style>
 </head>
@@ -219,11 +225,13 @@
     left.appendChild(storySection(d));
     /* ⑨ 🎬 crew interview */
     left.appendChild(crewSection(d));
+    /* ⑩ 🎞 shots → clips (M4) */
+    left.appendChild(clipsSection(d));
     /* notes + next */
     const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
     s7.appendChild(ta); left.appendChild(s7);
-    const nx = el('div', 'acts'); const nb = btn('btn pri', '🎞 Next: Shots → clips', 'M4 — comes next; needs storyboard pictures first'); nb.disabled = true; nx.appendChild(nb);
-    nx.appendChild(el('span', 'note', (d.story && d.story.beats.some(b => b.board && b.board.file)) ? 'Shots → clips is the next build (M4).' : 'Storyboard pictures come before any clip.')); left.appendChild(nx);
+    const nx = el('div', 'acts'); const nb = btn('btn pri', '📦 Next: Exports', 'M5 — desk buddy loop · game pack · video with audio → Quick Cut → Publishing'); nb.disabled = true; nx.appendChild(nb);
+    nx.appendChild(el('span', 'note', Object.keys(d.clips || {}).length ? 'Exports are the next build (M5).' : 'Clips come before exports.')); left.appendChild(nx);
     /* 📋 right now */
     right.appendChild(nowPanel(d));
   }
@@ -300,10 +308,54 @@
     c.appendChild(el('label', 'l', '🌗 Mood of this beat — ' + (d.mood_words[b.mood] || b.mood || 'none')));
     const ch = el('div', 'chips'); (d.menus.moods || []).forEach(m => { const x = btn('chip', m, d.mood_words[m], () => save({ mood: m })); x.setAttribute('aria-pressed', b.mood === m); ch.appendChild(x); }); c.appendChild(ch);
     const who = el('div', 'chips'); who.style.marginTop = '6px'; d.cast.forEach(x => { const on = (b.who || []).includes(x.name); const w = btn('chip', '🎭 ' + x.name, 'In this beat?', () => save({ who: on ? b.who.filter(n => n !== x.name) : [...(b.who || []), x.name] })); w.setAttribute('aria-pressed', on); who.appendChild(w); }); c.appendChild(who);
+    /* 🏃 motion preset for this beat (M4) */
+    if (b.board && b.board.file) {
+      const mo = b.motion || {}; c.appendChild(el('label', 'l', '🏃 Motion — ' + (mo.words || 'none (the action words alone)')));
+      const mr = el('div', 'mrow'); const sel = el('select'); sel.title = 'Saved motion preset';
+      const o0 = el('option', '', '— no preset —'); o0.value = ''; sel.appendChild(o0);
+      (d.motions || []).forEach(m => { const o = el('option', '', `${m.name} · ${m.people[0] === m.people[1] ? m.people[0] : m.people[0] + '–' + m.people[1]} ${m.people[1] === 1 ? 'person' : 'people'}`); o.value = m.id; if (mo.id === m.id) o.selected = true; sel.appendChild(o); });
+      sel.onchange = () => post({ op: 'story', do: 'motion', k: b.k, motion: sel.value });
+      mr.appendChild(sel);
+      const cur = (d.motions || []).find(m => m.id === mo.id);
+      if (cur && (cur.moments || []).length) { const ms = el('select'); ms.title = 'Which moment of the motion'; const m0 = el('option', '', 'whole motion'); m0.value = ''; ms.appendChild(m0);
+        cur.moments.forEach(x => { const o = el('option', '', x.name + (x.star ? ' ⭐' : '')); o.value = x.name; if (mo.moment === x.name) o.selected = true; ms.appendChild(o); });
+        ms.onchange = () => post({ op: 'story', do: 'motion', k: b.k, motion: mo.id, moment: ms.value }); mr.appendChild(ms); }
+      c.appendChild(mr);
+      if (!(d.motions || []).length) c.appendChild(el('div', 'note', 'No motion presets saved yet — 🏃 Motion on the Desk makes them.'));
+      const cl = (d.clips || {})[b.k];
+      if (cl && cl.url) { const v = el('video'); v.src = cl.url; v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.loop = true; c.appendChild(v);
+        c.appendChild(el('div', 'note', `🎞 clip · ${cl.how === 'pan-zoom' ? '🆓 pan-and-zoom' : cl.how} · ${cl.seconds || ''} s` + (cl.usd ? ` · $${Number(cl.usd).toFixed(2)}` : '') + (cl.stale ? ' · old — beat or motion changed' : '') + (cl.ai_error ? ` · AI gave nothing (${cl.ai_error.slice(0, 60)}) so pan-and-zoom` : ''))); }
+      else if (cl && cl.error) c.appendChild(el('div', 'err', '🎞 ' + cl.error));
+    }
     const a = el('div', 'acts'); const one = btn('btn', (b.board && b.board.file) ? '🎞 Re-make this picture' : '🎞 Make this picture', null, () => post({ op: 'story', do: 'board', which: [b.k] })); one.disabled = !!busy; a.appendChild(one);
     if (b.board && b.board.prompt) { const det = el('details', 'more'); det.appendChild(el('summary', '', '📄 Words sent')); det.appendChild(el('div', 'note', b.board.prompt)); a.appendChild(det); }
     c.appendChild(a);
     return c;
+  }
+  function clipsSection(d) {
+    const st = d.story || { beats: [], job: null }, j = st.job, busy = j && j.state === 'running';
+    const boarded = st.beats.filter(b => b.board && b.board.file), clips = d.clips || {}, done = Object.values(clips).filter(c => c.file && !c.stale).length;
+    const s10 = section(10, '🎞 Shots → clips', boarded.length ? `${done} of ${boarded.length} boarded beats have a clip` : 'needs storyboard pictures');
+    s10.appendChild(el('div', 'note', 'Each boarded beat becomes a clip from its storyboard picture + its 🏃 motion. Time and cost are shown before anything starts; the batch holds one Kairos slot. 🆓 pan-and-zoom is always there.'));
+    if (j && j.state === 'done' && j.result && j.kind === 'clips') s10.appendChild(el('div', 'note', `✅ ${j.result.made} of ${j.result.asked} clips made` + (j.result.usd ? ` · $${Number(j.result.usd).toFixed(2)}` : ' · $0') + (j.result.kairos ? ' · via Kairos' : '')));
+    if (j && j.state === 'running' && j.kind === 'clips') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ Making clips…')); (j.steps || []).slice(-3).forEach(x => jb.appendChild(el('div', 'note', x.t))); s10.appendChild(jb); }
+    if (!boarded.length) return s10;
+    const acts = el('div', 'acts');
+    const eb = btn('btn pri', '💲 Estimate time + cost', 'Nothing starts — shows what ▶ would do', () => post({ op: 'story', do: 'clips_estimate' })); eb.disabled = !!busy; acts.appendChild(eb);
+    s10.appendChild(acts);
+    const e = d.estimate;
+    if (e) {
+      const box = el('div', 'est');
+      if (!e.beats.length) { box.appendChild(el('div', '', '✅ Every boarded beat already has a fresh clip.')); if (e.missing_board.length) box.appendChild(el('div', 'note', `${e.missing_board.length} beat(s) still need a storyboard picture.`)); s10.appendChild(box); return s10; }
+      box.appendChild(el('div', '', `${e.beats.length} clip${e.beats.length === 1 ? '' : 's'} · ${e.seconds} s of video · ${e.shape} · ${e.mode === 'open' ? '🌐 open' : '🔒 ' + e.mode}` + (e.multi.length ? ` · ${e.multi.length} multi-character beat${e.multi.length === 1 ? '' : 's'} (each person named + kept as in the picture)` : '')));
+      if (e.missing_board.length) box.appendChild(el('div', 'note', `Skipped: beat${e.missing_board.length === 1 ? '' : 's'} ${e.missing_board.map(k => k + 1).join(', ')} — no storyboard picture yet.`));
+      const ai = e.ai; const o1 = btn('opt', null, null, () => post({ op: 'story', do: 'clips', mode: 'ai' }));
+      o1.append(el('span', '', '▶ 🤖 AI motion'), el('span', 's', ai ? (ai.ok ? ai.words + (ai.kairos ? ' · holds a Kairos slot' : ' · Kairos not reachable, runs straight') : '⛔ ' + (ai.why || 'not available')) : '⛔ not available')); o1.disabled = !(ai && ai.ok) || !!busy; box.appendChild(o1);
+      const o2 = btn('opt', null, null, () => post({ op: 'story', do: 'clips', mode: 'free' })); o2.append(el('span', '', '▶ 🆓 Pan-and-zoom'), el('span', 's', e.free.words)); o2.disabled = !!busy; box.appendChild(o2);
+      box.appendChild(el('div', 'note', 'Tapping ▶ starts the batch. If AI motion gives nothing for a beat, that beat falls back to pan-and-zoom and says so.'));
+      s10.appendChild(box);
+    }
+    return s10;
   }
   function crewSection(d) {
     const crew = d.crew || { crew: [], questions: [] }, pairs = (d.story && d.story.scene) || [];
@@ -336,6 +388,7 @@
     row('Rating', d.rules.label);
     body.appendChild(el('div', 'says', d.rules.says));
     const stb = (d.story && d.story.beats) || []; const boarded = stb.filter(b => b.board && b.board.file && !b.board.stale).length;
+    const clipsN = Object.values(d.clips || {}).filter(c => c.file && !c.stale).length; if (clipsN) row('Clips', clipsN + ' made');
     row('Story', stb.length ? `${stb.length} beats · ${boarded} boarded` + ((d.story.scene || []).length ? ` · scene ${(d.story.scene || []).length}` : '') : 'not planned', !stb.length);
     const lk = el('div', 'row'); lk.append(el('div', 'k', 'Looks')); const v = el('div', 'v'); d.cast.forEach(c => v.appendChild(el('div', 'note', (d.continuity[c.id] || '')))); lk.appendChild(v); body.appendChild(lk);
     const fo = el('div', 'row'); fo.append(el('div', 'k', 'Files'), el('div', 'v note', '~/hermes-data/ailab/character-projects/' + d.id)); body.appendChild(fo);
