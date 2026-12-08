@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🎬 Character projects — AI Lab</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script>
+  try { var t = localStorage.getItem('ailab.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<style>
+  /* 🎬 Work with character (M2, 2026-12-08). Scott's standing UI rule: well organized spaces, clearly labelled options and
+     menus, every menu paired with a real-time display of the current choices → numbered sections on the left, one sticky
+     "📋 Right now" panel that redraws after every tap. Lab palette, 17 px floor, 44 px targets, no wide tables. */
+  :root { --r: 14px; font-size: 17px; }
+  [data-theme="dark"] { --bg: #0d1520; --panel: #142133; --panel2: #1b2b40; --line: #2a3d57; --text: #e8dfc8; --dim: #a9a08c;
+    --accent: #c9a54a; --accent-ink: #1a1408; --calm: #26394f; --ok: #6f9c7a; --warn: #b89558; --bad: #b97a6c; }
+  [data-theme="light"] { --bg: #f5f2ec; --panel: #fbf9f4; --panel2: #ece6da; --line: #d6cdbb; --text: #1d2a3a; --dim: #5d6672;
+    --accent: #8a6a1f; --accent-ink: #fff8e6; --calm: #e3ebf2; --ok: #4f7a5a; --warn: #8a6a2c; --bad: #8f5446; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.45; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  input, select, textarea { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-height: 44px; width: 100%; }
+  textarea { min-height: 72px; resize: vertical; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+    background: var(--panel); border-bottom: 1px solid var(--line); min-height: 52px; }
+  header .title { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib { background: none; border: 0; border-radius: 10px; min-width: 44px; height: 44px; font-size: 1.15rem; display: inline-flex;
+    align-items: center; justify-content: center; text-decoration: none; color: inherit; cursor: pointer; flex: 0 0 auto; }
+  .ib:hover { background: var(--panel2); }
+  .btn { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+  .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.armed { border-color: var(--warn); box-shadow: inset 0 0 0 2px var(--warn); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  main { max-width: 1100px; margin: 0 auto; padding: 10px 10px 60px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+  h2 { font-size: 1rem; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 6px; }
+  .sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin: 0 0 10px; }
+  .sec > .h { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 8px; }
+  .sec > .h .n { display: inline-flex; width: 28px; height: 28px; border-radius: 50%; align-items: center; justify-content: center;
+    background: var(--accent); color: var(--accent-ink); font-size: 1rem; flex: 0 0 auto; }
+  .sec > .h .pick { margin-left: auto; color: var(--dim); font-weight: 400; font-size: 1rem; text-align: right; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { flex: 0 0 auto; min-height: 44px; padding: 8px 12px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .rate { display: grid; gap: 8px; }
+  .rate .opt { text-align: left; display: block; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; }
+  .rate .opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .rate .opt .s { color: var(--dim); font-size: 1rem; display: block; margin-top: 2px; }
+  .thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: thin; }
+  .who { flex: 0 0 auto; width: 124px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 6px; }
+  .who img { width: 100%; aspect-ratio: 9 / 12; object-fit: cover; border-radius: 8px; display: block; background: var(--calm); }
+  .who .nm { font-weight: 600; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who select { margin-top: 4px; padding: 4px 6px; }
+  .who .x { margin-top: 4px; width: 100%; justify-content: center; }
+  .who[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .now { position: sticky; top: 60px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r); padding: 12px; }
+  .now .h { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .now .row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .now .row .k { color: var(--dim); flex: 0 0 92px; }
+  .now .row .v { flex: 1; min-width: 0; }
+  .now .says { background: var(--calm); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: 1rem; }
+  .now .miss { color: var(--warn); }
+  @media (max-width: 900px) { .now { top: 58px; z-index: 5; } .now .body { display: none; } .now.open .body { display: block; }
+    .now .h { cursor: pointer; min-height: 44px; } .now .h .tgl { margin-left: auto; } }
+  .look { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .look .cont { background: var(--calm); border-radius: 10px; padding: 6px 10px; font-size: 1rem; margin: 6px 0 8px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 6px 4px 12px; border-radius: 22px; background: var(--panel2); border: 1px solid var(--line); }
+  .tag button { background: none; border: 0; min-width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+  .addrow { display: flex; gap: 6px; margin: 4px 0 8px; } .addrow input { flex: 1; } .addrow .btn { flex: 0 0 auto; }
+  label.l { display: block; color: var(--dim); font-size: 1rem; margin: 8px 0 2px; }
+  .closet { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .closet label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); cursor: pointer; }
+  .closet input { width: 22px; height: 22px; min-height: 0; margin: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin: 0 0 8px; display: block; width: 100%; text-align: left; cursor: pointer; }
+  .card .t { font-weight: 650; } .meta { color: var(--dim); font-size: 1rem; margin: 2px 0 0; }
+  .note { color: var(--dim); font-size: 1rem; }
+  .err { margin: 10px 0; background: var(--calm); border: 1px solid var(--bad); border-radius: 10px; padding: 8px 10px; }
+  .empty { text-align: center; padding: 40px 10px; color: var(--dim); }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  main a { color: var(--accent); }
+  details.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+  .badge { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: .95rem; margin-left: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="ib" href="/desk" title="Back to the Desk">←</a>
+  <div class="title" id="title">🎬 Character projects</div>
+  <button class="ib" id="back" title="All projects" hidden>🗂</button>
+  <button class="ib" id="theme" title="Dark / light">🌓</button>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; };
+  const btn = (c, txt, title, on) => { const b = el('button', c, txt); if (title) b.title = title; b.type = 'button'; if (on) b.onclick = on; return b; };
+  const pic = p => '/api/cast/pic?path=' + encodeURIComponent(p);
+  $('theme').onclick = () => { const d = document.documentElement, n = d.dataset.theme === 'dark' ? 'light' : 'dark'; d.dataset.theme = n; try { localStorage.setItem('ailab.theme', n); } catch (e) {} };
+  async function api(method, body, qs) {
+    const r = await fetch('/api/charproj' + (qs || ''), method === 'GET' ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    let d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok || d.ok === false) throw new Error(((d.icon || '') + ' ' + (d.message || d.error || ('HTTP ' + r.status))).trim());
+    return d;
+  }
+  const main = $('main');
+  function oops(e) { const d = el('div', 'err', String(e.message || e)); main.prepend(d); setTimeout(() => d.remove(), 6000); }
+  const qs = new URLSearchParams(location.search);
+  let P = null;                                   /* the open project view (server truth; redrawn after every write) */
+
+  /* ───────── list + new ───────── */
+  async function list() {
+    $('back').hidden = true; $('title').textContent = '🎬 Character projects'; history.replaceState(null, '', '/charproj');
+    main.replaceChildren(el('div', 'empty', 'Loading…'));
+    let d; try { d = await api('GET'); } catch (e) { main.replaceChildren(el('div', 'err', String(e.message))); return; }
+    main.replaceChildren();
+    const top = el('div', 'acts'); top.appendChild(btn('btn pri', '➕ New project', null, () => newForm()));
+    main.appendChild(top);
+    if (!(d.projects || []).length) { main.appendChild(el('div', 'empty', 'No character projects yet. Start one from a saved character.')); return; }
+    main.appendChild(el('h2', '', 'Your projects'));
+    d.projects.forEach(p => {
+      const c = btn('card', null, null, () => open(p.id));
+      c.appendChild(el('div', 't', '🎬 ' + p.title));
+      c.appendChild(el('div', 'meta', p.summary || ''));
+      const th = el('div', 'thumbs');
+      (p.cast || []).forEach(x => { const w = el('div', 'who'); w.style.width = '72px'; if (x.anchor_path) { const i = el('img'); i.src = pic(x.anchor_path); i.alt = x.name; i.loading = 'lazy'; w.appendChild(i); }
+        w.appendChild(el('div', 'nm', (x.name || x.id) + ' v' + (x.version || 1))); th.appendChild(w); });
+      c.appendChild(th); main.appendChild(c);
+    });
+  }
+  async function newForm(preId) {
+    main.replaceChildren(el('div', 'empty', 'Loading the library…'));
+    let lib = [], menus; try { menus = (await api('GET')).menus; } catch (e) { oops(e); }
+    try { const r = await fetch('/api/makers/character'); const d = await r.json(); lib = (d.characters || []).filter(c => (c.status || 'saved') !== 'draft'); } catch (e) {}
+    main.replaceChildren();
+    const sec = el('div', 'sec'); const h = el('div', 'h'); h.append(el('span', 'n', '1'), el('span', '', 'Name the project')); sec.appendChild(h);
+    const name = el('input'); name.placeholder = 'e.g. Ashley desk buddy, Cynthia & Ashley beach episode'; name.maxLength = 80; sec.appendChild(name);
+    const s2 = el('div', 'sec'); const h2 = el('div', 'h'); h2.append(el('span', 'n', '2'), el('span', '', 'Who is in it')); const pk = el('span', 'pick', 'nobody yet'); h2.appendChild(pk); s2.appendChild(h2);
+    const chosen = new Set(preId ? [preId] : []);
+    if (!lib.length) s2.appendChild(el('div', 'note', 'No saved characters yet — make one on the Desk (🧍 New character), save it, then come back.'));
+    const th = el('div', 'thumbs');
+    lib.forEach(c => { const w = btn('who', null, 'Add ' + c.name, () => { chosen.has(c.id) ? chosen.delete(c.id) : chosen.add(c.id); w.setAttribute('aria-pressed', chosen.has(c.id)); pk.textContent = chosen.size ? [...chosen].map(i => (lib.find(x => x.id === i) || {}).name || i).join(', ') : 'nobody yet'; });
+      w.setAttribute('aria-pressed', chosen.has(c.id)); if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.loading = 'lazy'; w.appendChild(i); }
+      w.appendChild(el('div', 'nm', c.name)); th.appendChild(w); });
+    s2.appendChild(th); if (chosen.size) pk.textContent = [...chosen].map(i => (lib.find(x => x.id === i) || {}).name || i).join(', ');
+    const s3 = el('div', 'sec'); const h3 = el('div', 'h'); h3.append(el('span', 'n', '3'), el('span', '', 'Rating (you can change it later)')); s3.appendChild(h3);
+    let rating = 'adult'; const rate = el('div', 'rate');
+    (menus ? menus.ratings : []).forEach(r => { const o = btn('opt', null, null, () => { rating = r.id; [...rate.children].forEach(x => x.setAttribute('aria-pressed', x.dataset.id === r.id)); });
+      o.dataset.id = r.id; o.setAttribute('aria-pressed', r.id === rating); o.append(el('span', '', r.label), el('span', 's', r.says)); rate.appendChild(o); });
+    s3.appendChild(rate);
+    const acts = el('div', 'acts');
+    acts.append(btn('btn pri', '🎬 Start the project', null, async () => { try { const d = await api('POST', { op: 'new', title: name.value, ids: [...chosen], rating }); show(d); } catch (e) { oops(e); } }),
+                btn('btn', '✕ Cancel', null, list));
+    main.append(sec, s2, s3, acts); name.focus();
+  }
+
+  /* ───────── one project ───────── */
+  async function open(id) { main.replaceChildren(el('div', 'empty', 'Loading…')); try { show(await api('GET', null, '?id=' + encodeURIComponent(id))); } catch (e) { main.replaceChildren(el('div', 'err', String(e.message))); } }
+  async function post(body) { try { show(await api('POST', { id: P.id, ...body })); } catch (e) { oops(e); } }
+  function section(n, label, pickText) { const s = el('div', 'sec'); const h = el('div', 'h'); h.append(el('span', 'n', String(n)), el('span', '', label)); const pk = el('span', 'pick', pickText || ''); h.appendChild(pk); s.appendChild(h); s._pick = pk; return s; }
+  const T = id => (P.menus.targets.find(t => t.id === id) || {}).label || id;
+  function show(d) {
+    P = d; const M = d.menus;
+    $('back').hidden = false; $('back').onclick = list; $('title').textContent = '🎬 ' + d.title; history.replaceState(null, '', '/charproj?id=' + encodeURIComponent(d.id));
+    main.replaceChildren(); const wrap = el('div', 'wrap'); const left = el('div'); const right = el('div'); wrap.append(left, right); main.appendChild(wrap);
+    const names = d.cast.map(c => c.name + ' v' + c.version).join(', ');
+    /* ① cast */
+    const s1 = section(1, '🎭 Cast', names); const th = el('div', 'thumbs');
+    d.cast.forEach(c => { const w = el('div', 'who'); if (c.anchor_path) { const i = el('img'); i.src = pic(c.anchor_path); i.alt = c.name; i.loading = 'lazy'; w.appendChild(i); }
+      w.appendChild(el('div', 'nm', c.name)); const lib = (d.library || []).find(x => x.id === c.id) || {}; const maxV = Math.max(c.version || 1, lib.version || 1);
+      const sel = el('select'); sel.title = 'Which version of ' + c.name + ' this project uses'; for (let v = 1; v <= maxV; v++) { const o = el('option', '', 'v' + v + (v === maxV ? ' (newest)' : '')); o.value = v; if (v === c.version) o.selected = true; sel.appendChild(o); }
+      sel.onchange = () => post({ op: 'cast', pin: c.id, version: +sel.value }); w.appendChild(sel);
+      if (d.cast.length > 1) { let armed = 0; const x = btn('btn x', '✕ Remove', null, () => { if (!armed) { armed = setTimeout(() => { armed = 0; x.textContent = '✕ Remove'; }, 4000); x.textContent = 'Tap again'; return; } clearTimeout(armed); post({ op: 'cast', drop: c.id }); }); w.appendChild(x); }
+      th.appendChild(w); });
+    s1.appendChild(th);
+    const addable = (d.library || []).filter(x => !d.cast.some(c => c.id === x.id));
+    if (addable.length) { const det = el('details', 'more'); det.appendChild(el('summary', '', '➕ Add a character (' + addable.length + ' in the library)')); const g = el('div', 'thumbs');
+      addable.forEach(x => { const w = btn('who', null, 'Add ' + x.name, () => post({ op: 'cast', add: [x.id] })); if (x.anchor_path) { const i = el('img'); i.src = pic(x.anchor_path); i.alt = x.name; i.loading = 'lazy'; w.appendChild(i); } w.appendChild(el('div', 'nm', x.name)); g.appendChild(w); });
+      det.appendChild(g); s1.appendChild(det); }
+    left.appendChild(s1);
+    /* ② targets */
+    const s2 = section(2, '🎯 What it is for', d.targets.length ? d.targets.map(T).join(' · ') : 'nothing picked'); const ch = el('div', 'chips');
+    M.targets.forEach(t => { const on = d.targets.includes(t.id); const c = btn('chip', t.label + ' · ' + t.frame, t.out, () => post({ op: 'set', targets: on ? d.targets.filter(x => x !== t.id) : [...d.targets, t.id] })); c.setAttribute('aria-pressed', on); ch.appendChild(c); });
+    s2.appendChild(ch); s2.appendChild(el('div', 'note', 'Pick one or more — each gets its own frame and export in later steps.')); left.appendChild(s2);
+    /* ③ genre ④ mood */
+    const s3 = section(3, '🎞 Genre', d.genre || 'not picked'); const g3 = el('div', 'chips');
+    M.genres.forEach(g => { const c = btn('chip', g, null, () => post({ op: 'set', genre: d.genre === g ? '' : g })); c.setAttribute('aria-pressed', d.genre === g); g3.appendChild(c); });
+    const gi = el('input'); gi.placeholder = 'or type your own genre'; gi.value = M.genres.includes(d.genre) ? '' : d.genre; gi.onchange = () => post({ op: 'set', genre: gi.value.trim() }); gi.style.marginTop = '8px';
+    s3.append(g3, gi); left.appendChild(s3);
+    const s4 = section(4, '🌗 Mood', d.mood || 'not picked'); const g4 = el('div', 'chips');
+    M.moods.forEach(g => { const c = btn('chip', g, null, () => post({ op: 'set', mood: d.mood === g ? '' : g })); c.setAttribute('aria-pressed', d.mood === g); g4.appendChild(c); });
+    const mi = el('input'); mi.placeholder = 'or type your own mood'; mi.value = M.moods.includes(d.mood) ? '' : d.mood; mi.onchange = () => post({ op: 'set', mood: mi.value.trim() }); mi.style.marginTop = '8px';
+    s4.append(g4, mi); left.appendChild(s4);
+    /* ⑤ rating */
+    const s5 = section(5, '🔞 Rating', d.rules.label); const rate = el('div', 'rate');
+    M.ratings.forEach(r => { const o = btn('opt', null, null, () => post({ op: 'set', rating: r.id })); o.setAttribute('aria-pressed', r.id === d.rating); o.append(el('span', '', r.label), el('span', 's', r.says)); rate.appendChild(o); });
+    s5.appendChild(rate); s5.appendChild(el('div', 'note', 'The rating decides which models may draw, the privacy switch, and where the result may be published.')); left.appendChild(s5);
+    /* ⑥ looks */
+    const s6 = section(6, '👗 Project look per character', d.cast.length + (d.cast.length === 1 ? ' character' : ' characters'));
+    s6.appendChild(el('div', 'note', 'Characters were created bare (scars and birthmarks kept). Everything here is an add-on for this project only — the library card stays as created.'));
+    d.cast.forEach(c => s6.appendChild(lookBlock(c)));
+    left.appendChild(s6);
+    /* notes + next */
+    const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
+    s7.appendChild(ta); left.appendChild(s7);
+    const nx = el('div', 'acts'); const nb = btn('btn pri', '📖 Next: Story + beats', 'M3 — comes next; needs a target, a genre and a mood first'); nb.disabled = true; nx.appendChild(nb);
+    nx.appendChild(el('span', 'note', d.ready ? 'Story + beats is the next build (M3).' : 'Pick a target, a genre and a mood to be ready for the story step.')); left.appendChild(nx);
+    /* 📋 right now */
+    right.appendChild(nowPanel(d));
+  }
+  function lookBlock(c) {
+    const lk = c.look || { notes: '', closet: [], add_ons: {} }, box = el('div', 'look');
+    box.appendChild(el('div', '', '🎭 ' + c.name + ' v' + c.version)).style.fontWeight = '650';
+    box.appendChild(el('div', 'cont', '📎 Continuity: ' + (P.continuity[c.id] || '')));
+    const save = extra => post({ op: 'look', cid: c.id, ...extra });
+    /* ⭐ closet from the shared wardrobe */
+    const det = el('details', 'more'); det.appendChild(el('summary', '', '👗 Clothes from the wardrobe' + (lk.closet.length ? ' · ' + lk.closet.length + ' on' : '')));
+    if (!(P.wardrobe || []).length) det.appendChild(el('div', 'note', 'The shared wardrobe is empty — add items on the Desk (👗 Wardrobe).'));
+    const cl = el('div', 'closet'); const picked = new Set(lk.closet);
+    (P.wardrobe || []).forEach(w => { const l = el('label'); const i = el('input'); i.type = 'checkbox'; i.checked = picked.has(w.id); i.onchange = () => { i.checked ? picked.add(w.id) : picked.delete(w.id); save({ closet: [...picked] }); };
+      l.append(i, el('span', '', w.name + (w.kind ? ' · ' + w.kind : ''))); cl.appendChild(l); });
+    det.appendChild(cl); box.appendChild(det);
+    /* add-ons as tags */
+    P.menus.add_ons.forEach(a => { const cur = (lk.add_ons || {})[a.id] || []; box.appendChild(el('label', 'l', a.label + (a.id === 'tattoos' ? ' — write "what @ where"' : a.id === 'tan_lines' ? ' — e.g. "bikini", "shorts"' : '')));
+      const tags = el('div', 'tags'); cur.forEach((x, i) => { const t = el('span', 'tag', x); t.appendChild(btn('', '✕', 'Remove', () => save({ add_ons: { [a.id]: cur.filter((_, j) => j !== i) } }))); tags.appendChild(t); });
+      const row = el('div', 'addrow'); const inp = el('input'); inp.placeholder = a.id === 'tattoos' ? 'rose @ left shoulder' : a.id === 'piercings' ? 'small silver nose stud' : a.id === 'clothes' ? 'one-off item not in the wardrobe' : a.id === 'accessories' ? 'thin gold chain' : 'bikini';
+      const go = () => { const v = inp.value.trim(); if (!v) return; save({ add_ons: { [a.id]: [...cur, v] } }); }; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+      row.append(inp, btn('btn', '➕', 'Add', go)); box.append(tags, row); });
+    box.appendChild(el('label', 'l', '✏️ Look notes (hair for this project, makeup, anything the pictures must keep)'));
+    const ta = el('textarea'); ta.value = lk.notes || ''; ta.onchange = () => save({ notes: ta.value }); box.appendChild(ta);
+    return box;
+  }
+  function nowPanel(d) {
+    const n = el('div', 'now'); const h = el('div', 'h'); h.append(el('span', '', '📋 Right now'), el('span', 'tgl badge', d.ready ? '✅ ready for story' : '⏳ setting up')); n.appendChild(h);
+    const body = el('div', 'body'); n.appendChild(body);
+    h.onclick = () => n.classList.toggle('open');
+    const row = (k, v, miss) => { const r = el('div', 'row'); r.append(el('div', 'k', k), el('div', 'v' + (miss ? ' miss' : ''), v)); body.appendChild(r); };
+    row('Project', d.title);
+    row('Cast', d.cast.map(c => c.name + ' v' + c.version).join(', '));
+    row('For', d.targets.length ? d.targets.map(T).join(', ') : 'pick a target', !d.targets.length);
+    row('Genre', d.genre || 'pick a genre', !d.genre);
+    row('Mood', d.mood || 'pick a mood', !d.mood);
+    row('Rating', d.rules.label);
+    body.appendChild(el('div', 'says', d.rules.says));
+    const lk = el('div', 'row'); lk.append(el('div', 'k', 'Looks')); const v = el('div', 'v'); d.cast.forEach(c => v.appendChild(el('div', 'note', (d.continuity[c.id] || '')))); lk.appendChild(v); body.appendChild(lk);
+    const fo = el('div', 'row'); fo.append(el('div', 'k', 'Files'), el('div', 'v note', '~/hermes-data/ailab/character-projects/' + d.id)); body.appendChild(fo);
+    return n;
+  }
+
+  if (qs.get('id')) open(qs.get('id')); else if (qs.get('new')) newForm(qs.get('new')); else list();
+})();
+</script>
+</body>
+</html>
