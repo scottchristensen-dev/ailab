@@ -230,32 +230,28 @@ def to_buddy(f: Path, name: str) -> dict:
 
 
 # ---------------------------------------------------------------- 🎮 game pack
-def _matte():
-    """Hermes's cut-out (BiRefNet) when importable here, else None → backdrops stay."""
-    if not _forge():
-        return None
+IMG_PY = os.path.expanduser(os.environ.get("HERMES_IMAGE_STUDIO_PY", "~/hermes-forge/venvs/image-studio/bin/python"))
+MATTE_TIMEOUT_S = 20 * 60                 # includes waiting for the card (CardSlot / Kairos)
+
+
+def card_matte(frames: list[Path], run=subprocess.run) -> dict:
+    """✂️ See-through on gandalf's card: Hermes's matte_batch in the Image Studio venv (onnxruntime-gpu, ~0.2 s a frame).
+    Live 12-08 the Lab's own python ran BiRefNet on the CPU — ~7 min a beat, starved the Argus phone, froze Chrome.
+    → {ok, done, engine, ms_per_frame} or {ok: False, error}. Never falls back to the CPU."""
+    root = Path(os.environ.get("HERMES_ROOT") or Path.home() / "hermes")
+    if not os.path.isfile(IMG_PY) or not (root / "forge" / "image_studio" / "ai" / "matte_batch.py").is_file():
+        return {"ok": False, "error": "Hermes's Image Studio (the cut-out on the graphics card) isn't on this computer"}
     try:
-        from forge.eidolon import cutout as CU                    # noqa: PLC0415
-        return CU.default_matte()
-    except Exception:                                             # noqa: BLE001
-        return None
-
-
-def _see_through(frames: list[Path], matte) -> int:
-    import cv2                                                    # noqa: PLC0415 — only when the matte loaded (Hermes's deps)
-    import numpy as np                                            # noqa: PLC0415
-    n = 0
-    for f in frames:
-        bgr = cv2.imread(str(f), cv2.IMREAD_COLOR)
-        if bgr is None:
+        r = run([IMG_PY, "-m", "forge.image_studio.ai.matte_batch", json.dumps([str(f) for f in frames])], cwd=str(root),
+                capture_output=True, text=True, timeout=MATTE_TIMEOUT_S, env={**os.environ, "HERMES_GPU_ONLY": "1"})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "error": f"the cut-out didn't finish ({str(e)[:120]})"}
+    for line in reversed((r.stdout or "").strip().splitlines()):
+        try:
+            return json.loads(line)
+        except ValueError:
             continue
-        a = matte(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))           # Hermes's matte.alpha takes RGB
-        a = np.clip(a * 255 if a.dtype != np.uint8 and a.max() <= 1.0 else a, 0, 255).astype(np.uint8)
-        if a.shape[:2] != bgr.shape[:2]:
-            a = cv2.resize(a, (bgr.shape[1], bgr.shape[0]))
-        cv2.imwrite(str(f), np.dstack([bgr, a]))
-        n += 1
-    return n
+    return {"ok": False, "error": f"no answer from the cut-out ({(r.stderr or '')[-160:]})"}
 
 
 def tres(slug: str, anims: list[str], frames: int, cell: int, fps: int = 8) -> str:
@@ -286,7 +282,7 @@ def project_godot(slug: str, title: str) -> str:
             'config/features=PackedStringArray("4.3")\n\n[display]\n\nwindow/size/viewport_width=512\nwindow/size/viewport_height=512\n')
 
 
-def game(p: dict, note, mcp=None) -> dict:
+def game(p: dict, note, mcp=None, see_through: bool = True) -> dict:
     beats = clip_beats(p)
     if not beats:
         raise ExportError("not_ready", "🎞", "No fresh clips yet — make them in ⑩ first.")
@@ -303,10 +299,7 @@ def game(p: dict, note, mcp=None) -> dict:
         D = Path(d)
         pack = D / "pack"
         (pack / slug).mkdir(parents=True)
-        matte = _matte()
-        if not matte:
-            notes.append("Backdrops kept — Hermes's cut-out model isn't reachable from the Lab here. 🎭 Desk buddy can cut one out.")
-        rows = []
+        dirs = []
         for r, s in enumerate(beats):
             clip = CC.clip_file(p["id"], s["k"])
             L = _dur(clip) or float(s["clip"].get("seconds") or 4)
@@ -323,11 +316,22 @@ def game(p: dict, note, mcp=None) -> dict:
                 nxt = fr / f"f{len(got) + 1:02d}.png"
                 shutil.copyfile(got[-1], nxt)
                 got.append(nxt)
-            if matte:
-                try:
-                    _see_through(got, matte)
-                except Exception as e:                            # noqa: BLE001
-                    notes.append(f"Cut-out failed on {anims[r]} ({str(e)[:80]}) — backdrop kept there.")
+            dirs.append(fr)
+        see = False
+        if see_through:
+            allf = [f for fr in dirs for f in sorted(fr.glob("f*.png"))]
+            note(f"✂️ Cutting out {len(allf)} frames on the graphics card…")
+            m = card_matte(allf)
+            see = bool(m.get("ok")) and m.get("done") == len(allf)
+            if see:
+                notes.append(f"✂️ See-through on the card: {m['done']} frames · {m.get('ms_per_frame')} ms each · {m.get('engine') or 'BiRefNet'}")
+            else:
+                notes.append("Backdrops kept — " + (m.get("error") or f"only {m.get('done', 0)} of {len(allf)} frames were cut out")
+                             + ". 🎭 Desk buddy can cut one out.")
+        else:
+            notes.append("Backdrops kept (see-through was off).")
+        rows = []
+        for r, fr in enumerate(dirs):
             row = D / f"row{r}.png"
             why = _run([ff, "-y", "-loglevel", "error", "-framerate", "1", "-i", str(fr / "f%02d.png"), "-vf",
                         f"format=rgba,pad={CELL}:{CELL}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,tile={FRAMES}x1",
@@ -364,7 +368,7 @@ def game(p: dict, note, mcp=None) -> dict:
                 if f.is_file():
                     zf.write(f, f.relative_to(pack).as_posix())
     rec = {"file": z.name, "sheet": f"{_slug(p)}-sheet.png", "anims": anims, "frames": FRAMES, "cell": CELL,
-           "see_through": bool(matte), "at": time.time(), "notes": notes, "handed": {}}
+           "see_through": see, "at": time.time(), "notes": notes, "handed": {}}
     return _store(p, "game", rec)
 
 

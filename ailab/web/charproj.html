@@ -94,6 +94,8 @@
   .job { background: var(--calm); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
   .crewq { border-top: 1px solid var(--line); padding: 8px 0; }
   .crewq .q, .est .q { font-weight: 600; margin-top: 8px; }
+  .chkrow { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; cursor: pointer; }
+  .chkrow input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: 0 0 auto; }
   .est a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; margin-top: 6px; }
   .beat video { width: 100%; max-height: 320px; border-radius: 10px; background: var(--calm); display: block; margin: 6px 0; }
   .est { border: 1px solid var(--accent); border-radius: 12px; padding: 10px; margin: 8px 0; background: var(--panel2); }
@@ -382,7 +384,10 @@
         const hb = (r.handed || {}).buddy || {}; box.appendChild(hb.ok ? hlink('/eidolon?buddy=' + encodeURIComponent(hb.id), '🎭 Open in Desk buddy', 'Cut it out (see-through) and put it on the desk') : el('div', 'note', '🎭 ' + (hb.why || 'Not handed to Desk buddy'))); }
       s11.appendChild(box); }
     /* 🎮 game */
-    { const [box, r, a] = card('game', o.game, b => b.appendChild(el('div', 'note', 'Animations: ' + (o.game.anims || []).join(' · '))));
+    { let see = !(ex.game && ex.game.see_through === false && (ex.game.notes || []).some(n => /see-through was off/.test(n)));
+      const [box, r, a] = card('game', o.game, b => { b.appendChild(el('div', 'note', 'Animations: ' + (o.game.anims || []).join(' · ')));
+        const l = el('label', 'chkrow'); const c = el('input'); c.type = 'checkbox'; c.checked = see; c.onchange = () => { see = c.checked; };
+        l.append(c, el('span', '', '✂️ See-through sprites — cut out on the graphics card (about 0.2 s a frame)')); b.appendChild(l); b._args = () => ({ see_through: see }); });
       if (r) { if (r.sheet_url) { const i = el('img'); i.src = r.sheet_url; i.alt = 'Sprite sheet'; i.style.width = '100%'; i.style.background = 'repeating-conic-gradient(#8884 0 25%, #0000 0 50%) 0 0/16px 16px'; i.style.borderRadius = '8px'; box.insertBefore(i, a); }
         const dl = el('a', 'btn', '⬇ Download the Godot pack (.zip)'); dl.href = r.url; dl.setAttribute('download', r.file); box.appendChild(dl);
         box.appendChild(el('div', 'note', (r.see_through ? 'See-through sprites' : 'Backdrop kept') + ` · ${r.frames} frames × ${(r.anims || []).length} animations · ${r.cell} px cells`)); }

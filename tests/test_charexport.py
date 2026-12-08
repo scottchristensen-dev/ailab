@@ -124,6 +124,36 @@ class Exports(unittest.TestCase):
         self.assertTrue(any("Backdrops kept" in n for n in rec["notes"]))
         self.assertTrue(any("Opens in Godot" in n for n in rec["notes"]))
 
+    def test_card_matte_reads_the_json_line_and_never_runs_without_hermes(self):
+        self.assertFalse(CE.card_matte([Path("/x.png")])["ok"])                     # HERMES_ROOT points nowhere
+        root = Path(self.tmp.name) / "hermes"
+        (root / "forge" / "image_studio" / "ai").mkdir(parents=True)
+        (root / "forge" / "image_studio" / "ai" / "matte_batch.py").write_text("")
+        os.environ["HERMES_ROOT"] = str(root)
+        py = Path(self.tmp.name) / "py"
+        py.write_text("")
+        old = CE.IMG_PY
+        CE.IMG_PY = str(py)
+        try:
+            seen = {}
+
+            class R:
+                stdout, stderr = 'log line\n{"ok": true, "done": 2, "engine": "onnxruntime-gpu", "ms_per_frame": 180}\n', ""
+
+            def fake(cmd, **kw):
+                seen.update(cmd=cmd, env=kw.get("env", {}))
+                return R()
+            out = CE.card_matte([Path("/a.png"), Path("/b.png")], run=fake)
+        finally:
+            CE.IMG_PY = old
+        self.assertEqual(out["done"], 2)
+        self.assertEqual(seen["cmd"][1:3], ["-m", "forge.image_studio.ai.matte_batch"])
+        self.assertEqual(seen["env"]["HERMES_GPU_ONLY"], "1")
+
+    def test_game_without_see_through_says_so(self):
+        p = CE.game(_clipped("adult", "game", n=1), self.note, None, see_through=False)
+        self.assertTrue(any("see-through was off" in n for n in p["exports"]["game"]["notes"]))
+
     def test_video_with_voices_then_quickcut_needs_hermes(self):
         p = _clipped("adult", "social")
         m = VoiceMCP()
