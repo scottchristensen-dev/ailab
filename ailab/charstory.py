@@ -34,7 +34,9 @@ BEATS_SYS = ("You plan {form} told in beats (shots). Reply with JSON only: {{\"o
              "when = time + light for that beat. mood = ONE word from this list that fits the beat: {moods} (the project's "
              "overall mood is \"{mood}\" — beats may differ from it as the story turns). props exactly as the bible names them. "
              "line = one short spoken sentence or \"\". {extra} Never put text, signs or writing in a beat. Stay true to the bible.")
-FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats: ONE place for every beat (same where, same "
+FORM = {"desk": ("a seamless looping clip of an on-screen companion character (a 'desk buddy' that stands on the user's "
+                 "computer screen — NOT a person at a desk) told in {n} beats: body movement only — no furniture, no desk, no "
+                 "chair, no laptop, no objects in hand; ONE place for every beat (same where, same "
                  "camera: fixed, full body head to toe, plain uncluttered backdrop), small idle actions that a person on a "
                  "desktop could watch for minutes, and the last beat ends in "
                  "the same pose the first beat starts from so it loops", 4),
@@ -43,6 +45,7 @@ FORM = {"desk": ("a seamless looping desk-buddy clip told in {n} beats: ONE plac
         "youtube": ("a short horizontal YouTube video, 30–60 seconds", 8),
         "social": ("a short vertical social video, 15–30 seconds (beat 1 is the hook)", 6)}
 ONE_PLACE = ("desk", "game")
+ONE_PLACE_SECONDS = 5
 ONE_PLACE_CAMERA = "fixed camera, full body head to toe with space above the head and below the feet, centred"
 ONE_PLACE_WHERE = "plain evenly lit light-grey studio backdrop, empty floor, nothing else in the picture"
 EXTRA_PEOPLE_NEG = "extra people, second person, another woman, another man, background people, crowd, reflection of a person"
@@ -127,6 +130,7 @@ def plan(p: dict, writer, wardrobe: dict | None = None, replan: bool = False) ->
             s["where"] = ONE_PLACE_WHERE
             s["camera"] = ONE_PLACE_CAMERA
             s["props"] = []                                      # live 12-08: bible props floated in her hands (laptop, mug)
+            s["seconds"] = ONE_PLACE_SECONDS                     # live 12-08: Wan 2.2 5B makes 5 s; 8-s beats froze 3 s
     st.update({"outline": str(d.get("outline") or "").strip()[:2000], "beats": beats, "form": t, "writer": who,
                "usd": round(float(st.get("usd") or 0) + usd, 4), "planned": time.time()})
     p["stage"] = "story"

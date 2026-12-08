@@ -212,6 +212,8 @@ class OnePlace(unittest.TestCase):
         self.assertTrue(all(b["camera"] == CS.ONE_PLACE_CAMERA for b in bs))
         self.assertTrue(all(b["where"] == CS.ONE_PLACE_WHERE for b in bs))
         self.assertIn("ONE place", CS.FORM["desk"][0])
+        self.assertIn("NOT a person at a desk", CS.FORM["desk"][0])
+        self.assertTrue(all(b["seconds"] == CS.ONE_PLACE_SECONDS for b in bs))
         self.assertIn("same pose the first beat starts", CS.FORM["desk"][0])
         self.assertIn("never a single word", CS.BEATS_SYS)
 
