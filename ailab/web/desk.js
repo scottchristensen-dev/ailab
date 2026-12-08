@@ -703,6 +703,16 @@
     });
   }
 
+  /* 📱 2026-12-08 Argus: the soft keyboard doesn't shrink a fixed panel, so the New character form's 🎨 button sat behind it
+     and #sidebody had nothing to scroll. Fit the side panel to the visible part of the screen while the keyboard is up. */
+  if (window.visualViewport) {
+    const fitSide = () => { const s = $('side'); if (!s) return; const v = visualViewport, kb = innerHeight - (v.offsetTop + v.height);
+      if (kb > 80) { s.style.top = Math.max(v.offsetTop, 0) + 'px'; s.style.bottom = Math.round(kb) + 'px'; }
+      else { s.style.top = ''; s.style.bottom = ''; } };
+    visualViewport.addEventListener('resize', fitSide); visualViewport.addEventListener('scroll', fitSide);
+    document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#sidebody')) setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 300); });
+  }
+
   /* ---------- boot ---------- */
   async function boot() {
     try {

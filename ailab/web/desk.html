@@ -82,7 +82,7 @@
   .tick .s { color: var(--dim); }
   .tick .gthumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
   .tick .s { flex: 1; }
-  #sidebody input[type="text"], #sidebody input[type="number"] { width: 100%; margin: 4px 0; }
+  #sidebody input[type="text"], #sidebody input[type="number"], #sidebody select { width: 100%; margin: 4px 0; min-height: 44px; box-sizing: border-box; }   /* 2026-12-08 Argus: Age was 30 px */
   .thumbs button { padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); width: 88px; height: 88px; overflow: hidden; cursor: pointer; }
   .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .askc { border: 1px solid var(--accent); border-radius: var(--r); padding: 12px; background: var(--panel); display: grid; gap: 8px; }
@@ -186,6 +186,6 @@
 </dialog>
 
 <script src="/chat-sidebar.js?v=14"></script>
-<script src="/desk.js?v=4"></script>
+<script src="/desk.js?v=5"></script>
 </body>
 </html>
