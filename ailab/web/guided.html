@@ -1955,7 +1955,14 @@
     if (a.kind === 'video') { const w = el('span', 'vbadge'); w.appendChild(t); return w; }
     return t;
   }
+  /* 🖼 2026-12-08 Scott: pictures/videos open in the shared big view with ‹ › through this chat's attachments (lab-lightbox.js) */
+  const lbOk = a => (a.kind === 'video' && a.full && /\.(mp4|webm)$/i.test(a.full)) || (a.kind === 'image' && (a.full || thumbs[a.id]));
+  const lbItem = a => ({ src: a.full ? media(a.full) : thumbs[a.id], kind: a.kind, title: a.name, fallback: a.thumb ? media(a.thumb) : '' });
   function openFile(a) {
+    if (window.HermesLightbox && lbOk(a)) {
+      let all = ((chat && chat.pending) || []).filter(lbOk); if (all.indexOf(a) < 0) all = [a];
+      HermesLightbox.open(all.map(lbItem), all.indexOf(a)); return;
+    }
     const b = $('lbbody'); b.innerHTML = ''; $('lbname').textContent = a.name;
     if (a.kind === 'video' && a.full && /\.(mp4|webm)$/i.test(a.full)) { const v = el('video'); v.controls = true; v.playsInline = true; v.src = media(a.full); b.appendChild(v); }
     else if (a.kind === 'image' && (a.full || thumbs[a.id])) { const im = el('img'); im.src = a.full ? media(a.full) : thumbs[a.id]; im.alt = a.name; b.appendChild(im); }
@@ -2239,5 +2246,6 @@
 })();
 </script>
 <script src="/desk-buddy-lab.js" defer></script><!-- 🎭 2026-12-02 Desk buddy chip on media -->
+<script src="/lab-lightbox.js?v=2026-12-08a" defer></script>
 </body>
 </html>
