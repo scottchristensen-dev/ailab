@@ -186,6 +186,13 @@ class Exports(unittest.TestCase):
         rec = CE.desk(p, self.note)["exports"]["desk"]
         self.assertAlmostEqual(rec["seconds"], 4.0 - CE.XFADE_S, delta=0.25)
 
+    def test_speaker_planned_else_turns(self):
+        names = ["Ash", "Cyn"]
+        self.assertEqual(CE.speaker_of({"k": 0, "who": ["Ash", "Cyn"], "speaker": "Cyn"}, names), "Cyn")
+        self.assertEqual(CE.speaker_of({"k": 0, "who": ["Ash", "Cyn"]}, names), "Ash")
+        self.assertEqual(CE.speaker_of({"k": 1, "who": ["Ash", "Cyn"]}, names), "Cyn")
+        self.assertEqual(CE.speaker_of({"k": 3, "who": []}, names), "")
+
     def test_bad_export_names_refused(self):
         p = _clipped()
         for bad in ("../project.json", "x/../../a", "", ".hidden"):
