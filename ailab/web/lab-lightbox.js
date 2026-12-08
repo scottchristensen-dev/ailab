@@ -16,7 +16,7 @@
 (function(){
   if (window.HermesLightbox) return;
   var MIN = 64, V = null, BEFORE = null;
-  var IMG_EXT = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|$)/i, VID_EXT = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i;
+  var IMG_EXT = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?|#|&|$)/i, VID_EXT = /\.(mp4|webm|mov|m4v|ogv)(\?|#|&|$)/i;
   var CSS = '.hlb{position:fixed;inset:0;z-index:9600;background:rgba(8,12,18,.95);display:flex;flex-direction:column;color:#e8dfc8;font:17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;outline:none}' +
     '.hlb-top{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}' +
     '.hlb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
@@ -37,7 +37,7 @@
   function srcOf(el){ if (el.tagName === 'A') return el.href;
     var s = el.currentSrc || el.getAttribute('src') || ''; if (!s && el.querySelector){ var so = el.querySelector('source[src]'); if (so) s = so.src; } return s; }
   function isMediaHref(a){ if (a.hasAttribute('data-hlb-src')) return true; var h = a.getAttribute('href') || ''; if (!h || /^(javascript|mailto|tel):/i.test(h)) return false;
-    try { var p = new URL(h, location.href).pathname; return IMG_EXT.test(p) || VID_EXT.test(p); } catch (e){ return false; } }
+    try { var u = new URL(h, location.href), p = u.pathname + decodeURIComponent(u.search); return IMG_EXT.test(p) || VID_EXT.test(p); } catch (e){ return false; } }   // ?path=…png counts (AI Lab file links)
   function bigger(u){ return String(u || '').replace(/([?&])(thumb|preview)=(1|true|yes)(&|(?=#)|$)/g, function(_, a, b, c, d){ return d === '&' ? a : ''; }); }
   function nameFrom(u){ try { var p = decodeURIComponent(new URL(u, location.href).pathname.split('/').pop() || ''); return p.replace(/\.[a-z0-9]{2,5}$/i, ''); } catch (e){ return ''; } }
 
@@ -66,10 +66,10 @@
     return bigEnough(el) && !blurred(el); }
   function item(el){
     if (el.tagName === 'A') { var u = el.getAttribute('data-hlb-src') || el.href;
-      return {src: u, kind: el.getAttribute('data-hlb-kind') || (VID_EXT.test(u) ? 'video' : 'image'), title: el.getAttribute('data-hlb-title') || el.textContent.trim() || nameFrom(u), el: el}; }
+      return {src: u, kind: el.getAttribute('data-hlb-kind') || (VID_EXT.test(decodeURIComponent(u)) ? 'video' : 'image'), title: el.getAttribute('data-hlb-title') || el.textContent.trim() || nameFrom(u), el: el}; }
     var a = el.closest('a[href]'), own = srcOf(el);
     var full = el.getAttribute('data-hlb-src') || (a && isMediaHref(a) ? (a.getAttribute('data-hlb-src') || a.href) : '') || bigger(own);
-    var kind = el.getAttribute('data-hlb-kind') || (el.tagName === 'VIDEO' || VID_EXT.test(full) ? 'video' : 'image');
+    var kind = el.getAttribute('data-hlb-kind') || (el.tagName === 'VIDEO' || VID_EXT.test(decodeURIComponent(full)) ? 'video' : 'image');
     return {src: full, fallback: own !== full ? own : '', kind: kind, poster: el.tagName === 'VIDEO' ? (el.poster || '') : '',
       title: el.getAttribute('data-hlb-title') || el.getAttribute('alt') || el.getAttribute('title') || el.getAttribute('aria-label') || (a && a.title) || nameFrom(full), el: el}; }
   function cands(root, el){
