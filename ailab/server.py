@@ -836,7 +836,7 @@ class App:
             mcp = self._cast_mcp()
             voice, music = str(b.get("voice") or "off"), str(b.get("music") or "")
             fn = {"desk": lambda note: CE.desk(CP.load(p["id"]), note)["exports"]["desk"].get("handed"),
-                  "game": lambda note: CE.game(CP.load(p["id"]), note, mcp)["exports"]["game"].get("notes"),
+                  "game": lambda note: CE.game(CP.load(p["id"]), note, mcp, b.get("see_through", True) is not False)["exports"]["game"].get("notes"),
                   "video": lambda note: CE.video(CP.load(p["id"]), mcp, voice, music, note)["exports"]["video"].get("notes")}[kind]
             CS.start(p["id"], "export", fn)
             return CP.load(p["id"])
