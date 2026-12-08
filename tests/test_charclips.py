@@ -286,5 +286,29 @@ class BatchSlot(unittest.TestCase):
         self.assertIn("NEED_BATCH_MARK if local", src)
 
 
+
+class SharedTimes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AILAB_HOME"] = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AILAB_HOME", None)
+
+    def test_new_project_uses_times_measured_elsewhere(self):
+        self.assertEqual(CC.shared_times("local/wan-test"), [])
+        CC.add_shared_time("local/wan-test", 600.0)
+        CC.add_shared_time("local/wan-test", 700.0)
+        self.assertEqual(CC.shared_times("local/wan-test"), [600.0, 700.0])
+        os.environ["HERMES_ROOT"] = os.path.join(self.tmp.name, "nowhere")
+        try:
+            est = CC.estimate(_boarded(), ClipMCP(), [0])
+        finally:
+            os.environ.pop("HERMES_ROOT", None)
+        self.assertTrue(est["ai"]["time_known"])
+        self.assertEqual(est["ai"]["per_clip_s"], 650.0)
+
+
 if __name__ == "__main__":
     unittest.main()

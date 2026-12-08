@@ -30,6 +30,31 @@ class ClipError(CP.ProjError):
     pass
 
 
+def _times_file() -> Path:
+    return CP.root() / "_clip_times.json"
+
+
+def shared_times(model: str) -> list[float]:
+    """Measured seconds per clip for a local model across ALL projects (12-08: a new project said 'time unknown' though
+    gandalf had timed 6 Wan clips that morning)."""
+    try:
+        import json as _j                                         # noqa: PLC0415
+        return list((_j.loads(_times_file().read_text(encoding="utf-8")) or {}).get(model) or [])
+    except Exception:                                             # noqa: BLE001
+        return []
+
+
+def add_shared_time(model: str, secs: float) -> None:
+    import json as _j                                             # noqa: PLC0415
+    try:
+        d = _j.loads(_times_file().read_text(encoding="utf-8")) if _times_file().is_file() else {}
+    except Exception:                                             # noqa: BLE001
+        d = {}
+    d[model] = (list(d.get(model) or []) + [float(secs)])[-20:]
+    _times_file().parent.mkdir(parents=True, exist_ok=True)
+    _times_file().write_text(_j.dumps(d), encoding="utf-8")
+
+
 def clips_dir(pid: str) -> Path:
     return CP._dir(pid) / "clips"
 
@@ -125,7 +150,7 @@ def estimate(p: dict, mcp, which: list[int] | None = None) -> dict:
         if not local:
             est["ai"] = {"ok": False, "why": "No local video model is ready on gandalf and this rating never leaves the machine."}
         else:
-            times = st.get("clip_times") or []
+            times = st.get("clip_times") or shared_times(local)
             per = statistics.median(times) if times else None
             est["ai"] = {"ok": True, "model": local, "usd": 0.0, "per_clip_s": per, "time_s": (per or LOCAL_CAP_S) * len(beats),
                          "time_known": bool(times), "kairos": kairos._broker() is not None,
@@ -206,8 +231,11 @@ def make(p: dict, mcp, which: list[int] | None, mode: str, wardrobe: dict | None
                     if res.get("state") == "done" and o.get("path") and Path(o["path"]).is_file():
                         shutil.copyfile(o["path"], target)
                         path, cusd, how = str(target), float(o.get("usd") or 0), model or str(o.get("model") or "venice")
-                        st.setdefault("clip_times", []).append(round(time.time() - t0, 1))
+                        took = round(time.time() - t0, 1)
+                        st.setdefault("clip_times", []).append(took)
                         st["clip_times"] = st["clip_times"][-12:]
+                        if local:
+                            add_shared_time(model, took)
                     else:
                         err = str((res.get("error") or {}).get("message") or res.get("state") or "no clip came back")[:200]
                 except Exception as e:                           # noqa: BLE001 — this beat falls to pan-and-zoom
