@@ -223,7 +223,7 @@
       else if (chat && chat.busy) { text = `⏳ ${cname()} is answering…`; idle = false; }
       else if (mk && mk.state === 'running') { const st = (mk.steps || []).slice(-1)[0]; text = `🎨 ${mk.label}${st ? ' · ' + st.t : ' …'}`; idle = false; }
       else if (build && !build.fin && build.state === 'waiting') { text = `⏸ ${build.title || 'Build'} · ${(build.now || '').replace(/^⏸ /, '')}`; onTap = showBuild; idle = false; }
-      else if (build && !build.fin) { text = `${build.lane === 'api' ? '🔑' : '🚀'} ${build.title || 'Build'} · ${build.stage || '…'}${build.lane === 'api' ? ' · API key' : ''}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
+      else if (build && !build.fin) { text = `${build.lane === 'api' ? '🔑' : build.lane === 'alt' ? '🔀' : '🚀'} ${build.title || 'Build'} · ${build.stage || '…'}${build.lane === 'api' ? ' · API key' : build.lane === 'alt' ? ` · ${(build.model || 'backup model').split('/').pop()}` : ''}`; pct = Math.max(0, build.pct || 0); onTap = showBuild; idle = false; }
       else if (r) { text = `${r.pct >= 80 ? '🟢' : r.pct >= 50 ? '🟠' : '🔴'} Plan ${r.pct}% · ${r.title || 'this build'}${r.missing ? ' — needs: ' + r.missing : ''}`; pct = r.pct;
         onTap = goBuild; }                                  /* 2026-12-07: shown in Build AND Make mode, starts the build here */
       else if (f && f.project) text = `🎯 ${f.project}${f.area && f.area !== 'all' ? ' · ' + f.area : ''}${f.mode ? ' · ' + f.mode : ''}`;
