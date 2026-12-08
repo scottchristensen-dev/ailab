@@ -700,6 +700,72 @@ class App:
     def makers_privacy(self, b: dict) -> tuple[int, dict]:
         return self._mk(lambda: {"ok": True, **self._cast_mcp().call("cast_set", {"id": b.get("id"), "privacy": str(b.get("privacy") or "")})})
 
+    # ---------- 🎬 Character projects — "work with character" (M2, 2026-12-08) ----------
+    def _cp(self, fn) -> tuple[int, dict]:
+        from . import charproj as CP
+        try:
+            return self._cast_do(fn)
+        except CP.ProjError as e:
+            return 200, {"ok": False, "code": e.code, "icon": e.icon, "message": e.message}
+
+    def _cp_cards(self, ids) -> list[dict]:
+        m = self._cast_mcp()
+        return [m.call("cast_get", {"id": str(i)}) for i in (ids or []) if str(i).strip()]
+
+    def _cp_view(self, p: dict) -> dict:
+        from . import charproj as CP
+        m = self._cast_mcp()
+        try:
+            items = m.call("wardrobe_list", {}).get("items", [])
+        except Exception:                                      # noqa: BLE001 — no wardrobe yet: ids stand in for names
+            items = []
+        v = CP.view(p, {w["id"]: w for w in items})
+        v["wardrobe"] = [{k: w.get(k) for k in ("id", "name", "kind", "words")} for w in items]
+        try:
+            lst = m.call("cast_list", {})
+            v["library"] = [{k: c.get(k) for k in ("id", "name", "version", "anchor_path", "privacy")} for c in lst.get("characters", [])]
+        except Exception:                                      # noqa: BLE001
+            v["library"] = []
+        return v
+
+    def charproj_get(self, q: dict) -> tuple[int, dict]:
+        """🎬 All character projects (cards), or one project with its menus, rules, continuity, library + wardrobe."""
+        from . import charproj as CP
+        pid = str((q.get("id") or [""])[0])
+        if not pid:
+            return self._cp(lambda: {"ok": True, "projects": CP.listing(), "menus": CP.menus()})
+        return self._cp(lambda: {"ok": True, **self._cp_view(CP.load(pid))})
+
+    def charproj_post(self, b: dict) -> tuple[int, dict]:
+        """op: new {title, ids, rating} · set {id, title|rating|targets|genre|mood|notes} · cast {id, add[]|drop|pin, version}
+        · look {id, cid, notes|closet|add_ons}. Every write answers with the whole project view (the live panel redraws)."""
+        from . import charproj as CP
+        op = str(b.get("op") or "")
+        def go():
+            if op == "new":
+                p = CP.new(str(b.get("title") or ""), self._cp_cards(b.get("ids")), str(b.get("rating") or "adult"))
+                for c in p["cast"]:
+                    self._cast_mcp().call("cast_pin", {"id": c["id"], "project": p["id"]})
+                return {"ok": True, **self._cp_view(p)}
+            p = CP.load(str(b.get("id") or ""))
+            if op == "set":
+                p = CP.set_fields(p, b)
+            elif op == "cast":
+                if b.get("add"):
+                    p = CP.cast_add(p, self._cp_cards(b.get("add")))
+                    for cid in b["add"]:
+                        self._cast_mcp().call("cast_pin", {"id": str(cid), "project": p["id"]})
+                if b.get("drop"):
+                    p = CP.cast_drop(p, str(b["drop"]))
+                if b.get("pin"):
+                    p = CP.cast_pin(p, str(b["pin"]), int(b.get("version") or 1))
+            elif op == "look":
+                p = CP.look_set(p, str(b.get("cid") or ""), b)
+            else:
+                raise CP.ProjError("bad_args", "❓", "op must be new, set, cast or look.")
+            return {"ok": True, **self._cp_view(p)}
+        return self._cp(go)
+
     # ---------- 🎬 R3 video rebuild ----------
     def rebuild_get(self, q: dict) -> tuple[int, dict]:
         """⚖️ The rebuild record for one breakdown (beats, scores, film, sync table), or the project's rebuild list."""
@@ -2281,6 +2347,10 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if u.path.startswith("/api/guided/"):            # 🧭 Guided (guided chat G5b, 2026-11-27) → Hermes chat engine
                 from . import guided as GD                 # noqa: PLC0415
                 return self._send(*GD.call("GET", u.path[len("/api/guided/"):], {k: v[0] for k, v in q.items()}))
+            if u.path == "/charproj":                      # 🎬 Character projects — work with character (M2, 2026-12-08)
+                return self._send(200, (WEB / "charproj.html").read_bytes(), "text/html; charset=utf-8")
+            if u.path == "/api/charproj":
+                return self._run(app.charproj_get, q)
             if u.path == "/builds":                        # 🗂 Builds library (2026-12-07) — every chat build, review + merge
                 return self._send(200, (WEB / "builds.html").read_bytes(), "text/html; charset=utf-8")
             if u.path == "/desk":                          # 🖥 Desk — Claude-Desktop-style screen (Switchboard M5, 2026-12-05)
@@ -2545,6 +2615,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if p in ("/api/makers/run", "/api/makers/wardrobe", "/api/makers/check", "/api/makers/privacy",
                      "/api/makers/state"):                    # 🎨 M6 · 📝 drafts (2026-12-08)
                 return self._run(getattr(app, "makers_" + p.rsplit("/", 1)[1]), b if isinstance(b, dict) else {})
+            if p == "/api/charproj":                       # 🎬 character projects (M2, 2026-12-08)
+                return self._run(app.charproj_post, b if isinstance(b, dict) else {})
             if p in ("/api/cast/character", "/api/cast/use", "/api/cast/leave"):   # ⭐ 📇 asset library M1
                 return self._run(getattr(app, "cast_" + p.rsplit("/", 1)[1]), b)
             if p in ("/api/cast/choose", "/api/cast/import"):

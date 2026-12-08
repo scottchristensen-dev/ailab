@@ -396,6 +396,7 @@
     ]],
     ['Lab pages', [
       ['🗂', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
+      ['🎬', 'Character projects', 'Work with a character — cast, targets, genre, mood, rating, looks', () => '/charproj'],
       ['🧰', 'Owed on gandalf', 'Restarts, APK builds, cleanups builds left — one tap', () => '#owed'],
       ['🧪', 'Workbench (bench)', 'Models side by side, runs, library', () => '/workbench'],
       ['✦', 'Make box', 'One box: picture, video, sound', () => '/make'],
@@ -551,6 +552,7 @@
     if (draft) a.appendChild(btn('btn pri', '✅ Save to library', 'Add this character to the shared library', async () => { if (await set('save')) character(id); }));
     a.appendChild(btn('btn', '🔁 Remake with changes', 'Same character, new pictures — this look is kept as a version', () =>
       newCharacter({ ...c, body_notes: (d && d.body_notes) || c.body_notes || '' })));
+    if (!draft) a.appendChild(el('a', 'btn', '🎬 Work with character')).href = '/charproj?new=' + encodeURIComponent(id);   /* M2 2026-12-08 */
     if (draft) { let armed = 0; const del = btn('btn', '🗑 Discard', 'Throw this draft away', async () => {
         if (!armed) { armed = setTimeout(() => { armed = 0; del.textContent = '🗑 Discard'; }, 4000); del.textContent = '🗑 Tap again to discard'; return; }
         clearTimeout(armed); if (await set('discard')) { closeSide(); library(); } }); a.appendChild(del); }
