@@ -160,6 +160,8 @@
   .composer .row > .btn { flex: 0 1 auto; }
   .chatbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .chip2 { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; background: var(--bg); cursor: pointer; min-height:44px; color: inherit; font: inherit; font-size: .88rem; }
+  /* Argus 12-09: on a phone the 877 px focus picker pushed the chat + ▶ Send below the screen — chat first, picker one tap away */
+  @media (max-width: 640px) { #chatcard { order: -1; } #focusopen { width: 100%; text-align: left; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   /* M5 brain picker as option rows (2026-11-30, the approved mockup's decision-card style): on a phone each choice is one
      row — icon, name, what it is — the pick has the gold frame; no glow or bounce. Was 2×2 tiles 182 px tall. */
@@ -854,6 +856,12 @@ try {
     onChange: async st => { paintPill(st); if (C.id) { const r = await api("/api/lchat/focus", { id: C.id, focus: st }); say(r.ok ? "🎯 " + (st ? st.label : "No focus") : "⚠️ " + (r.message || "")); } else say("🎯 " + (st ? st.label : "No focus")); }
   });
   paintPill(FB.state);
+  if (matchMedia("(max-width: 640px)").matches && !FB.state) {   /* phone, no focus yet: fold the picker into one button */
+    const fc = $("focuscard"), ob = document.createElement("button");
+    ob.type = "button"; ob.className = "btn"; ob.id = "focusopen"; ob.textContent = "🎯 Aim this chat at a project (optional)";
+    ob.onclick = () => { fc.hidden = false; ob.remove(); fc.scrollIntoView({ block: "start" }); };
+    fc.hidden = true; fc.after(ob);
+  }
 } catch (e) { $("focuscard").hidden = true; }
 </script>
 <script src="/lab-lightbox.js?v=2026-12-09" defer></script>
