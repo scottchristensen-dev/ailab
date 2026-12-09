@@ -10,6 +10,14 @@
    picture is blurred (🔒 private — the privacy fold stays one deliberate tap away).
    PAGE HOOKS: data-no-lightbox (off for that box) · data-hlb (force on, even inside a button) · data-hlb-src (full-size file)
                data-hlb-kind="image|video" · data-hlb-title · data-hlb-group="name" (step through everything with that group).
+   APPROVE MODE (2026-12-09, Scott: "reviews should happen while approving in a view screen"):
+     data-hlb-act on a button = an approval for the item it sits with (data-hlb-act="label" overrides its text;
+     data-hlb-act-kind="ok|no" colours it). The item = the nearest [data-hlb-card], else the nearest box holding both the
+     button and a picture/video. In the viewer those buttons appear under the picture; a tap presses the page's own button,
+     then the viewer goes to the next item still waiting (closes after the last). Pressed in the list, a tagged button opens
+     the viewer on its item instead (the tick follows a look) — unless the item has no picture, or data-hlb-blind is set.
+     data-hlb-set on an approval that covers a whole set: the viewer walks every picture in its card, the button under each.
+     HermesLightbox.review(root) opens every waiting item under root in order.
    window.HermesLightbox: open(items, i)  items = [{src, kind:'image'|'video', title, poster, fallback}]
                           openFrom(el)    the group around one element · close() · isOpen()
    AI LAB COPY of hermes/dist/hermes-local/hermes_local/web/hermes-lightbox.js (AI Lab serves only its own folder) — edit there, copy here. */
@@ -30,6 +38,10 @@
     '.hlb-msg{color:#b8b0a0;padding:24px;text-align:center}' +
     '.hlb-b:focus-visible,.hlb-nav:focus-visible{outline:3px solid #c8a050;outline-offset:2px}' +
     'body.hlb-lock{overflow:hidden}' +
+    '.hlb-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:8px 10px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid #2a3a4a;background:#0f1824}' +
+    '.hlb-acts[hidden]{display:none}.hlb-acts .hlb-b{font-size:1rem;font-weight:600;min-width:9em}' +
+    '.hlb-acts .hlb-b.ok{background:#c8a050;border-color:#c8a050;color:#0b111a}.hlb-acts .hlb-b.no{background:#3a2228;border-color:#6a3a42}' +
+    '.hlb-wait{color:#b8b0a0;font-size:.9em;width:100%;text-align:center}' +
     '@media(max-width:700px){.hlb-nav{width:48px;height:80px;font-size:2.125rem}.hlb-lbl{display:none}}';
 
   function css(){ if (document.getElementById('hlb-css')) return; var s = document.createElement('style'); s.id = 'hlb-css'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
@@ -72,7 +84,25 @@
     var full = el.getAttribute('data-hlb-src') || (a && isMediaHref(a) ? (a.getAttribute('data-hlb-src') || a.href) : '') || bigger(own);
     var kind = el.getAttribute('data-hlb-kind') || (el.tagName === 'VIDEO' || VID_EXT.test(decodeURIComponent(full)) ? 'video' : 'image');
     return {src: full, fallback: own !== full ? own : '', kind: kind, poster: el.tagName === 'VIDEO' ? (el.poster || '') : '',
-      title: el.getAttribute('data-hlb-title') || el.getAttribute('alt') || el.getAttribute('title') || el.getAttribute('aria-label') || (a && a.title) || nameFrom(full), el: el}; }
+      title: el.getAttribute('data-hlb-title') || el.getAttribute('alt') || el.getAttribute('title') || el.getAttribute('aria-label') || (a && a.title) || nameFrom(full), el: el, card: cardOf(el)}; }
+  /* ---------- approve mode helpers ---------- */
+  function acts(card){ if (!card || !card.isConnected) return [];
+    return Array.prototype.filter.call(card.querySelectorAll('[data-hlb-act]'), function(b){
+      return !b.disabled && !b.hidden && b.getAttribute('aria-disabled') !== 'true' && cardOf(b) === card && b.getClientRects().length > 0; }); }
+  function cardOf(el){ if (!el || !el.closest) return null;
+    var c = el.closest('[data-hlb-card]'); if (c) return c;
+    var isAct = el.hasAttribute && el.hasAttribute('data-hlb-act');
+    for (var n = el.parentElement, k = 0; n && n !== document.body && k < 8; n = n.parentElement, k++){
+      if (isAct ? n.querySelector('[data-hlb-src],img,video') : n.querySelector('[data-hlb-act]')) return n; }
+    return null; }
+  function mediaOf(card){ if (!card) return null; var m = card.querySelector('[data-hlb-src],img,video'); return m; }
+  function refind(it){   // the page re-drew its list after an approval: find the same picture again
+    if (it.card && it.card.isConnected) return it.card;
+    var k = it.key, hit = null;
+    if (k) document.querySelectorAll('[data-hlb-card]').forEach(function(c){ if (!hit && c.getAttribute('data-hlb-card') === k) hit = c; });
+    if (!hit) document.querySelectorAll('img,video,[data-hlb-src]').forEach(function(m){ if (hit) return; var s = m.getAttribute('data-hlb-src') || srcOf(m); if (s && (s === it.src || bigger(s) === it.src || s === it.fallback)) hit = cardOf(m); });
+    it.card = hit; return hit; }
+  function waiting(it){ return !it.done && acts(refind(it)).length > 0; }
   function cands(root, el){
     var seen = {}, out = [];
     Array.prototype.forEach.call(root.querySelectorAll('img,video,a[href]'), function(x){
@@ -103,7 +133,9 @@
     var stage = mk('div', 'hlb-stage');
     var prev = mk('button', 'hlb-nav l', '‹'), next = mk('button', 'hlb-nav r', '›');
     prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous'); next.setAttribute('aria-label', 'Next');
-    root.appendChild(top); root.appendChild(stage);
+    var bar = mk('div', 'hlb-acts'); bar.hidden = true;
+    root.appendChild(top); root.appendChild(stage); root.appendChild(bar);
+    list.forEach(function(it){ if (it.card === undefined) it.card = cardOf(it.el); if (it.card && !it.key) it.key = it.card.getAttribute('data-hlb-card') || ''; });
     V = {root: root, list: list, i: 0, back: document.activeElement, media: null, opts: opts || {}, hist: false};
     try { history.pushState({hlb: 1}, ''); V.hist = true; } catch (e){}   // the phone's Back button closes the viewer, not the page (Argus 2026-12-08)
     function clearMedia(){ var m = V.media; if (m && m.tagName === 'VIDEO'){ try { m.pause(); m.removeAttribute('src'); m.load(); } catch (e){} }
@@ -129,7 +161,27 @@
         m.onerror = function(){ if (it.fallback && m.getAttribute('src') !== it.fallback){ m.src = it.fallback; return; } if (V && V.media === m){ m.remove(); fail(); } };
         m.src = it.src; stage.insertBefore(m, prev); }
       V.media = m;
+      drawActs(it);
       [j - 1, j + 1].forEach(function(k){ var n = list[k]; if (n && n.kind !== 'video'){ var pi = new Image(); pi.src = n.src; } }); }
+    function nextWaiting(from){ for (var d = 1; d <= list.length; d++){ var k = (from + d) % list.length; if (waiting(list[k])) return k; } return -1; }
+    function drawActs(it){
+      bar.innerHTML = ''; var real = acts(refind(it));
+      if (!real.length){ bar.hidden = !list.some(function(x){ return x.card; });
+        if (!bar.hidden) bar.appendChild(mk('div', 'hlb-wait', list.some(waiting) ? 'Done with this one · ‹ › for the others' : '✅ Nothing left to approve here')); return; }
+      bar.hidden = false;
+      real.forEach(function(b){
+        var lbl = b.getAttribute('data-hlb-act') || b.getAttribute('aria-label') || b.textContent.trim();
+        var c = mk('button', 'hlb-b ' + (b.getAttribute('data-hlb-act-kind') || (/^(✕|✗|❌|👎|🗑|reject|no\b|skip|redo|discard|delete)/i.test(lbl) ? 'no' : 'ok')), lbl);
+        c.type = 'button';
+        c.addEventListener('click', function(e){ e.stopPropagation(); var at = V.i;
+          b.__hlbPass = true; try { b.click(); } finally { b.__hlbPass = false; }
+          c.disabled = true;
+          list.forEach(function(x){ if (x === list[at] || (b.hasAttribute('data-hlb-set') && x.card === list[at].card)) x.done = true; });   // one decision per item (per set) per visit
+          setTimeout(function(){ if (!V) return;
+            var k = nextWaiting(at); if (k < 0){ close(); return; } show(k); }, 450); });
+        bar.appendChild(c); });
+      var left = list.filter(waiting).length;
+      if (list.length > 1) bar.appendChild(mk('div', 'hlb-wait', left + ' waiting · ‹ › to look first')); }
     V.show = show;
     stage.appendChild(prev); stage.appendChild(next);
     prev.addEventListener('click', function(e){ e.stopPropagation(); show(V.i - 1); });
@@ -141,7 +193,8 @@
     stage.addEventListener('touchend', function(e){ if (sx === null) return; var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
       if (window.visualViewport && visualViewport.scale > 1.05) return;   // pinch-zoomed in: let the finger pan
       if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(V.i + (dx < 0 ? 1 : -1)); }, {passive: true});
-    document.body.appendChild(root); document.body.classList.add('hlb-lock');
+    var host = null; try { host = document.querySelector('dialog:modal'); } catch (e){}   // a modal dialog sits in the top layer: open inside it
+    (host || document.body).appendChild(root); document.body.classList.add('hlb-lock');
     try { root.focus({preventScroll: true}); } catch (e){ root.focus(); }
     show(i || 0); }
   function close(quiet, fromPop){
@@ -185,5 +238,32 @@
   /* pictures that can be enlarged show it */
   document.addEventListener('pointerover', function(e){ var el = e.target; if (el && (el.tagName === 'IMG' || el.tagName === 'VIDEO') && !el.style.cursor && ok(el)) el.style.cursor = 'zoom-in'; }, {passive: true});
 
-  window.HermesLightbox = {open: open, openFrom: openFrom, close: function(){ close(); }, isOpen: function(){ return !!V; }, qualifies: ok};
+  /* approve mode: a tagged approval pressed outside the viewer opens the viewer on its item first */
+  function itemsFor(cards){ var out = [], seen = {};
+    cards.forEach(function(c){   /* SETMODE: data-hlb-set → every picture in the card, one shared approval */
+      var ms = c.querySelector('[data-hlb-act][data-hlb-set]') ? Array.prototype.slice.call(c.querySelectorAll('img,video')).filter(function(m){ return !m.closest('[data-hlb-act]') && srcOf(m); }) : [mediaOf(c)];
+      ms.forEach(function(m){ if (!m) return; var it = item(m); it.card = c; it.key = c.getAttribute('data-hlb-card') || '';
+        if (!seen[it.src]){ seen[it.src] = 1; out.push(it); } }); }); return out; }
+  function siblingsOf(card){   /* SIBLINGS2: cards in the same list = same parent (or same grandparent for wrapped cards) */
+    var all = Array.prototype.map.call(document.querySelectorAll('[data-hlb-act]'), cardOf).filter(function(c, i, a){ return c && a.indexOf(c) === i; });
+    var like = function(c){ return c.tagName === card.tagName && c.className === card.className; };   // same kind of card
+    all = all.filter(like);
+    var p = card.parentElement, sib = all.filter(function(c){ return c.parentElement === p; });
+    if (sib.length > 1) return sib;
+    var g = p && p.parentElement, cous = all.filter(function(c){ return c.parentElement && c.parentElement.parentElement === g && c.parentElement !== g; });
+    if (g && g !== document.body && cous.length > 1) return cous;
+    return [card]; }
+  function review(root, startCard){
+    var cards = startCard ? siblingsOf(startCard) : Array.prototype.map.call((root || document).querySelectorAll('[data-hlb-act]'), cardOf).filter(function(c, i, a){ return c && a.indexOf(c) === i; });
+    var list = itemsFor(cards); if (!list.length) return false;
+    var i = 0; if (startCard){ for (var k = 0; k < list.length; k++) if (list[k].card === startCard){ i = k; break; } }
+    else { for (var j = 0; j < list.length; j++) if (waiting(list[j])){ i = j; break; } }
+    open(list, i); return true; }
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-hlb-act]');
+    if (!b || b.__hlbPass || b.closest('.hlb') || b.hasAttribute('data-hlb-blind')) return;
+    var card = cardOf(b); if (!card || !mediaOf(card)) return;   // nothing to look at: the button acts as before
+    e.preventDefault(); e.stopImmediatePropagation(); review(null, card); }, true);
+
+  window.HermesLightbox = {open: open, openFrom: openFrom, review: review, close: function(){ close(); }, isOpen: function(){ return !!V; }, qualifies: ok};
 })();
