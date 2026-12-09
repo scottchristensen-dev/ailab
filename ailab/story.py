@@ -550,12 +550,12 @@ def _ff() -> str:
     return shutil.which("ffmpeg") or ""
 
 
-def segment(clip: Path, wav: Path | None, secs: int, aspect: str, out: Path) -> str:
+def segment(clip: Path, wav: Path | None, secs: int, aspect: str, out: Path, size: tuple | None = None) -> str:
     """One shot → a same-size, same-rate piece with its voice (or silence), exactly `secs` long. '' = made."""
     ff = _ff()
     if not ff:
         return "ffmpeg isn't installed on this computer"
-    w, h = SIZE.get(aspect, SIZE["9:16"])
+    w, h = size or SIZE.get(aspect, SIZE["9:16"])
     still = clip.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
     cmd = [ff, "-y", "-loglevel", "error"] + (["-loop", "1"] if still else []) + ["-i", str(clip)]
     cmd += ["-i", str(wav)] if wav else ["-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono"]

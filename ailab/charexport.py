@@ -180,9 +180,13 @@ def _join_clips(p: dict, beats: list[dict], shape: str, wavs: dict, d: Path) -> 
     return pieces, ""
 
 
+# Publishing-size films (12-08: 720×1280 social was upscaled and looked soft). Desk/game stay square 1080.
+EXPORT_SIZE = {"9:16": (1080, 1920), "16:9": (1920, 1080)}
+
+
 def _segment(clip, wav, secs, shape, out):
     from . import story                                           # noqa: PLC0415
-    return story.segment(clip, wav, secs, shape, out)
+    return story.segment(clip, wav, secs, shape, out, EXPORT_SIZE.get(shape))
 
 
 def desk(p: dict, note) -> dict:
