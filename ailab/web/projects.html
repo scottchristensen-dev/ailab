@@ -108,6 +108,7 @@
   .mk { display: grid; gap: 8px; border: 2px solid var(--accent); }
   .mk textarea { width: 100%; min-height: 70px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
   .mk .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mk .row > a { display: inline-block; }   /* Argus 12-09: thumbnail links measured 27 px tall — the picture is the tap target */
   .lad { display: flex; gap: 6px; flex-wrap: wrap; } .lad span { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: .92rem; opacity: .6; }
   .lad span.on { opacity: 1; outline: 2px solid var(--accent); font-weight: 700; } .lad span.no { text-decoration: line-through; }
   .mkres { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 10px; align-items: start; }
