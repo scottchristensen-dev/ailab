@@ -47,3 +47,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="
 /* 🖥 one top bar: stays put while you scroll (lab-nav.js adds ← Desk and ☰ Lab pages to it) */
 body > header { position: sticky; top: 0; z-index: 40; }
 :where(body > header) { background: var(--bg); }
+
+/* 🧱 long words and paths wrap inside cards instead of widening the page (Argus 12-09, /projects) */
+.card, .panel-card { min-width: 0; overflow-wrap: anywhere; }

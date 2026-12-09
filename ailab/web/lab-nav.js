@@ -96,6 +96,9 @@
       const menu = hd.querySelector("#menuBtn");                               // One-box pages: their ☰ stays, ours sits beside it as 🗺
       if (menu) { b.textContent = "🗺"; b.title = "🗺 Lab pages — every screen, one list"; }
       th ? hd.insertBefore(b, th) : hd.append(b);
+      // another ☰ on screen (the chats list on Guided / Improve) → ours becomes 🗺 so the two never look alike
+      const clash = () => { if ([...document.querySelectorAll("#cs-tog, header button, header a")].some((e) => e !== b && e.offsetParent && (e.textContent || "").trim() === "☰")) { b.textContent = "🗺"; b.title = "🗺 Lab pages — every screen, one list"; } };
+      clash(); setTimeout(clash, 1500);
     }
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();

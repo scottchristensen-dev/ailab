@@ -456,6 +456,7 @@
      M3 🚦 build rail: the plan steps sit under the header as tap targets; the footer keeps one line + 🚀.
      M4 look: rounder cards, a numbered decision card, bigger reading size. Colours come from the theme vars only. */
   .brail { position: sticky; top: var(--hh, 57px); z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 12px 6px; display: grid; gap: 2px; }
+  @media (max-width: 760px) { .brail { position: static; } footer #status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }   /* Argus 12-09 real chat at 17 pt: pinned rail 125 px + footer left the chat 284 of 722 px */
   .brail[hidden] { display: none; }
   .brail > * { max-width: 760px; width: 100%; margin: 0 auto; min-width: 0; }
   .brail .gates { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; overflow: visible; }
@@ -528,7 +529,7 @@
     header > span.title .projpill { padding: 4px 10px; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=4">
+<link rel="stylesheet" href="/lab-look.css?v=5">
 </head>
 <body>
 <header>
@@ -2247,6 +2248,6 @@
 </script>
 <script src="/desk-buddy-lab.js" defer></script><!-- 🎭 2026-12-02 Desk buddy chip on media -->
 <script src="/lab-lightbox.js?v=2026-12-09" defer></script>
-<script src="/lab-nav.js?v=2026-12-09" defer></script>
+<script src="/lab-nav.js?v=2026-12-09b" defer></script>
 </body>
 </html>
