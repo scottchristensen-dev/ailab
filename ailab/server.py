@@ -841,7 +841,13 @@ class App:
             return CP.load(p["id"])
         if do == "use":
             return CL.use(p, cid, bool(b.get("on")))
-        raise CP.ProjError("bad_args", "❓", "lora do must be set, drop, approve, train, stop, ab or use.")
+        if do == "outfit":                                       # 👕 L1 body only / signature outfit
+            CL.outfit(p, cid, str(b.get("mode") or ""))
+            return p
+        if do == "caption":                                      # ✏️ L1 inline caption edit
+            CL.recaption(p, cid, str(b.get("n") or ""), str(b.get("text") or ""))
+            return p
+        raise CP.ProjError("bad_args", "❓", "lora do must be set, drop, approve, train, stop, ab, use, outfit or caption.")
 
     def _story_op(self, p: dict, b: dict) -> dict:
         from . import charproj as CP
