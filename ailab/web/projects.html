@@ -141,7 +141,7 @@
     #page { grid-template-columns: 1fr; padding: 10px; }
     #left, #right { position: static; max-height: none; }
     #right { grid-row: 1; } #left { grid-row: 2; } #centre { grid-row: 3; }
-    #subs { display: flex; overflow-x: auto; gap: 6px; } #subs .subrow { min-width: 210px; }
+    #subs { display: flex; flex-wrap: wrap; gap: 6px; } #subs .subrow { min-width: 210px; flex: 1 1 210px; }   /* Argus 12-09: sideways strip hid the 2nd sub-project at 17 pt */
     header .title { display: none; }
     .item { grid-template-columns: 1fr; } .item .acts { justify-content: flex-start; }
   }
@@ -157,7 +157,7 @@
     .pc:has(> .ring) { padding-right: 70px; }   /* the 50 px progress ring sat on the name / thread count ("42 threa…") */
   }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=5">
+<link rel="stylesheet" href="/lab-look.css?v=6">
 </head>
 <body>
 <header>
