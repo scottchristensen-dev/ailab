@@ -50,3 +50,5 @@ body > header { position: sticky; top: 0; z-index: 40; }
 
 /* 🧱 long words and paths wrap inside cards instead of widening the page (Argus 12-09, /projects) */
 .card, .panel-card { min-width: 0; overflow-wrap: anywhere; }
+/* fields in a flex row shrink instead of pushing their button off screen (Argus 12-09, /projects finish-line form) */
+input, select, textarea { min-width: 0; max-width: 100%; }
