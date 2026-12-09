@@ -1591,7 +1591,7 @@ class App:
     def _improve_msgs(self, b: dict, text: str, taste: dict | None = None) -> list[dict]:
         ids = [x for x in (b.get("ctypes") or []) if isinstance(x, str)]
         kind = next((k for k in ("video", "image", "text") if k in ids), "build" if ids else "")
-        if str(b.get("kind") or "") in self.IMPROVE_KINDS:            # ✨ 2026-12-08: the box says what it holds
+        if b.get("kind") and str(b["kind"]) in self.IMPROVE_KINDS:   # ✨ 2026-12-08: the box says what it holds (12-09: a box with no kind no longer 500s)
             kind = str(b["kind"])
         what, adds, words = self.IMPROVE_KINDS[kind]
         prev, fix = str(b.get("previous") or "").strip()[:4000], str(b.get("fix") or "").strip()[:600]
