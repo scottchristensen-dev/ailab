@@ -124,6 +124,17 @@ class Exports(unittest.TestCase):
         self.assertTrue(any("Backdrops kept" in n for n in rec["notes"]))
         self.assertTrue(any("Opens in Godot" in n for n in rec["notes"]))
 
+    def test_social_film_pieces_are_1080x1920(self):
+        d = Path(self.tmp.name)
+        src = d / "in.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=720x1280:d=1:r=30",
+                        "-pix_fmt", "yuv420p", str(src)], check=True)
+        out = d / "seg.mp4"
+        self.assertEqual(CE._segment(src, None, 1, "9:16", out), "")
+        wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                             str(out)], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(wh, "1080,1920")
+
     def test_card_matte_reads_the_json_line_and_never_runs_without_hermes(self):
         self.assertFalse(CE.card_matte([Path("/x.png")])["ok"])                     # HERMES_ROOT points nowhere
         root = Path(self.tmp.name) / "hermes"
