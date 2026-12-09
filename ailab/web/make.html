@@ -39,6 +39,7 @@
   .box { background:var(--panel); border:1px solid var(--line); border-radius:28px; padding:14px 14px 10px; }
   textarea { width:100%; min-height:56px; max-height:40vh; resize:none; border:none; outline:none; background:transparent; color:var(--text); font:inherit; font-size:1.188rem; line-height:1.45; }
   .bar { display:flex; align-items:center; gap:10px; margin-top:6px; }
+  .bar { flex-wrap:wrap; row-gap:8px; } .bar .round, #send { flex:none; }   /* Argus 12-09: at 17 pt the 4 pills pushed 🎤 + Send off a 393 px phone */
   figure { margin:0 0 10px; } figcaption.note { margin-top:4px; }
   .pill.on { border-color:var(--accent); color:var(--accent); }
   .pill { min-height:48px; padding:0 16px; border-radius:24px; border:1px solid var(--line); background:var(--panel2); color:var(--text); font:inherit; font-size:1.062rem; cursor:pointer; }
