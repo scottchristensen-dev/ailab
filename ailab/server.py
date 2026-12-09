@@ -727,6 +727,8 @@ class App:
         v.update(CC.view(p))
         from . import charexport as CE                       # 📦 M5
         v.update(CE.view(p))
+        from . import charlora as CL                         # 🧬 M6
+        v.update(CL.view(p, m))
         if p.get("_estimate"):
             v["estimate"] = p["_estimate"]
         if getattr(self, "_voices", None) is None:              # 🗣 Kokoro voice list, asked once per Lab run
@@ -784,8 +786,10 @@ class App:
                 p = CP.look_set(p, str(b.get("cid") or ""), b)
             elif op == "story":                                  # 📖 M3: plan · beat · crew · board
                 p = self._story_op(p, b)
+            elif op == "lora":                                   # 🧬 M6: set · drop · approve · train · stop · ab · use
+                p = self._lora_op(p, b)
             else:
-                raise CP.ProjError("bad_args", "❓", "op must be new, set, cast, look or story.")
+                raise CP.ProjError("bad_args", "❓", "op must be new, set, cast, look, story or lora.")
             return {"ok": True, **self._cp_view(p)}
         return self._cp(go)
 
@@ -811,6 +815,33 @@ class App:
                 why = f"{model} refused or wrote nothing"
             return "", why, usd
         return write
+
+    def _lora_op(self, p: dict, b: dict) -> dict:
+        from . import charproj as CP
+        from . import charlora as CL
+        from . import charstory as CS
+        do, cid, mcp = str(b.get("do") or ""), str(b.get("cid") or ""), self._cast_mcp()
+        if do == "set":                                          # 🧺 picture set ($0, local) — a job, the page polls
+            CS.start(p["id"], "loraset", lambda note: {"pics": len(CL.build(CP.load(p["id"]), cid, mcp, note)["pics"])})
+            return CP.load(p["id"])
+        if do == "drop":
+            CL.drop(p, cid, str(b.get("n") or ""))
+            return p
+        if do == "approve":
+            CL.approve(p, cid, mcp)
+            return p
+        if do == "train":
+            CL.train(p, cid, mcp)
+            return p
+        if do == "stop":
+            CL.stop(p, cid, mcp)
+            return p
+        if do == "ab":
+            CS.start(p["id"], "lora A/B", lambda note: CL.ab(CP.load(p["id"]), cid, mcp, note))
+            return CP.load(p["id"])
+        if do == "use":
+            return CL.use(p, cid, bool(b.get("on")))
+        raise CP.ProjError("bad_args", "❓", "lora do must be set, drop, approve, train, stop, ab or use.")
 
     def _story_op(self, p: dict, b: dict) -> dict:
         from . import charproj as CP
@@ -2515,6 +2546,13 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                     self.wfile.write(data_)
                     return None
                 return self._send(200, data_, ct_)
+            if u.path == "/api/charproj/lorapic":          # 🧬 a LoRA set / A/B picture — only inside that character's folder
+                from . import charlora as CL
+                try:
+                    b_, ct_ = CL.pic(str((q.get("cid") or [""])[0]), int((q.get("v") or ["1"])[0]), str((q.get("f") or [""])[0]))
+                except Exception:                                # noqa: BLE001 — bad id / name
+                    b_, ct_ = b"", ""
+                return self._send(200, b_, ct_) if b_ else self._send(404, b"No picture.", "text/plain; charset=utf-8")
             if u.path == "/api/charproj/pic":              # 🎞 a storyboard picture — only inside the project's own folder
                 from . import charstory as CS
                 try:

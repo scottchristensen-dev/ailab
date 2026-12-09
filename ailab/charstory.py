@@ -315,8 +315,12 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
         note(f"🎞 Beat {s['k'] + 1} of {len(st['beats'])} — {s.get('action', '')[:60]}")
         refs = [MK._ref(mcp, cards[c["id"]]) for c in p["cast"] if c["name"] in (s.get("who") or [])][:4]
         prompt = beat_prompt(p, s, wardrobe)
+        from . import charlora as CL                             # 🧬 a trained character LoRA switched on in this project
+        lor, trig = CL.loras_for(p, s.get("who") or [])
+        if lor:
+            prompt = ", ".join(trig) + ", " + prompt
         args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
-        kw = {"bare": bare_beat(p, s), "negative": EXTRA_PEOPLE_NEG if s.get("who") else ""}
+        kw = {"bare": bare_beat(p, s), "negative": EXTRA_PEOPLE_NEG if s.get("who") else "", **({"loras": lor} if lor else {})}
         try:
             try:
                 picd = MK.make_picture(*args, **kw)
