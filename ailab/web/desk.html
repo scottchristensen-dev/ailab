@@ -82,6 +82,7 @@
   .tick .s { color: var(--dim); }
   .tick .gthumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); flex: none; }
   .tick .s { flex: 1; }
+  @media (max-width: 600px) { .tick { flex-wrap: wrap; row-gap: 2px; } .tick > span:not(.s) { flex: 1; } .tick .s { flex: 1 0 100%; order: 5; padding-left: 34px; } }   /* Argus 12-09: wardrobe note sat in a 1-word column */
   #sidebody input[type="text"], #sidebody input[type="number"], #sidebody select { width: 100%; margin: 4px 0; min-height: 44px; box-sizing: border-box; }   /* 2026-12-08 Argus: Age was 30 px */
   .thumbs button { padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); width: 88px; height: 88px; overflow: hidden; cursor: pointer; }
   .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
