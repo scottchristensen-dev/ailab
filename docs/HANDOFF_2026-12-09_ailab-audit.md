@@ -22,12 +22,20 @@ Audit: Project doc `claude/AUDIT_2026-12-09_ailab-and-week.md`. Scott picked tex
 - 48 merged cowork worktrees + 4 merged night ones: `python3 ~/hermes/scripts/wt.py drop ailab <name> --kind cowork --branch`, one per name from `git -C ~/ailab worktree list`.
 - 4 unmerged 2026-11-29 Day Shift branches (pond/woodland friends) still exist. Scott said drop stale branches; he deletes them himself after a look.
 
-## Argus touch test (one sitting, TOUCH_TEST_STANDARD)
-1. /charproj, /builds, /craft, /guided, /projects: ← lands on the Desk; ☰ opens Lab pages; the current page is outlined in gold.
-2. /guided at phone width: ⋯ More holds the worded icons; the chat box and Send are still on screen.
-3. Desk ☰: Guided at the top of Lab pages; Older screens group at the bottom.
-4. ✨ Improve from the Guided and Improve screens returns a rewrite (no error).
-5. From this week, still never touch-tested: Desk ✨ Improve sheet + draft strip, /charproj ① ② ③ + ▶ Next + Exports cards, 🎨 Make button, wardrobe rows at 393 px, 🧬 LoRA picture set → Approve → Train.
+## Argus touch test — run 2026-12-09 (Pixel 5 AVD, 393×722 CSS px, real taps)
+Every Lab page (/desk /guided /charproj /builds /craft /projects /improve /loop /live /make /home /workbench):
+- Text size 22.67 px; no sideways scroll; top bar stays put on all 12 pages. No text under 15 pt except badges at 19.95 px (= the .88rem floor).
+- Tap targets under 44 px: none, except /home #kind (an empty status chip) and /projects picture links (the 96 px picture is what you tap).
+- ☰ Lab pages (after the restart): opens with real taps, current page outlined, rows 80–106 px, ✕ closes it, a row goes to that page, ← lands on /desk. /make shows 🖥 ☰ 🗺 ◐.
+- Guided ⋯ More holds Consolidate, Projects, Hermes live, Show & change and Memory; Send stays on screen (bottom 708 of 722).
+- ✨ Improve with no kind returns 200 and a rewrite (it used to crash).
+- /charproj: project opens; ③ step and ▶ Next "Go to ② Story" both work; Exports cards show; no JS errors.
+- Desk: 🎨 Make mode shows the maker starters; 👗 Dress a character shows the wardrobe rows; the Desk ☰ has Guided at the top and Older screens at the bottom.
+
+Fixed from this run (merged): /make 🎤 + Send were pushed off screen (x 456/495 > 393) · /charproj "✅ ① Set up" cut off · Desk wardrobe note squeezed into a one-word column · stale ?v= numbers meant phones kept the old desk.js.
+
+Still owed (Scott's tap, costs money): 🧬 LoRA picture set → Approve → Train on Cynthia.
+Argus note: the phone showed "System UI isn't responding" once and Chrome closed. Tapping Wait, then openweb again, got it back.
 
 ## Owed on gandalf
 ```owed
