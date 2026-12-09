@@ -703,9 +703,15 @@
 
     const th = el('div', 'card'); th.append(el('h2', null, S.whole ? '🧵 Loose work (not in a sub-project yet)' : '🧵 Work threads'));
     const ul = el('ul', 'plain');
-    S.threads.filter(t => !q || (t.key + ' ' + t.title).toLowerCase().includes(q)).forEach(t => ul.append(threadItem(t)));
-    if (!ul.children.length) th.append(el('p', 'note', S.whole ? 'Everything here is filed in a sub-project.' : 'No handoffs matched yet — put a thread here from Loose work.'));
-    th.append(ul); C.append(th);
+    /* 🧱 2026-12-09 (Argus, real data): 40+ threads made one 9,000 px card — show 10 at a time, all of them while searching */
+    const thr = S.threads.filter(t => !q || (t.key + ' ' + t.title).toLowerCase().includes(q));
+    const STEP = q ? thr.length : 10; let shown = 0;
+    const more = el('button', 'btn'); more.type = 'button';
+    const showMore = () => { thr.slice(shown, shown + STEP).forEach(t => ul.append(threadItem(t))); shown = Math.min(thr.length, shown + STEP);
+      const left = thr.length - shown; more.hidden = left <= 0; more.textContent = `Show ${Math.min(STEP, left)} more · ${left} left`; };
+    more.onclick = showMore; showMore();
+    if (!thr.length) th.append(el('p', 'note', S.whole ? 'Everything here is filed in a sub-project.' : 'No handoffs matched yet — put a thread here from Loose work.'));
+    th.append(ul, more); C.append(th);
     api('GET', 'make/library?project=' + encodeURIComponent(PAGE.project.id)).then(d => {
       const items = (d.items || []).filter(x => !CUR.sid || x.sub === CUR.sid).slice(0, 12); if (!items.length) return;
       const lc = el('details', 'card'); lc.open = true; lc.append(el('summary', null, '🎨 Made for this (' + items.length + ')'));
