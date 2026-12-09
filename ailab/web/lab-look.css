@@ -32,3 +32,18 @@ dialog::backdrop { background: rgba(5, 10, 18, .55); }
 
 /* the one gold frame = "this needs you" (decision cards, waiting changes) */
 .lk-needs { border: 2px solid var(--accent) !important; }
+
+/* 🔠 Readability floor (Scott 2026-12-09, audit pick 1): 17 pt body on a phone, 18 px on a desk.
+   Every page sizes text in rem, so this one line grows them all; captions bottom out at .88rem (15 pt on a phone). */
+:root { font-size: 18px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* :root, linked last → beats each page's own 17 px */
+@media (max-width: 760px) { :root { font-size: 22.67px; } }
+body { line-height: 1.55; }
+
+/* 👆 Tap targets: 44 px minimum everywhere (TOUCH_TEST_STANDARD) */
+button, .btn, .ib, .chip, select,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) { min-height: 44px; }
+.ib { min-width: 44px; }
+
+/* 🖥 one top bar: stays put while you scroll (lab-nav.js adds ← Desk and ☰ Lab pages to it) */
+body > header { position: sticky; top: 0; z-index: 40; }
+:where(body > header) { background: var(--bg); }

@@ -1591,7 +1591,7 @@ class App:
     def _improve_msgs(self, b: dict, text: str, taste: dict | None = None) -> list[dict]:
         ids = [x for x in (b.get("ctypes") or []) if isinstance(x, str)]
         kind = next((k for k in ("video", "image", "text") if k in ids), "build" if ids else "")
-        if str(b.get("kind") or "") in self.IMPROVE_KINDS:            # ✨ 2026-12-08: the box says what it holds
+        if b.get("kind") and str(b["kind"]) in self.IMPROVE_KINDS:   # ✨ 2026-12-08: the box says what it holds (12-09: a box with no kind no longer 500s)
             kind = str(b["kind"])
         what, adds, words = self.IMPROVE_KINDS[kind]
         prev, fix = str(b.get("previous") or "").strip()[:4000], str(b.get("fix") or "").strip()[:600]
@@ -2383,6 +2383,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "improve.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/chat-sidebar.js":               # 🗂 one chat index sidebar (Guided, Improve)
                 return self._send(200, (WEB / "chat-sidebar.js").read_bytes(), "text/javascript; charset=utf-8")
+            if u.path == "/lab-nav.js":                    # 🖥 2026-12-09 audit: one top bar — ← Desk, ☰ Lab pages on every page
+                return self._send(200, (WEB / "lab-nav.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/lab-look.css":                  # 🎨 shared AI Lab look (Smooth Build M5, 2026-11-30)
                 return self._send(200, (WEB / "lab-look.css").read_bytes(), "text/css; charset=utf-8")
             if u.path == "/work-tabs.js":                  # 🗂 open-work tab strip (Guided, Improve) 2026-11-30

@@ -22,15 +22,15 @@
     var s = document.createElement('style'); s.id = 'hdb-css';
     s.textContent =
       '#hdb-chip{position:fixed;z-index:2147483000;min-width:48px;min-height:48px;padding:0 12px;border-radius:24px;border:2px solid #c9a35a;' +
-      'background:#0d1520;color:#e8dfc8;font:17px/1 Georgia,serif;display:none;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}' +
+      'background:#0d1520;color:#e8dfc8;font:1.062rem/1 Georgia,serif;display:none;align-items:center;gap:6px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45)}' +
       '#hdb-chip:focus-visible{outline:3px solid #c9a35a;outline-offset:2px}' +
-      '#hdb-sheet{border:2px solid #3a4756;border-radius:16px;background:#16202c;color:#e8dfc8;font:17px/1.5 Georgia,serif;padding:16px;' +
+      '#hdb-sheet{border:2px solid #3a4756;border-radius:16px;background:#16202c;color:#e8dfc8;font:1.062rem/1.5 Georgia,serif;padding:16px;' +
       'width:min(460px,94vw);max-height:90vh;overflow:auto}#hdb-sheet::backdrop{background:rgba(0,0,0,.55)}' +
-      '#hdb-sheet h2{margin:0 0 8px;font-size:21px}#hdb-sheet img,#hdb-sheet video{max-width:100%;max-height:200px;border-radius:10px;display:block;margin:0 auto 10px;' +
+      '#hdb-sheet h2{margin:0 0 8px;font-size:1.312rem}#hdb-sheet img,#hdb-sheet video{max-width:100%;max-height:200px;border-radius:10px;display:block;margin:0 auto 10px;' +
       'background:repeating-conic-gradient(#2a3644 0 25%,#1e2a37 0 50%) 0 0/16px 16px}' +
-      '#hdb-sheet label{display:block;margin:8px 0 4px;color:#b5ad98}#hdb-sheet textarea,#hdb-sheet input{width:100%;box-sizing:border-box;font:17px Georgia,serif;' +
+      '#hdb-sheet label{display:block;margin:8px 0 4px;color:#b5ad98}#hdb-sheet textarea,#hdb-sheet input{width:100%;box-sizing:border-box;font:1.062rem Georgia,serif;' +
       'background:#0d1520;color:#e8dfc8;border:2px solid #3a4756;border-radius:10px;padding:8px}' +
-      '#hdb-sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#hdb-sheet button{min-height:48px;padding:0 14px;border-radius:12px;font:17px Georgia,serif;' +
+      '#hdb-sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#hdb-sheet button{min-height:48px;padding:0 14px;border-radius:12px;font:1.062rem Georgia,serif;' +
       'border:2px solid #3a4756;background:#1e2a37;color:#e8dfc8;cursor:pointer;flex:1}#hdb-sheet button.go{background:#c9a35a;color:#14110a;border-color:#c9a35a}' +
       '#hdb-sheet .msg{margin-top:10px;min-height:1.5em;color:#b5ad98}';
     (document.head || document.documentElement).appendChild(s);

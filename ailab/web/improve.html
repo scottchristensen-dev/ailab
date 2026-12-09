@@ -71,11 +71,11 @@
   .who input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   .who .ic { font-size: 2.6rem; line-height: 1.1; }
   .who b { font-weight: 600; font-size: .9rem; }
-  .who small { color: var(--dim); font-size: .7rem; line-height: 1.25; }
+  .who small { color: var(--dim); font-size: .88rem; line-height: 1.25; }
   .who label:has(input:checked) { border-color: var(--accent); background: var(--panel2); animation: glow 2.4s ease-in-out infinite; }
   .who label:has(input:checked) .ic { animation: pulse 2.4s ease-in-out infinite; }
   .who label:has(input:checked)::after { content: "✔"; position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
-    background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: .75rem; animation: pop .25s ease-out; }
+    background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: .88rem; animation: pop .25s ease-out; }
   .who label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .askrow { position: relative; }
   .askrow .hint { position: absolute; right: 12px; bottom: 10px; font-size: 1.4rem; opacity: .6; pointer-events: none; }
@@ -87,7 +87,7 @@
   .stop { display: grid; justify-items: center; gap: 4px; position: relative; z-index: 1; }
   .stop .dot { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem;
     background: var(--panel2); border: 2px solid var(--line); filter: grayscale(1); opacity: .5; transition: all .3s; }
-  .stop small { font-size: .65rem; color: var(--dim); }
+  .stop small { font-size: .88rem; color: var(--dim); }
   .stop.done .dot { filter: none; opacity: 1; border-color: var(--ok); }
   .stop.now .dot { filter: none; opacity: 1; border-color: var(--accent); animation: glow 1.8s ease-in-out infinite; }
   .stop.now .dot span { display: inline-block; animation: bob 1.4s ease-in-out infinite; }
@@ -99,16 +99,16 @@
   .hero .t { display: grid; gap: 2px; min-width: 0; }
   .hero .t b { overflow-wrap: anywhere; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: var(--bg); font-size: .8rem; max-width: 100%; overflow-wrap: anywhere; animation: pop .3s ease-out; }
+  .chip { border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); background: var(--bg); font-size: .88rem; max-width: 100%; overflow-wrap: anywhere; animation: pop .3s ease-out; }
   .chip.done { border-color: var(--ok); } .chip.doing { border-color: var(--accent); animation: pulse 1.8s ease-in-out infinite; } .chip.left { opacity: .65; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   @media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* Argus 04:50: 4 across = 79×182 px, labels in 3 lines */
   .tile { border: 1px solid var(--line); border-radius: 14px; background: var(--bg); padding: 10px 4px; display: grid; justify-items: center; gap: 2px; text-align: center; }
-  .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .8rem; color: var(--dim); line-height: 1.15; }
+  .tile .ic { font-size: 1.6rem; } .tile b { font-size: 1.2rem; } .tile small { font-size: .88rem; color: var(--dim); line-height: 1.15; }
   button.tile { cursor: pointer; color: inherit; font: inherit; } button.tile:active { transform: scale(.97); }
   .contbox { border: 2px dashed var(--accent); border-radius: 14px; padding: 10px; display: grid; gap: 8px; animation: pop .35s ease-out; }
-  .contbox code { overflow-wrap: anywhere; font-size: .85rem; }
-  .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .75rem; max-height: 40vh; overflow: auto; }
+  .contbox code { overflow-wrap: anywhere; font-size: .88rem; }
+  .copy pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: .88rem; max-height: 40vh; overflow: auto; }
   .sess { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--bg); text-align: left; width: 100%; display: flex; gap: 10px; align-items: center; min-height: 52px; cursor: pointer; }
   .sess .ic { font-size: 1.4rem; } .sess span:last-child { overflow-wrap: anywhere; min-width: 0; }
   .iconbtn { font-size: 1.2rem; }
@@ -119,13 +119,13 @@
     justify-items: center; gap: 4px; text-align: center; cursor: pointer; min-height: 110px; color: inherit; font: inherit; transition: transform .15s; }
   .ptile:active { transform: scale(.97); }
   .ptile .ic { font-size: 2.6rem; line-height: 1.1; }
-  .ptile b { font-size: .85rem; } .ptile small { font-size: .7rem; color: var(--dim); overflow-wrap: anywhere; }
+  .ptile b { font-size: .88rem; } .ptile small { font-size: .88rem; color: var(--dim); overflow-wrap: anywhere; }
   .ptile.on { border-color: var(--accent); background: var(--panel2); animation: glow 2.4s ease-in-out infinite; }
   .ptile.on .ic { animation: pulse 2.4s ease-in-out infinite; }
   .ptile.on::after { content: "✔"; position: absolute; top: 6px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
-    color: var(--accent-ink); display: grid; place-items: center; font-size: .75rem; animation: pop .25s ease-out; }
+    color: var(--accent-ink); display: grid; place-items: center; font-size: .88rem; animation: pop .25s ease-out; }
   .ptile.off { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
-  .badges { display: flex; gap: 4px; justify-content: center; font-size: .75rem; flex-wrap: wrap; }
+  .badges { display: flex; gap: 4px; justify-content: center; font-size: .88rem; flex-wrap: wrap; }
   .badges span { border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
   .mini { position: absolute; top: 4px; left: 4px; min-width: 44px; min-height: 44px; border: 0; background: none; font-size: .9rem; cursor: pointer; color: inherit; }
   .pages { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -135,10 +135,10 @@
   .bub { border-radius: 16px; padding: 10px 12px; max-width: 92%; overflow-wrap: anywhere; animation: pop .25s ease-out; min-width: 0; }
   .bub.me { justify-self: end; background: var(--calm); border: 1px solid var(--line); }
   .bub.lab { justify-self: start; background: var(--bg); border: 1px solid var(--line); display: grid; gap: 8px; width: 92%; }
-  .bub .who2 { font-size: .7rem; color: var(--dim); }
+  .bub .who2 { font-size: .88rem; color: var(--dim); }
   .md p, .md li { margin: 0; } .md ul, .md ol { margin: 0; padding-left: 1.2em; } .md { display: grid; gap: 6px; }
   .md code { background: var(--panel2); border-radius: 6px; padding: 0 4px; font-size: .85em; }
-  .md pre { margin: 0; white-space: pre-wrap; background: var(--panel2); border-radius: 8px; padding: 8px; font-size: .75rem; overflow: auto; max-height: 40vh; }
+  .md pre { margin: 0; white-space: pre-wrap; background: var(--panel2); border-radius: 8px; padding: 8px; font-size: .88rem; overflow: auto; max-height: 40vh; }
   .md h3 { margin: 0; font-size: 1rem; }
   .choices { display: grid; gap: 6px; }
   /* 🔎 checks the Lab ran itself + ↩ steer (2026-11-30) */
@@ -149,17 +149,17 @@
   .steerf { display: flex; gap: 6px; flex-wrap: wrap; } .steerin { flex: 1 1 220px; min-height: 44px; font: inherit; border-radius: 10px; padding: 6px 10px; }
   .choices .btn { text-align: left; }
   .toolstrip { display: flex; gap: 4px; flex-wrap: wrap; }
-  .toolstrip span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .75rem; animation: pop .3s ease-out; max-width: 100%; overflow-wrap: anywhere; }
+  .toolstrip span { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: .88rem; animation: pop .3s ease-out; max-width: 100%; overflow-wrap: anywhere; }
   .dots span { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--accent); animation: bob 1s ease-in-out infinite; }
   .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
   .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .shots a { display: grid; gap: 2px; text-align: center; text-decoration: none; color: inherit; font-size: .75rem; }
+  .shots a { display: grid; gap: 2px; text-align: center; text-decoration: none; color: inherit; font-size: .88rem; }
   .shots img { width: 100%; border-radius: 8px; border: 1px solid var(--line); aspect-ratio: 412/700; object-fit: cover; object-position: top; }
-  .commit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .8rem; }
+  .commit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: .88rem; }
   .composer { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 0 0; display: grid; gap: 6px; }
   .composer .row > .btn { flex: 0 1 auto; }
   .chatbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .chip2 { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; background: var(--bg); cursor: pointer; min-height:44px; color: inherit; font: inherit; font-size: .85rem; }
+  .chip2 { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; background: var(--bg); cursor: pointer; min-height:44px; color: inherit; font: inherit; font-size: .88rem; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   /* M5 brain picker as option rows (2026-11-30, the approved mockup's decision-card style): on a phone each choice is one
      row — icon, name, what it is — the pick has the gold frame; no glow or bounce. Was 2×2 tiles 182 px tall. */
@@ -168,8 +168,8 @@
     .ptile { min-height: 64px; padding: 8px 48px 8px 12px; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 2px;
       justify-items: start; align-items: center; text-align: left; border-width: 1px; border-radius: 12px; background: var(--panel2); }
     .ptile .ic { grid-row: 1 / span 2; font-size: 1.7rem; justify-self: center; }
-    .ptile b { font-size: 1rem; } .ptile small { font-size: .85rem; }
-    .ptile .badges { justify-content: flex-start; font-size: .8rem; }
+    .ptile b { font-size: 1rem; } .ptile small { font-size: .88rem; }
+    .ptile .badges { justify-content: flex-start; font-size: .88rem; }
     .ptile.on { border: 2px solid var(--accent); background: var(--calm); animation: none; }
     .ptile.on .ic { animation: none; }
     .ptile.on::after { top: 50%; right: 10px; transform: translateY(-50%); animation: none; }
@@ -185,7 +185,7 @@
     header > span.title .projpill { padding: 4px 10px; font-size: .9rem; max-width: 100%; }
   }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=3">
+<link rel="stylesheet" href="/lab-look.css?v=4">
 </head>
 <body>
 <header>
@@ -279,10 +279,10 @@
   "use strict";
   var CSS = ".fbar{display:grid;gap:8px}" +
     ".fbar .fb-sum{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fbar .fb-sum b{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}" +
-    ".fbar select,.fbar input{font:inherit;font-size:16px;color:var(--text);background:var(--panel2,var(--bg));border:1px solid var(--line,var(--border));" +
+    ".fbar select,.fbar input{font:inherit;font-size:1rem;color:var(--text);background:var(--panel2,var(--bg));border:1px solid var(--line,var(--border));" +
       "border-radius:10px;padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}" +
     ".fbar .fb-list{display:grid;gap:4px;max-height:36vh;overflow-y:auto}" +
-    ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:17px;color:var(--text);min-height:34px;padding:4px 10px;border-radius:10px;" +
+    ".fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{font:inherit;font-size:1.062rem;color:var(--text);min-height:34px;padding:4px 10px;border-radius:10px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer;text-align:left;overflow-wrap:anywhere}" +
     ".fbar .fb-chip{border-radius:999px;text-align:center}" + "@media(max-width:999px){.fbar .fb-list button,.fbar .fb-chip,.fbar .fb-btn{min-height:44px}.fbar select,.fbar input{min-height:44px}}" +
     ".fbar [aria-pressed=true]{border-color:var(--accent);background:var(--calm,var(--card));font-weight:600}" +
@@ -290,7 +290,7 @@
     ".fbar .fb-row{display:flex;gap:6px;flex-wrap:wrap}.fbar .fb-row>*{flex:1 1 120px}" +
     ".fbar .fb-note{color:var(--dim,var(--text-2));font-size:.95em}" +
     ".fb-starts{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fb-starts::-webkit-scrollbar{display:none}" +
-    ".fb-starts .fb-chip{flex:0 0 auto;font:inherit;font-size:16px;color:var(--text);min-height:44px;padding:6px 12px;border-radius:999px;" +
+    ".fb-starts .fb-chip{flex:0 0 auto;font:inherit;font-size:1rem;color:var(--text);min-height:44px;padding:6px 12px;border-radius:999px;" +
       "border:1px solid var(--line,var(--border));background:var(--panel2,var(--bg));cursor:pointer}";
   function rd(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function wr(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -467,7 +467,7 @@ function paintNow(st) {   // 2026-11-27 (phone shots): words said what each numb
     t("📓", c.live || 0, "craft notes in use", "Craft Book notes the Lab follows", () => { location.href = "/craft"; }),
     t("⏳", c.proposed || 0, "notes to check", "Craft Book notes waiting for your ✅", () => { location.href = "/craft"; }));
   let dl = $("dirtylist");
-  if (!dl) { dl = h("pre", { id: "dirtylist", class: "dim", hidden: true, style: "white-space:pre-wrap;font-size:.85rem" }); $("now").after(dl); }
+  if (!dl) { dl = h("pre", { id: "dirtylist", class: "dim", hidden: true, style: "white-space:pre-wrap;font-size:.88rem" }); $("now").after(dl); }
   dl.textContent = (st.dirty || []).join("\n") || "—";
   $("commits").textContent = (st.commits || []).join("\n") || "—";
 }
@@ -857,5 +857,6 @@ try {
 } catch (e) { $("focuscard").hidden = true; }
 </script>
 <script src="/lab-lightbox.js?v=2026-12-08d" defer></script>
+<script src="/lab-nav.js?v=2026-12-09" defer></script>
 </body>
 </html>

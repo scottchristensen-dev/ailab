@@ -82,7 +82,7 @@ class RouterOff(Srv):
         for must in ("not switched on yet", 'id="theme"', 'id="full"', 'id="back"', 'id="home"',
                      "/api/autosave", "viewport", "Nothing is sent and nothing is spent", "localStorage"):
             self.assertIn(must, html)
-        self.assertNotRegex(html, r'<script[^>]+src="(?!/wb-)|<link[^>]+href="http')  # only its own files, nothing from outside
+        self.assertNotRegex(html, r'<script[^>]+src="(?!/wb-|/lab-)|<link[^>]+href="http')  # only its own files, nothing from outside
         self.assertIn("try {", html)                                        # storage access is guarded
 
     def test_state_reports_flags_off_and_spend(self):

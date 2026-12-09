@@ -44,7 +44,7 @@
   #msg { position: sticky; bottom: 8px; background: var(--calm); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
   #msg:empty { display: none; }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=3">
+<link rel="stylesheet" href="/lab-look.css?v=4">
 </head>
 <body>
 <header>
@@ -166,5 +166,6 @@ $("up").onchange = async e => { const f = e.target.files[0]; if (!f) return; con
 api("/api/craft").then(paint);
 </script>
 <script src="/lab-lightbox.js?v=2026-12-08d" defer></script>
+<script src="/lab-nav.js?v=2026-12-09" defer></script>
 </body>
 </html>
