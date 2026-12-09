@@ -51,3 +51,20 @@ Left as designed: the Guided work-tab strip and footer suggestion chips still sc
 ```owed
 systemctl --user restart ailab
 ```
+
+## Worktree cleanup script (generated 2026-12-09, Claude/Cowork)
+`docs/CLEANUP_2026-12-09_worktrees.sh` drops the 52 confirmed-merged worktrees (48 cowork + 4 night/day),
+verified fresh via `merge-base --is-ancestor <branch> master` per worktree (not just trusting the earlier count).
+Leaves the 4 unmerged 2026-11-29 Day Shift branches (pond/woodland) alone, as before.
+**Run on gandalf directly** — `wt.py drop` and a plain `git worktree remove` both refuse/misbehave from Cowork's
+path view. Could not be executed from this session for that reason.
+Two naming irregularities found and handled directly (not via wt.py, whose name→path formula doesn't match them):
+`gandalf--ailab-switchboard-m2/m3/m4` (double-prefixed, likely a `relink` artifact) and the 4 night ones
+(`hermes-forge/night/worktrees/<name>`, no `ailab-` prefix — pre-date wt.py, owned by Night/Day Shift's own system).
+A naive loop using `wt.py drop ailab <name> --kind cowork` for every name, as the prior handoff sketched, would have
+silently no-op'd on those 3 switchboard ones (drop() treats a path-mismatch as "already gone").
+
+## Worktree cleanup — DONE 2026-12-09 (Scott ran on gandalf)
+- **ailab:** 52/52 merged worktrees gone (4 night ones needed `--force`: dangling branch + untracked night_out). 4 left = the unmerged 11-29 pond/woodland Day Shift branches (Scott's call).
+- **hermes:** first script failed all 65 ("modified or untracked files"). `hermes/docs/CLEANUP_2026-12-09_force.sh` salvaged then force-removed: **65 removed · 0 failed**. Leftovers (2.8 MB) in `~/hermes-data/worktree-salvage/<name>/` — spot-checked ones were junk (files identical to master, an emptied `forge/running/__init__.py`, a temp html). Delete the folder when happy.
+- hermes now 32 worktrees: 17 unmerged Night pitches · 7 old Night handoff runs (11-15…11-26, not in either script) · 8 cowork (live sessions + newer work: games-g9b, paid-saveall, portfolio-1209/b, studio-casenav, weekclose2).
