@@ -97,7 +97,7 @@
       if (menu) { b.textContent = "🗺"; b.title = "🗺 Lab pages — every screen, one list"; }
       th ? hd.insertBefore(b, th) : hd.append(b);
       // another ☰ on screen (the chats list on Guided / Improve) → ours becomes 🗺 so the two never look alike
-      const clash = () => { if ([...document.querySelectorAll("#cs-tog, header button, header a")].some((e) => e !== b && e.offsetParent && (e.textContent || "").trim() === "☰")) { b.textContent = "🗺"; b.title = "🗺 Lab pages — every screen, one list"; } };
+      const clash = () => { if ([...document.querySelectorAll("#cs-tog, header button, header a")].some((e) => e !== b && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && (e.textContent || "").trim() === "☰")) { b.textContent = "🗺"; b.title = "🗺 Lab pages — every screen, one list"; } };
       clash(); setTimeout(clash, 1500);
     }
   }
