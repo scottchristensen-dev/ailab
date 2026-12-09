@@ -57,14 +57,14 @@
   .who select { margin-top: 4px; padding: 4px 6px; }
   .who .x { margin-top: 4px; width: 100%; justify-content: center; }
   .who[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
-  .now { position: sticky; top: 60px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r); padding: 12px; }
+  .now { position: sticky; top: 132px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r); padding: 12px; }
   .now .h { font-weight: 700; display: flex; align-items: center; gap: 6px; }
   .now .row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .now .row .k { color: var(--dim); flex: 0 0 92px; }
   .now .row .v { flex: 1; min-width: 0; }
   .now .says { background: var(--calm); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: 1rem; }
   .now .miss { color: var(--warn); }
-  @media (max-width: 900px) { .now { top: 58px; z-index: 5; } .now .body { display: none; } .now.open .body { display: block; }
+  @media (max-width: 900px) { .wrap > :last-child { order: -1; } .now { position: static; } .now .body { display: none; } .now.open .body { display: block; }
     .now .h { cursor: pointer; min-height: 44px; } .now .h .tgl { margin-left: auto; } }
   .look { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
   .look .cont { background: var(--calm); border-radius: 10px; padding: 6px 10px; font-size: 1rem; margin: 6px 0 8px; }
@@ -103,6 +103,21 @@
   .est .opt:disabled { opacity: .6; cursor: default; }
   .est .opt .s { color: var(--dim); font-size: 1rem; display: block; margin-top: 2px; }
   .mrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; } .mrow select { flex: 1 1 160px; }
+  /* 3 guided steps (2026-12-08): ① Set up · ② Story · ③ Make — one step on screen, a ▶ Next line, a progress bar */
+  .steps { position: sticky; top: 52px; z-index: 5; background: var(--bg); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; padding: 8px 0 10px; }
+  .step { min-height: 56px; text-align: left; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+    cursor: pointer; display: flex; flex-direction: column; justify-content: center; }
+  .step .st { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .step .ss { color: var(--dim); font-size: 1rem; line-height: 1.25; }
+  .step[aria-current="step"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .prog { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+  .prog .fill { height: 100%; background: var(--ok); }
+  .nextl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--calm); border: 1px solid var(--accent);
+    border-radius: var(--r); padding: 10px 12px; margin: 0 0 10px; }
+  .nextl .k { font-weight: 700; color: var(--accent); } .nextl .t { flex: 1 1 200px; }
+  details.look > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 650; }
+  details.look > summary::after { content: '▸'; margin-left: auto; color: var(--dim); } details.look[open] > summary::after { content: '▾'; }
+  @media (max-width: 600px) { .step .ss { display: none; } .step { min-height: 48px; } }
   .badge { display: inline-block; padding: 0 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 1rem; margin-left: 4px; }
 </style>
 </head>
@@ -186,7 +201,11 @@
   function show(d) {
     P = d; const M = d.menus;
     $('back').hidden = false; $('back').onclick = list; $('title').textContent = '🎬 ' + d.title; history.replaceState(null, '', '/charproj?id=' + encodeURIComponent(d.id));
-    main.replaceChildren(); const wrap = el('div', 'wrap'); const left = el('div'); const right = el('div'); wrap.append(left, right); main.appendChild(wrap);
+    main.replaceChildren(); const wrap = el('div', 'wrap'); const col = el('div'); const right = el('div'); wrap.append(col, right);
+    const fl = flow(d); if (stepOf.id !== d.id) { stepOf.id = d.id; stepOf.n = fl.next[0]; }   /* a fresh open lands on the step with the next job */
+    main.append(stepBar(fl), nextLine(fl), wrap);
+    const panes = [0, 1, 2].map(i => { const p = el('div', 'pane'); p.hidden = i !== stepOf.n; col.appendChild(p); return p; });
+    let left = panes[0];
     const names = d.cast.map(c => c.name + ' v' + c.version).join(', ');
     /* ① cast */
     const s1 = section(1, '🎭 Cast', names); const th = el('div', 'thumbs');
@@ -227,10 +246,12 @@
     /* ⑦ notes — they feed the story step, so they sit right before it */
     const s7 = section(7, '📝 Notes for the story step', d.notes ? 'written' : 'empty'); const ta = el('textarea'); ta.value = d.notes || ''; ta.placeholder = 'Story idea, beats you already know, must-haves…'; ta.onchange = () => post({ op: 'set', notes: ta.value });
     s7.appendChild(ta); left.appendChild(s7);
+    left = panes[1];
     /* ⑧ 📖 story + beats (M3) */
     left.appendChild(storySection(d));
     /* ⑨ 🎬 crew interview */
     left.appendChild(crewSection(d));
+    left = panes[2];
     /* ⑩ 🎞 shots → clips (M4) */
     left.appendChild(clipsSection(d));
     /* ⑪ 📦 exports (M5) */
@@ -238,9 +259,41 @@
     /* 📋 right now */
     right.appendChild(nowPanel(d));
   }
+  /* ───────── guided steps ───────── */
+  const stepOf = { id: null, n: 0 };
+  const STEPS = [['① Set up', 'Cast, what it is for, feel, looks'], ['② Story', 'Beats, storyboard, crew'], ['③ Make', 'Clips and exports']];
+  function flow(d) {
+    const beats = (d.story && d.story.beats) || [], boarded = beats.filter(b => b.board && b.board.file && !b.board.stale).length;
+    const clips = Object.values(d.clips || {}).filter(c => c.file && !c.stale).length, ex = Object.values(d.exports || {}).filter(r => !r.gone).length;
+    const done = [!!d.ready, beats.length > 0 && boarded >= beats.length, ex > 0];
+    const next = !d.cast.length ? [0, '🎭 Add a character to the cast (①)']
+      : !d.targets.length ? [0, '🎯 Pick what it is for (②)'] : !d.genre ? [0, '🎞 Pick a genre (③)'] : !d.mood ? [0, '🌗 Pick a mood (④)']
+      : !beats.length ? [1, '✍️ Plan the story — bible and beats come first (⑧)']
+      : boarded < beats.length ? [1, `🎞 Make the storyboard pictures — ${boarded} of ${beats.length} (⑧)`]
+      : clips < beats.length ? [2, `🎞 Turn the beats into clips — ${clips} of ${beats.length} (⑩)`]
+      : !ex ? [2, '📦 Make an export — desk buddy, game pack or video (⑪)']
+      : [2, '✅ Exports made — send the video to ✂️ Quick Cut or 📣 Publishing (⑪)'];
+    return { done, next };
+  }
+  function go(i) { stepOf.n = i; show(P); window.scrollTo({ top: 0 }); }
+  function stepBar(fl) {
+    const bar = el('nav', 'steps'); bar.setAttribute('aria-label', 'Project steps');
+    STEPS.forEach(([t, sub], i) => { const b = btn('step', null, sub, () => go(i)); b.setAttribute('aria-current', i === stepOf.n ? 'step' : 'false');
+      b.append(el('span', 'st', (fl.done[i] ? '✅ ' : '') + t), el('span', 'ss', sub)); bar.appendChild(b); });
+    const pr = el('div', 'prog'), f = el('div', 'fill'); f.style.width = Math.round(100 * fl.done.filter(Boolean).length / 3) + '%'; pr.appendChild(f); bar.appendChild(pr);
+    return bar;
+  }
+  function nextLine(fl) {
+    const [i, t] = fl.next, n = el('div', 'nextl'); n.append(el('span', 'k', '▶ Next'), el('span', 't', t));
+    if (i !== stepOf.n) n.appendChild(btn('btn pri', 'Go to ' + STEPS[i][0], null, () => go(i)));
+    return n;
+  }
+  const openLooks = new Set();
   function lookBlock(c) {
-    const lk = c.look || { notes: '', closet: [], add_ons: {} }, box = el('div', 'look');
-    box.appendChild(el('div', '', '🎭 ' + c.name + ' v' + c.version)).style.fontWeight = '650';
+    const lk = c.look || { notes: '', closet: [], add_ons: {} }, box = el('details', 'look');
+    const nAdd = Object.values(lk.add_ons || {}).reduce((a, x) => a + (x || []).length, 0) + (lk.closet || []).length;
+    box.appendChild(el('summary', '', '🎭 ' + c.name + ' v' + c.version + (nAdd ? ' · ' + nAdd + ' add-on' + (nAdd === 1 ? '' : 's') : ' · as created')));
+    box.open = P.cast.length === 1 || openLooks.has(c.id); box.ontoggle = () => { box.open ? openLooks.add(c.id) : openLooks.delete(c.id); };
     box.appendChild(el('div', 'cont', '📎 Continuity: ' + (P.continuity[c.id] || '')));
     const save = extra => post({ op: 'look', cid: c.id, ...extra });
     /* ⭐ closet from the shared wardrobe */
