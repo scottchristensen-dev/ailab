@@ -37,6 +37,16 @@ Fixed from this run (merged): /make 🎤 + Send were pushed off screen (x 456/49
 Still owed (Scott's tap, costs money): 🧬 LoRA picture set → Approve → Train on Cynthia.
 Argus note: the phone showed "System UI isn't responding" once and Chrome closed. Tapping Wait, then openweb again, got it back.
 
+## Real-data pass — 2026-12-09 (Argus, real projects and chats)
+Fixed + merged:
+- /projects Hermes page: panes were 451 px wide on a 393 px phone. Now no sideways overflow; sub-projects stack instead of a sideways strip; tier chips wrap (🕳 Underground was off screen); finish-line ＋ stays on screen.
+- /projects: work threads show 10 at a time ("Show 10 more · N left"), all of them while searching. The Hermes page went from 12,336 px to 5,967 px.
+- Guided with a real chat: the pinned top took 182 px and the footer 256 px, so the chat got 284 of 722 px. On a phone the build rail now scrolls away and the status line keeps to one line: the chat gets 443 px.
+- Desk: starters wrap on a phone (1½ of 7 showed before; they only show until the first message).
+- lab-look: cards wrap long words and paths; fields in a row shrink instead of pushing their button off screen.
+- lab-nav: on Guided the chats list already uses ☰ at top left, so Lab pages shows as 🗺 there.
+Left as designed: the Guided work-tab strip and footer suggestion chips still scroll sideways. Chat titles in the sidebar end in "…".
+
 ## Owed on gandalf
 ```owed
 systemctl --user restart ailab
