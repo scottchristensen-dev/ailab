@@ -309,6 +309,7 @@
       const row = el('div', 'addrow'); const inp = el('input'); inp.placeholder = a.id === 'tattoos' ? 'rose @ left shoulder' : a.id === 'piercings' ? 'small silver nose stud' : a.id === 'clothes' ? 'one-off item not in the wardrobe' : a.id === 'accessories' ? 'thin gold chain' : 'bikini';
       const go = () => { const v = inp.value.trim(); if (!v) return; save({ add_ons: { [a.id]: [...cur, v] } }); }; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
       row.append(inp, btn('btn', '➕', 'Add', go)); box.append(tags, row); });
+    box.appendChild(loraBlock(c));
     /* 🗣 the character's voice (on the library card — every project uses it) */
     { const lib = (P.library || []).find(x => x.id === c.id) || {}; const vs = P.voices || [];
       box.appendChild(el('label', 'l', '🗣 Voice — ' + (lib.voice ? (vs.find(x => x.id === lib.voice) || {}).label || lib.voice : 'automatic (picked from the description)')));
@@ -324,16 +325,64 @@
     const ta = el('textarea'); ta.value = lk.notes || ''; ta.onchange = () => save({ notes: ta.value }); box.appendChild(ta);
     return box;
   }
+  /* 🧬 Character LoRA (M6, 2026-12-08): set → ✅ approve → ▶ train (rented, two taps) → 🧪 A/B → use it here */
+  const LSTATE = { none: 'not made', ready: 'picture set ready — check it', approved: 'approved — ready to train', training: 'training on a rented card…',
+    trained: '✅ trained', failed: '⚠️ training failed' };
+  function loraBlock(c) {
+    const L = (P.loras || {})[c.id] || { state: 'none', pics: [], ab: [] }, j = P.story && P.story.job;
+    const busy = j && j.state === 'running', mine = j && (j.kind === 'loraset' || j.kind === 'lora A/B');
+    const lb = el('div', 'est'); lb.appendChild(el('b', '', '🧬 Character LoRA — ' + (LSTATE[L.state] || L.state)));
+    lb.appendChild(el('div', 'note', `Keeps ${c.name}'s face and body the same in every picture. One per version (v${L.version || c.version}); trigger word "${L.trigger}". Pictures are made here for $0; training runs on a rented card.`));
+    const lp = extra => post({ op: 'lora', cid: c.id, ...extra });
+    if (mine && j.state === 'running') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ ' + (j.kind === 'loraset' ? 'Making the picture set…' : 'Making the A/B pictures…'))); (j.steps || []).slice(-3).forEach(x => jb.appendChild(el('div', 'note', x.t))); lb.appendChild(jb); }
+    if (mine && j.state === 'failed') lb.appendChild(el('div', 'err', j.error || 'failed'));
+    const a = el('div', 'acts');
+    if (['none', 'ready', 'approved', 'failed', 'trained'].includes(L.state) && !(mine && busy)) {
+      const sb = btn('btn' + (L.state === 'none' ? ' pri' : ''), L.state === 'none' ? `🧺 Make the picture set ($0, about ${L.target} pictures)` : '🔁 Make the set again', 'Body views + solo storyboards + new local Klein angles', () => lp({ do: 'set' }));
+      sb.disabled = !!busy; a.appendChild(sb); }
+    if (L.pics.length && ['ready', 'approved', 'failed'].includes(L.state)) {
+      const g = el('div', 'thumbs');
+      L.pics.forEach(x => { const w = el('div', 'who'); w.style.width = '96px'; const i = el('img'); i.src = x.url; i.alt = x.caption; i.title = x.caption; i.loading = 'lazy'; w.appendChild(i);
+        w.appendChild(el('div', 'note', x.src === 'made' ? '🎨 new' : '📎 yours'));
+        if (L.pics.length > L.min) w.appendChild(twoTap('btn x', '✕', 'Leave this picture out', () => lp({ do: 'drop', n: x.n })));
+        g.appendChild(w); });
+      lb.appendChild(el('div', 'note', `${L.pics.length} pictures — ✕ any that don't look like ${c.name}.`)); lb.appendChild(g); }
+    if (L.state === 'ready') a.prepend(btn('btn pri', `✅ Approve these ${L.pics.length} pictures`, 'Shows the cost next — nothing is rented yet', () => lp({ do: 'approve' })));
+    if (L.state === 'approved' || L.state === 'failed') {
+      const pl = L.plan || {};
+      if (L.state === 'failed') lb.appendChild(el('div', 'err', L.why || 'Training failed'));
+      if (pl.gpu) lb.appendChild(el('div', 'note', `☁️ ${pl.gpu} at $${pl.usd_hr}/h · at most $${pl.est_usd_max} (it stops itself after ${pl.max_min} min) · ${pl.steps} steps`));
+      if (pl.ok === false) lb.appendChild(el('div', 'note miss', '⛔ ' + pl.why));
+      if (L.state === 'failed') a.prepend(btn('btn', '↻ Check the cost again', null, () => lp({ do: 'approve' })));
+      else { const tb = twoTap('btn pri', `▶ Train (at most $${pl.est_usd_max ?? '?'})`, 'Rents a card on SaladCloud — real money, capped', () => lp({ do: 'train' })); tb.disabled = pl.ok === false || !!busy; a.prepend(tb); } }
+    if (L.state === 'training') {
+      (L.steps || []).slice(-4).forEach(t => lb.appendChild(el('div', 'note', t)));
+      if (L.note) lb.appendChild(el('div', 'note', L.note));
+      a.appendChild(twoTap('btn', '⏹ Stop', 'The rented card is deleted', () => lp({ do: 'stop' }))); }
+    if (L.state === 'trained') {
+      lb.appendChild(el('div', 'note', `📦 ${L.file}` + (L.usd ? ` · cost $${Number(L.usd).toFixed(2)}` : '')));
+      const ab = btn('btn', '🧪 A/B — re-make up to 4 storyboard beats with it ($0)', null, () => lp({ do: 'ab' })); ab.disabled = !!busy; a.prepend(ab);
+      if ((L.ab || []).length) { lb.appendChild(el('div', 'q', '🧪 Before · after (with the LoRA)'));
+        L.ab.forEach(x => { const r = el('div', 'thumbs'); [['before', x.before], ['after', x.after]].forEach(([k, u]) => { const w = el('div', 'who'); w.style.width = '46%'; const i = el('img'); i.src = u; i.alt = 'Beat ' + (x.k + 1) + ' ' + k; i.loading = 'lazy'; i.dataset.hlbGroup = 'ab-' + c.id; w.append(i, el('div', 'nm', `Beat ${x.k + 1} · ${k}`)); r.appendChild(w); }); lb.appendChild(r); }); }
+      const l = el('label', 'chkrow'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!L.on; cb.onchange = () => lp({ do: 'use', on: cb.checked });
+      l.append(cb, el('span', '', `Use the LoRA for ${c.name} in this project (storyboard pictures with ${c.name} are re-made)`)); lb.appendChild(l); }
+    lb.appendChild(a);
+    return lb;
+  }
   let pollT = 0;
-  function poll(d) { clearTimeout(pollT); const j = d.story && d.story.job; if (j && j.state === 'running') pollT = setTimeout(() => api('GET', null, '?id=' + encodeURIComponent(d.id)).then(show).catch(() => poll(d)), 3000); }
+  function poll(d) { clearTimeout(pollT); const j = d.story && d.story.job;
+    const training = Object.values(d.loras || {}).some(x => x.state === 'training');   /* 🧬 a rented training: every 20 s */
+    const wait = (j && j.state === 'running') ? 3000 : training ? 20000 : 0;
+    if (wait) pollT = setTimeout(() => api('GET', null, '?id=' + encodeURIComponent(d.id)).then(show).catch(() => poll(d)), wait); }
   function storySection(d) {
     const st = d.story || { bible: {}, beats: [], job: null }, j = st.job, bib = st.bible || {};
     const s8 = section(8, '📖 Story + beats', st.beats.length ? st.beats.length + ' beats · ' + (bib.title || '') : (bib.title ? 'bible only' : 'not planned'));
     poll(d);
-    if (j && j.state === 'running') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ ' + (j.kind === 'plan' ? 'Planning the story' : 'Making storyboard pictures') + '…'));
+    const storyJob = j && (j.kind === 'plan' || j.kind === 'board');   /* 🧬 lora jobs show in their own box */
+    if (storyJob && j.state === 'running') { const jb = el('div', 'job'); jb.appendChild(el('div', '', '⏳ ' + (j.kind === 'plan' ? 'Planning the story' : 'Making storyboard pictures') + '…'));
       (j.steps || []).slice(-3).forEach(x => jb.appendChild(el('div', 'note', x.t))); s8.appendChild(jb); }
-    else if (j && j.state === 'failed') s8.appendChild(el('div', 'err', j.error || 'failed'));
-    else if (j && j.state === 'done' && j.result && j.kind === 'board') s8.appendChild(el('div', 'note', `✅ ${j.result.made} of ${j.result.asked} pictures made`));
+    else if (storyJob && j.state === 'failed') s8.appendChild(el('div', 'err', j.error || 'failed'));
+    else if (storyJob && j.state === 'done' && j.result && j.kind === 'board') s8.appendChild(el('div', 'note', `✅ ${j.result.made} of ${j.result.asked} pictures made`));
     const busy = j && j.state === 'running';
     const acts = el('div', 'acts');
     if (!st.beats.length) { const b = btn('btn pri', '✍️ Plan the story', d.ready ? 'Writes the bible, the outline and the beats' : 'Pick a target, a genre and a mood first', () => post({ op: 'story', do: 'plan' })); b.disabled = !d.ready || busy; acts.appendChild(b);

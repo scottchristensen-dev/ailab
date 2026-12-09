@@ -252,7 +252,7 @@ def _wait(mcp, key: str, limit: int) -> dict:
 
 
 def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], name: str, shape: str = "",
-                 bare: bool = False, negative: str = "") -> dict:
+                 bare: bool = False, negative: str = "", loras: list | None = None) -> dict:
     """Try each allowed model until a picture comes back → {b64, media_type, model, usd, library}.
     negative = extra negative words (e.g. charstory's "extra people" for a one-person beat)."""
     last = "no model fits this privacy mode"
@@ -264,6 +264,8 @@ def make_picture(mcp, j: dict, prompt: str, models: list[str], refs: list[str], 
             args["reference_images"] = [r for r in refs if r][:4]
         if m.startswith("local/"):
             args["speed"] = "full" if args.get("reference_images") else "fast"
+        if loras and m == REF_LOCAL:                             # 🧬 character LoRAs ride only on local Klein (2026-12-08)
+            args["loras"] = loras[:3]
         if shape:
             args["aspect_ratio"] = shape
         _step(j, f"🎨 {m.split('/')[-1]} …")
