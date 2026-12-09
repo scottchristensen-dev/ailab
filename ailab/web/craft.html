@@ -135,18 +135,28 @@ function card(n) {
       n.status === "live" ? h("span", { class: "tag" }, "used " + n.used + " · helped " + n.helped + " · ✅ " + n.kept + " · 🗑 " + n.tossed) : null),
     n.why ? h("p", { class: "dim" }, "Why: " + n.why) : null, acts);
 }
+/* Show 10 at a time (Argus 12-09: with real notes the page was 22,069 px on a phone). Shown counts survive a repaint. */
+const STEP = 10, shown = {};
+function paged(key, list) {
+  const n = shown[key] || STEP, out = list.slice(0, n).map(card), left = list.length - n;
+  if (left > 0) out.push(h("button", { class: "btn more", type: "button", onclick: () => { shown[key] = n + STEP; paint(last); } },
+    "Show " + Math.min(STEP, left) + " more · " + left + " left"));
+  return out;
+}
+let last = {};
 function paint(j) {
+  last = j;
   if (j.status === 403) { $("live").replaceChildren(h("p", {}, "📓 The Craft Book is not switched on yet. Run the go-live line from the handoff on gandalf.")); return; }
   const notes = j.notes || [], by = s => notes.filter(n => n.status === s);
   const wait = notes.filter(n => n.status === "proposed" || n.flag);
   $("wait").hidden = !wait.length;
   $("waith").textContent = "Waiting for you (" + wait.length + ")";
   $("all").hidden = !by("proposed").length;
-  $("proposed").replaceChildren(...wait.map(card));
+  $("proposed").replaceChildren(...paged("wait", wait));
   const live = by("live").filter(n => !n.flag);
   $("liveh").textContent = "Live notes (" + live.length + ")";
-  $("live").replaceChildren(...(live.length ? live.map(card) : [h("p", { class: "dim" }, "None yet. Make the waiting ones live, or add your own.")]));
-  $("retired").replaceChildren(...by("retired").map(card));
+  $("live").replaceChildren(...(live.length ? paged("live", live) : [h("p", { class: "dim" }, "None yet. Make the waiting ones live, or add your own.")]));
+  $("retired").replaceChildren(...paged("retired", by("retired")));
   const sc = Object.entries(j.scores || {}).map(([k, s]) => h("span", { class: "tag" }, (ICON[k] || "") + " " + k + ": with notes " +
     (s.with == null ? "—" : s.with + "% (" + s.with_n + ")") + " · without " + (s.without == null ? "—" : s.without + "% (" + s.without_n + ")")));
   $("scores").replaceChildren(...(sc.length ? sc : [h("span", { class: "dim" }, "No 👁 scores yet — they show here after the next pictures.")]));
