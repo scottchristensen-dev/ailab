@@ -341,7 +341,8 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
             old.unlink()
         (out / f"beat-{s['k']}{ext}").write_bytes(base64.b64decode(picd["b64"]))
         s["board"] = {"file": f"beat-{s['k']}{ext}", "model": picd.get("model", ""), "usd": float(picd.get("usd") or 0),
-                      "prompt": prompt, "at": time.time(), "stale": False}
+                      "prompt": prompt, "at": time.time(), "stale": False,
+                      **({"loras": [x["name"] for x in lor]} if lor else {})}   # 🧬 L1 lineage: never fed back into a LoRA set
         made += 1
         st["usd"] = round(float(st.get("usd") or 0) + float(picd.get("usd") or 0), 4)
         CP.save(p)
