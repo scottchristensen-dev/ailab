@@ -188,8 +188,8 @@ function capWalk(pid) {        /* 👉 #yours=capture[:project] — 🎥 on, the
 function rebuildWalk(m) {
   const pid = m[1], shot = +m[2] || 1;
   store.set("project", pid); trail = []; view = "start"; render();
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(94vw,680px);z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
-  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(94vw,680px);z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 1.188rem/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:1.25rem" }, "✕");
   bar.append(txt, x); document.body.append(bar);
   let cur = null, done = false, tries = 0;
   const glow = e => { if (cur && cur !== e) cur.classList.remove("yours"); if (e && e !== cur) { e.classList.add("yours"); e.scrollIntoView({ block: "center", behavior: "smooth" }); } cur = e; };
@@ -212,8 +212,8 @@ function rebuildWalk(m) {
    📚 Library → 🎞 Video breakdowns → that scene, and glows 🎬 Make one like this. Nothing is made until he taps it. */
 function bdWalk(m) {
   const id = m[1], sc = +m[2] || 0, pid = store.get("project");
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(94vw,680px);z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-radius:14px;background:#0d1520;color:#e8dfc8;border:2px solid #e2c56e;font-size:18px" });
-  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(94vw,680px);z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-radius:14px;background:#0d1520;color:#e8dfc8;border:2px solid #e2c56e;font-size:1.125rem" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:1.25rem" }, "✕");
   bar.append(txt, x); document.body.append(bar);
   let cur = null, opened = false, tries = 0;
   const stop = () => { clearInterval(t); if (cur) cur.classList.remove("yours"); bar.remove(); history.replaceState(history.state, "", location.pathname + location.search); };
@@ -244,8 +244,8 @@ function ratingsWalk(pid) {
     const ct = store.get("ctypes." + pid, null);                 /* make sure a typed line makes a 🖼 picture */
     if (!ct || !(ct.ids || []).includes("image")) store.set("ctypes." + pid, { ids: ["image"], manual: true }); }
   trail = []; view = "start"; render();
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
-  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 1.188rem/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:1.25rem" }, "✕");
   bar.append(txt, x); document.body.append(bar);
   let cur = null, phase = "pick", since = 0, tries = 0;
   const seen = e => !!e && e.getClientRects().length > 0;
@@ -305,10 +305,10 @@ function labTestWalk(pid) {
   trail = []; view = "start"; render();
   const T1 = 'Open Epochron (app dev.scott.horae) on the test phone and take a shot of the month view, then record 8 seconds of it, then put it together as a reel for my portfolio titled "Epochron"';
   const T2 = 'Record 10 seconds of my desktop window titled "AI Lab" while you press Page_Down two times';
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,720px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-radius:14px;background:#0d1520;color:#e8dfc8;border:2px solid #e2c56e;font-size:18px;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.45)" });
-  const bst = "min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:#1b2433;color:#e8dfc8;font-size:17px;padding:0 .8rem;white-space:nowrap";
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,720px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-radius:14px;background:#0d1520;color:#e8dfc8;border:2px solid #e2c56e;font-size:1.125rem;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.45)" });
+  const bst = "min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:#1b2433;color:#e8dfc8;font-size:1.062rem;padding:0 .8rem;white-space:nowrap";
   const txt = h("span", {}), act = h("button", { type: "button", hidden: true, style: bst }, ""),
-    x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: bst + ";min-width:44px;font-size:20px" }, "✕");
+    x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: bst + ";min-width:44px;font-size:1.25rem" }, "✕");
   bar.append(txt, act, x); document.body.append(bar);
   let cur = null, phase = "check", busy = false, since = Date.now(), filled = "", asked = false, lastCheck = 0, live = [], liveAt = 0, endWhy = "";
   const seen = e => !!e && e.getClientRects().length > 0;
@@ -401,8 +401,8 @@ function propsWalk(pid) {
   if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
   if (pid) store.set("project", pid);
   trail = []; view = "start"; render();
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
-  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 1.188rem/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:1.25rem" }, "✕");
   bar.append(txt, x); document.body.append(bar);
   let cur = null, tries = 0, done = false;
   const seen = e => !!e && e.getClientRects().length > 0;
@@ -437,8 +437,8 @@ function lookWalk(pid) {
   if (!pid || !(S.projects || []).some(x => x.id === pid)) pid = (S.projects || [])[0] ? S.projects[0].id : "";
   if (pid) store.set("project", pid);
   trail = []; view = "start"; render();
-  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 19px/1.4 system-ui,sans-serif" });
-  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:20px" }, "✕");
+  const bar = h("div", { class: "rbwalk", role: "status", "aria-live": "polite", style: "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(94vw,680px);box-sizing:border-box;justify-content:space-between;z-index:2147483000;display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;background:#0d1520;color:#e8dfc8;border:3px solid #e2c56e;border-radius:14px;font:600 1.188rem/1.4 system-ui,sans-serif" });
+  const txt = h("span", {}), x = h("button", { type: "button", "aria-label": "Stop the walk-through", style: "min-width:44px;min-height:44px;border-radius:10px;border:1px solid #e2c56e;background:transparent;color:#e8dfc8;font-size:1.25rem" }, "✕");
   bar.append(txt, x); document.body.append(bar);
   let cur = null, tries = 0, started = false;
   const seen = e => !!e && e.getClientRects().length > 0;

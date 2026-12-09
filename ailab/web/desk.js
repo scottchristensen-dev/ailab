@@ -12,7 +12,7 @@
   const btn = (cls, text, title, on) => { const b = el('button', cls, text); b.type = 'button'; if (title) b.title = title; if (on) b.onclick = on; return b; };
   const media = p => '/api/guided/media?path=' + encodeURIComponent(p);
   const MOCK_HEAD = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'
-    + '<style>html,body{margin:0;background:#0d1520;color:#e8dfc8;font:15px system-ui,sans-serif}*{box-sizing:border-box}</style>';
+    + '<style>html,body{margin:0;background:#0d1520;color:#e8dfc8;font:.938rem system-ui,sans-serif}*{box-sizing:border-box}</style>';
 
   async function api(method, path, body) {
     const r = await fetch('/api/guided/' + path, method === 'GET' ? {} :
@@ -395,17 +395,20 @@
       ['🧍', 'New character', 'Name, age, looks → 4 nude views', () => '#newchar'],
     ]],
     ['Lab pages', [
-      ['🗂', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
+      ['🧭', 'Guided', 'Step-by-step building with the coach', () => '/guided'],
+      ['📦', 'Builds library', 'Every build — review, ✅ merge, ↩ undo, ▶ next module', () => '/builds'],
       ['🎬', 'Character projects', 'Work with a character — cast, targets, genre, mood, rating, looks', () => '/charproj'],
       ['🧰', 'Owed on gandalf', 'Restarts, APK builds, cleanups builds left — one tap', () => '#owed'],
-      ['🧪', 'Workbench (bench)', 'Models side by side, runs, library', () => '/workbench'],
-      ['✦', 'Make box', 'One box: picture, video, sound', () => '/make'],
       ['🔁', 'Loop', 'AI Lab ↔ Hermes ↔ ProReady', () => '/loop'],
       ['📓', 'Craft Book', 'What the Lab has learned', () => '/craft'],
       ['🛠', 'Improve', 'Improve chat', () => '/improve'],
       ['🗂', 'Projects', 'Every project, where you stopped', () => '/projects'],
       ['🪞', 'Show & change', 'Live screen on its own page', () => '/live'],
-      ['✦', 'One box (old home)', 'The one-box page that was the front door', () => '/home'],
+    ]],
+    ['Older screens', [
+      ['✦', 'One-box home', 'The old front door', () => '/home'],
+      ['✦', 'Make box', 'Picture, video, sound in one box', () => '/make'],
+      ['🧪', 'Workbench', 'Models side by side, runs, library', () => '/workbench'],
     ]],
   ];
   function drawDrawer() {

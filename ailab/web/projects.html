@@ -56,7 +56,7 @@
   @keyframes nudge { 0%, 88%, 100% { box-shadow: none; } 94% { box-shadow: 0 0 0 3px var(--warn); } }
   .ringsvg circle { fill: none; stroke-width: 6; }
   .ringsvg .bg { stroke: var(--panel2); } .ringsvg .fg { stroke: var(--ok); stroke-linecap: round; transition: stroke-dashoffset .9s ease; }
-  .ringsvg text { font-size: 15px; font-weight: 700; fill: var(--text); }
+  .ringsvg text { font-size: .938rem; font-weight: 700; fill: var(--text); }
   @media (prefers-reduced-motion: reduce) { .pc, .pc.stalled { animation: none; } .ringsvg .fg { transition: none; } }
 
   /* ── project page: left | centre | right ── */
@@ -154,7 +154,7 @@
     .pc:has(> .ring) { padding-right: 70px; }   /* the 50 px progress ring sat on the name / thread count ("42 threa…") */
   }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=3">
+<link rel="stylesheet" href="/lab-look.css?v=4">
 </head>
 <body>
 <header>
@@ -895,5 +895,6 @@
 </script>
 <script src="/desk-buddy-lab.js" defer></script><!-- 🎭 2026-12-02 Desk buddy chip on media -->
 <script src="/lab-lightbox.js?v=2026-12-08d" defer></script>
+<script src="/lab-nav.js?v=2026-12-09" defer></script>
 </body>
 </html>

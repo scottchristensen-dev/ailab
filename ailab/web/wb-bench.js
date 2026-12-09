@@ -1621,7 +1621,7 @@ function askPop(run) {
       /* 🎞 U5.4 Argus: the storyboard card covered the results it pointed at — the pictures now ride on the card (tap = full size) */
       const pics = (it.pics || []).length ? h("div", { class: "qpics", style: "display:flex;gap:6px;overflow-x:auto;padding:4px 0" },
         ...it.pics.map(pc => h("a", { href: `/preview/${encodeURIComponent(run.project)}/${encodeURI(pc.path)}`, target: "_blank", rel: "noopener",
-          title: pc.label, style: "flex:0 0 auto;text-align:center;font-size:15px;color:inherit;text-decoration:none" },
+          title: pc.label, style: "flex:0 0 auto;text-align:center;font-size:.938rem;color:inherit;text-decoration:none" },
           h("img", { src: `/preview/${encodeURIComponent(run.project)}/${encodeURI(pc.path)}`, alt: pc.label, loading: "lazy",
             style: `height:${it.pics.length > 1 ? 120 : 220}px;border-radius:8px;display:block` }), pc.label))) : null;
       return h("div", { class: "qitem" }, h("b", {}, items.length > 1 ? `${k + 1}. ${it.q}` : it.q), pics, h("div", { class: "opts" }, btns),
