@@ -116,6 +116,7 @@
   @media (max-width: 560px) { .now { flex-wrap: wrap; row-gap: 6px; } .now .tx { flex: 1 0 100%; white-space: normal;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .now .bar { flex: 1 1 60px; } }
   .starts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .starts .chip { flex: 0 0 auto; }
+  @media (max-width: 760px) { .starts { flex-wrap: wrap; overflow-x: visible; } }   /* Argus 12-09: 1½ of 7 starters showed; they only show before the first message */
   .comp { display: flex; gap: 8px; align-items: flex-end; } .comp textarea { flex: 1; }
   .comp .btn.pri { min-width: 76px; }
 
@@ -148,7 +149,7 @@
   #drawer .pin { display: grid; gap: 4px; padding: 6px 10px; }
   #drawer .pin select { width: 100%; }
 </style>
-<link rel="stylesheet" href="/lab-look.css?v=4">
+<link rel="stylesheet" href="/lab-look.css?v=5">
 </head>
 <body>
 <header>
