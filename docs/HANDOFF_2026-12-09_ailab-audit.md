@@ -68,3 +68,8 @@ silently no-op'd on those 3 switchboard ones (drop() treats a path-mismatch as "
 - **ailab:** 52/52 merged worktrees gone (4 night ones needed `--force`: dangling branch + untracked night_out). 4 left = the unmerged 11-29 pond/woodland Day Shift branches (Scott's call).
 - **hermes:** first script failed all 65 ("modified or untracked files"). `hermes/docs/CLEANUP_2026-12-09_force.sh` salvaged then force-removed: **65 removed · 0 failed**. Leftovers (2.8 MB) in `~/hermes-data/worktree-salvage/<name>/` — spot-checked ones were junk (files identical to master, an emptied `forge/running/__init__.py`, a temp html). Delete the folder when happy.
 - hermes now 32 worktrees: 17 unmerged Night pitches · 7 old Night handoff runs (11-15…11-26, not in either script) · 8 cowork (live sessions + newer work: games-g9b, paid-saveall, portfolio-1209/b, studio-casenav, weekclose2).
+
+## Rest of the real-data pass — 2026-12-09 (Argus)
+- /builds, /craft, /loop, /live: no sideways overflow, smallest text 21.5 px. /craft was 22,069 px tall.
+- **7282dee /craft shows 10 at a time** (Waiting, Live, Retired; "Show 10 more · N left"; counts survive a repaint). Desktop check: Live 10 of 23 → 20 → all; desk height 8,384 → 5,625 px. craft tests 28 pass.
+- **Owed: Argus touch test of /craft and a first look at /improve.** The phone was taken by another session (`touch:arcade_buttons`, then DevTools timeouts; Iris app in front). /improve lost the page 3×, most likely that, not /improve (desk: 372 nodes, no images).
