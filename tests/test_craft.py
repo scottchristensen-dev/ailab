@@ -250,5 +250,23 @@ class Page(unittest.TestCase):
         self.assertIn('href="/craft"', workbench())
 
 
+class Decay(Base):
+    def test_retires_only_old_unmeasured_proposed(self):
+        a = craft.add({"kind": "picture", "do": "old unmeasured proposed note here", "why": "x"}, "scott")["note"]
+        b = craft.add({"kind": "picture", "do": "fresh proposed note that stays put", "why": "x"}, "scott")["note"]
+        with craft._lock():
+            d = craft._load()
+            for n in d["notes"]:
+                if n["id"] == a["id"]:
+                    n["added"] = "2020-01-01T00:00"
+            craft._save(d, "test")
+        dry = craft.decay(90)
+        self.assertEqual((dry["would_retire"], dry["ids"], dry["applied"]), (1, [a["id"]], False))
+        self.assertEqual({n["id"]: n["status"] for n in craft.notes()}[a["id"]], "proposed")
+        done = craft.decay(90, apply=True)
+        st = {n["id"]: n["status"] for n in craft.notes()}
+        self.assertEqual((done["changed"], st[a["id"]], st[b["id"]]), (1, "retired", "proposed"))
+
+
 if __name__ == "__main__":
     unittest.main()

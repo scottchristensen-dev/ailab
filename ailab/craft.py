@@ -191,6 +191,21 @@ def set_status(ids: list[str], status: str) -> dict:
         return {"changed": hit}
 
 
+def decay(days: int = 90, apply: bool = False) -> dict:
+    """Age out `proposed` notes nobody measured (tech-fit pilot 2026-12-09, astack idea). A proposed note older than
+    `days` with used == 0 is dead weight in the pick list; retire it. Dry run unless apply=True — undo_last() reverses."""
+    cut = time.strftime("%Y-%m-%dT%H:%M", time.localtime(time.time() - days * 86400))
+    with _lock():
+        d = _load()
+        old = [n for n in d["notes"] if n["status"] == "proposed" and not n.get("used") and (n.get("added") or "") < cut]
+        ids = [n["id"] for n in old]
+    out = {"days": days, "would_retire": len(ids), "ids": ids, "applied": False}
+    if apply and ids:
+        out["applied"] = True
+        out["changed"] = set_status(ids, "retired")["changed"]
+    return out
+
+
 def edit(i: str, do: str = "", when=None, why: str = "") -> dict:
     with _lock():
         d = _load()
