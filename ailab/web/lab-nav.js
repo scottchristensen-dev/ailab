@@ -103,3 +103,7 @@
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
 })();
+
+/* 📥 2026-12-10 right-click a video → ▶ Add to Up Next in Agora (Scott) — lab-upnext.js (same file as Hermes's) */
+(function(){if(window.HermesUpNext||document.getElementById('hup-src'))return;var s=document.createElement('script');s.id='hup-src';
+ s.src='/lab-upnext.js?v=2026-12-10a';s.dataset.ep='/api/agora/upnext';s.dataset.src='ailab';(document.head||document.documentElement).appendChild(s);})();
