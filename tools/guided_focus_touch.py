@@ -36,6 +36,93 @@ def dismiss_popup(xml: str) -> bool:
     return False
 
 
+# 2026-12-09 M8 — an Android crash / ANR box sits ON TOP of the page and hides the WebView completely, so the whole
+# touch test used to quit with ui-dump-no-webview.xml. The Iris menus run hit "Speech Services by Google keeps
+# stopping": Google's speech service had died and Iris was fine underneath, but nothing here knew to close the box.
+CRASH_WORDS = ("keeps stopping", "has stopped", "stopped working", "isn’t responding", "isn't responding")
+CRASH_CLOSE = ("Close app", "Close", "OK")
+OURS = ""                  # the app under test ("Iris"): its own crash box must NOT be closed — that ends the test
+
+
+def _xml_only(xml: str) -> str:
+    """Just the <hierarchy> element.
+
+    2026-12-09 M8: adb appends its own line after the document — "UI hierchary dumped to: /dev/tty" (its typo, not
+    ours) — and a run killed mid-dump can leave a half tag. The old regexes never noticed; a strict parser fails
+    the whole read with "junk after document element", which is how the first version of this missed the real box."""
+    end = xml.rfind("</hierarchy>")
+    start = xml.find("<?xml")
+    if start < 0:
+        start = xml.find("<hierarchy")
+    if start < 0 or end < 0:
+        return ""
+    return xml[start:end + len("</hierarchy>")]
+
+
+def _text_bounds(xml: str, label: str):
+    """Bounds [x1, y1, x2, y2] of the node whose text is exactly `label`.
+
+    The dump is well-formed XML, so it is parsed rather than regexed — attribute order differs between Android
+    builds and the old two-pattern regex was one more thing to keep in step with the phone."""
+    import re
+    from xml.etree import ElementTree as ET
+    try:
+        root = ET.fromstring(_xml_only(xml))
+    except ET.ParseError:
+        return None
+    for n in root.iter("node"):
+        if (n.get("text") or "") == label:
+            nums = re.findall("[0-9]+", n.get("bounds") or "")
+            if len(nums) == 4:
+                return tuple(int(v) for v in nums)
+    return None
+
+
+def crash_dialog(xml: str) -> str:
+    """Title of a crash / ANR box covering the screen, else "".
+
+    Read off android:id/alertTitle only: page text inside the WebView can say "has stopped" with nothing wrong."""
+    from xml.etree import ElementTree as ET
+    try:
+        root = ET.fromstring(_xml_only(xml))
+    except ET.ParseError:
+        return ""
+    for n in root.iter("node"):
+        if n.get("resource-id") == "android:id/alertTitle":
+            t = n.get("text") or ""
+            return t if any(w in t.lower() for w in CRASH_WORDS) else ""
+    return ""
+
+
+def dismiss_crash(xml: str, ours: str | None = None):
+    """Close a crash / ANR box that hides the page.
+
+    The box belongs to the app that died, so "Close app" closes THAT app and the page comes back. True = closed,
+    False = there was no crash box, None = the dead app is the one under test (closing it would end the run)."""
+    title = crash_dialog(xml)
+    if not title:
+        return False
+    mine = OURS if ours is None else ours
+    if mine and mine.lower() in title.lower():
+        return None
+    for label in CRASH_CLOSE:
+        b = _text_bounds(xml, label)
+        if b:
+            x1, y1, x2, y2 = b
+            GT.TG._adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2), timeout=10)
+            print(f'   (closed a phone crash box: "{title}" → tapped “{label}”)')
+            return True
+    return False
+
+
+def _save_dump(xml: str) -> None:
+    try:
+        GT.OUT.mkdir(parents=True, exist_ok=True)
+        (GT.OUT / "ui-dump-no-webview.xml").write_text(xml)
+    except Exception:                        # noqa: BLE001 — the dump is a courtesy, never the failure
+        pass
+
+
 def webview_bottom() -> int:
     """Bottom of Chrome's page area in device px. Android keeps reporting the WebView's old TOP when Chrome hides its
     toolbar (Argus 2026-11-27: taps landed ~105 css px low), but the bottom stays put — so measure from the bottom."""
@@ -48,13 +135,20 @@ def webview_bottom() -> int:
                     r'<node[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
             for m in re.finditer(pat, xml):
                 return int(m.group(4))
-        dismiss_popup(xml)                   # Chrome's own prompts cover the page (2026-11-29: "notifications … No thanks")
+        closed = dismiss_crash(xml)          # M8: a crash / ANR box hides the page entirely — close it, look again
+        if closed is None:
+            _save_dump(xml)
+            raise RuntimeError("The app under test crashed on the phone — the screen shows "
+                               f"“{crash_dialog(xml)}”, so there is no page to touch "
+                               f"(screen dump saved: {GT.OUT}/ui-dump-no-webview.xml)")
+        if not closed:
+            dismiss_popup(xml)               # Chrome's own prompts cover the page (2026-11-29: "notifications … No thanks")
         time.sleep(2)
-    try:
-        GT.OUT.mkdir(parents=True, exist_ok=True); (GT.OUT / "ui-dump-no-webview.xml").write_text(xml)
-    except Exception:
-        pass
-    raise RuntimeError(f"Can't find Chrome's page area on the phone screen (screen dump saved: {GT.OUT}/ui-dump-no-webview.xml)")
+    _save_dump(xml)
+    box = crash_dialog(xml)
+    extra = f" A crash box is still up: “{box}”." if box else ""
+    raise RuntimeError(f"Can't find Chrome's page area on the phone screen.{extra} "
+                       f"(screen dump saved: {GT.OUT}/ui-dump-no-webview.xml)")
 
 
 def tap(sel: str, i: int = 0, label: str = "") -> bool:
