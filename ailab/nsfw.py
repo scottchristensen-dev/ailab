@@ -23,13 +23,17 @@ import os
 from pathlib import Path
 
 PHOTO = "local/lustify-sdxl"
+CLOUD_REF = "venice/qwen-edit-uncensored"   # 🎭 Mage's way (2026-12-11): an uncensored multi-reference editor, face + body
+CLOUD_REF_USD = 0.04                        # Hermes price row (UNVERIFIED live price)
+REF_WORDS = ("Keep the face of the person in picture 1 exactly; keep the body shape and proportions of picture 2. "
+             "New pose, setting and lighting as described.")
 KLEIN = "local/flux2-klein-4b"
 VIDEO_FIRST = ("local/wan22-14b-rapid-q4",)
 WRITERS = [("ollama", "huihui_ai/qwen3-abliterated:8b"), ("venice", "venice-uncensored-1-2"),
            ("openrouter", "venice/uncensored"), ("aimlapi", "aimlapi/qwen4-35b-a3b-uncensored")]
 DEFAULTS = {"candidates": 4, "upscale": 2, "smooth": True}
 LIMITS = {"candidates": (1, 8), "upscale": (1, 4)}
-STEPS = ("✍️ uncensored writer", "🎨 LUSTIFY ×{n} on gandalf", "👆 you pick one", "✨ face fix + {up}× upscale",
+STEPS = ("✍️ uncensored writer", "🎨 LUSTIFY ×{n} on gandalf", "👆 you pick one", "✨ 🎭 character face + face fix + {up}× upscale",
          "🎞 Wan 14B adult clip", "〰️ smooth ×2 (RIFE)", "🏠 nothing leaves gandalf")
 
 
@@ -76,8 +80,13 @@ def privacy(mode: str) -> str:
     return mode if mode in ("private", "local") else "private"
 
 
-def picture_models(refs: bool) -> list[str]:
-    return [KLEIN, PHOTO] if refs else [PHOTO, KLEIN]
+def picture_models(refs: bool, mode: str = "private") -> list[str]:
+    """🎭 2026-12-11 (mage.space research, Scott pick 1): with a character —
+    🔒 private: Venice's uncensored qwen-edit takes face + body pictures (no-retention, ~$0.04 each), then local;
+    🏠 local: LUSTIFY draws the body, ✨ Finish swaps the character's face in (Hermes finish_face_ref); Klein last."""
+    if not refs:
+        return [PHOTO, KLEIN]
+    return [CLOUD_REF, PHOTO, KLEIN] if mode == "private" else [PHOTO, KLEIN]
 
 
 def video_pick(rows: list[dict]) -> str:
@@ -94,10 +103,10 @@ def writers(available: set | None = None) -> list[tuple[str, str]]:
     return [w for w in WRITERS if available is None or w[0] in available]
 
 
-def finish_args(path: str, prompt: str = "", s: dict | None = None) -> dict:
+def finish_args(path: str, prompt: str = "", s: dict | None = None, face: str = "") -> dict:
     s = s or settings()
     up = int(s["upscale"])
-    return {"finish_image": path, "finish_face": True, "finish_upscale": up if up in (1, 2, 4) else 2, "model": PHOTO,
+    return {**({"finish_face_ref": face} if face else {}),"finish_image": path, "finish_face": True, "finish_upscale": up if up in (1, 2, 4) else 2, "model": PHOTO,
             "prompt": (prompt or "same picture, sharper face and detail")[:1500], "task": "lab-art:nsfw-finish", "name": "finished"}
 
 

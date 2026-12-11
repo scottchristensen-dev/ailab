@@ -35,10 +35,30 @@ class NsfwFlow(unittest.TestCase):
         self.assertEqual(len(j["result"]["candidates"]), 4)
         self.assertTrue(j["result"]["finish"])
 
-    def test_a_character_reference_keeps_klein_first(self):
+    def test_character_private_goes_to_venice_qwen_edit_with_face_and_body(self):
+        """🎭 2026-12-11 (mage.space): face picture + body picture into an uncensored multi-reference editor."""
+        body = Path(self.tmp) / "body-front.png"
+        body.write_bytes((Path(self.tmp) / "anchor.png").read_bytes())
+        self.h.layers["c-mara-1a2b3c"]["body"].append({"abs": str(body), "tags": ["view-front"]})
         j = self.go("picture_make", {"prompt": "on a bed", "ids": ["c-mara-1a2b3c"], "n": 2})
         self.assertEqual(j["state"], "done", j)
-        self.assertEqual(self.h.models(), ["local/flux2-klein-4b"] * 2)
+        self.assertEqual(self.h.models(), ["venice/qwen-edit-uncensored"] * 2)
+        a = [a for t, a in self.h.calls if t == "image_make"][0]
+        self.assertEqual(a["reference_images"], [self.h.cards["c-mara-1a2b3c"]["anchor_path"], str(body)])
+        self.assertIn("picture 1", a["prompt"])
+
+    def test_character_local_goes_to_lustify_then_face_at_finish(self):
+        j = self.go("picture_make", {"prompt": "on a bed", "ids": ["c-mara-1a2b3c"], "n": 1}, privacy="local")
+        self.assertEqual(self.h.models(), ["local/lustify-sdxl"], j)
+        self.assertNotIn("venice", " ".join(self.h.models()))
+
+    def test_finish_with_a_character_swaps_its_own_face(self):
+        src = Path(self.tmp) / "pick2.png"
+        src.write_bytes((Path(self.tmp) / "anchor.png").read_bytes())
+        j = self.go("picture_finish", {"path": str(src), "prompt": "p", "id": "c-mara-1a2b3c"})
+        self.assertEqual(j["state"], "done", j)
+        a = [a for t, a in self.h.calls if t == "image_make"][0]
+        self.assertEqual(a["finish_face_ref"], self.h.cards["c-mara-1a2b3c"]["anchor_path"])
 
     def test_off_is_unchanged(self):
         j = self.go("picture_make", {"prompt": "a fox in snow"}, privacy="local", adult=False)
