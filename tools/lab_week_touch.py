@@ -38,6 +38,38 @@ LAYOUT = """(()=>{const big=e=>{const b=e.getBoundingClientRect();return b.heigh
           mainMin: main.length?Math.min(...main):0}})()"""
 
 
+def _webview_box() -> tuple[int, int] | None:
+    import re
+    xml = GT.TG._ui_dump() or ""
+    for pat in (r'class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+                r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*class="android\.webkit\.WebView"'):
+        m = re.search(pat, xml)
+        if m:
+            return int(m.group(2)), int(m.group(4))
+    return None
+
+
+def tap_top(sel: str, label: str) -> bool:
+    """Header buttons (2026-12-11 Owed run: 🎨 at css y≈20 landed on Chrome's address bar). At the page top Chrome's
+    toolbar is shown and the WebView's TOP is true, so measure from the top. Address bar opened anyway → Back, fail."""
+    ev("window.scrollTo(0,0)")
+    time.sleep(1.5)
+    r = ev(f"(()=>{{const e=document.querySelector({sel!r}); if(!e) return null; const b=e.getBoundingClientRect();"
+           " return [b.x,b.y,b.width,b.height,devicePixelRatio]})()")
+    box = _webview_box()
+    if not isinstance(r, list) or not box:
+        return check(f"tap {label}", False, {"rect": r, "webview": box})
+    x, y, w, h, dpr = r
+    xd, yd = round((x + w / 2) * dpr), round(box[0] + (y + h / 2) * dpr)
+    GT.TG._adb("shell", "input", "tap", str(xd), str(yd), timeout=10)
+    time.sleep(1.5)
+    if not _webview_box():                                   # the address bar / tab grid took the tap
+        GT.TG._adb("shell", "input", "keyevent", "4", timeout=10)
+        time.sleep(1.5)
+        return check(f"tap {label}", False, f"hit Chrome's toolbar at ({xd},{yd}) — pressed Back")
+    return check(f"tap {label}", True, f"{round(w)}×{round(h)} css px at ({xd},{yd})")
+
+
 def layout(name: str) -> None:
     lay = ev(LAYOUT)
     ok = isinstance(lay, dict)
@@ -65,26 +97,31 @@ def desk() -> None:
         return
     shot("00-desk")
     layout("Desk")
-    tap("#m-make", 0, "🎨 Make chip")
+    tap_top("#m-make", "🎨 Make chip")
     check("🎨 Make chip turns on", wait_for("document.getElementById('m-make').getAttribute('aria-checked')==='true'", 6))
     p0 = ev("document.getElementById('privacy').textContent")
-    tap("#privacy", 0, "🔒 privacy")
+    tap_top("#privacy", "🔒 privacy")
     check("🔒 privacy cycles", wait_for(f"document.getElementById('privacy').textContent!=={p0!r}", 6), p0)
     for _ in range(4):                                   # back to where it was — this is his setting, not the test's
         if ev("document.getElementById('privacy').textContent") == p0:
             break
-        tap("#privacy", 0, "🔒 privacy (restore)")
+        tap_top("#privacy", "🔒 privacy (restore)")
         time.sleep(1)
     check("🔒 privacy restored", ev("document.getElementById('privacy').textContent") == p0)
     adult = ev("!!document.getElementById('adult')")
     if check("🔞 adult switch on the Desk", adult):
         a0 = ev("document.getElementById('adult').getAttribute('aria-pressed')")
-        tap("#adult", 0, "🔞 adult")
+        tap_top("#adult", "🔞 adult")
         check("🔞 shows its plan line", wait_for("document.getElementById('adult').getAttribute('aria-pressed')!==" + repr(a0), 6))
         shot("01-adult")
         layout("Desk with 🔞")
-        tap("#adult", 0, "🔞 adult (restore)")
+        tap_top("#adult", "🔞 adult (restore)")
         time.sleep(1)
+        for _ in range(4):                               # 🔞 on moved a 🌐 chat to 🔒 — put his privacy back
+            if ev("document.getElementById('privacy').textContent") == p0:
+                break
+            tap_top("#privacy", "🔒 privacy (restore after 🔞)")
+        check("🔒 privacy restored after 🔞", ev("document.getElementById('privacy').textContent") == p0)
     if by_text("button", "✨", "lwImp"):
         check("✨ improve button is big enough", ev("(()=>{const b=document.getElementById('lwImp').getBoundingClientRect();"
                                                    "return b.width>=44&&b.height>=44})()"))
@@ -138,8 +175,12 @@ def main() -> int:
             if i == 5:
                 raise
             time.sleep(5)
-    desk()
-    charproj()
+    for part in (desk, charproj):                       # one screen breaking doesn't hide the others' results
+        try:
+            part()
+        except RuntimeError as e:
+            check(f"{part.__name__} finished", False, str(e)[:200])
+            GT.TG._adb("shell", "input", "keyevent", "4", timeout=10)
     simple("/builds", "!!document.getElementById('list')", "🗂 /builds", "05-builds")
     simple("/projects", "document.body.textContent.length>200", "/projects", "06-projects")
     simple("/craft", "document.body.textContent.length>200", "/craft", "07-craft")
