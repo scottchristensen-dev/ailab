@@ -294,3 +294,25 @@ class Lines(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BoardRoute(unittest.TestCase):
+    """🔞 2026-12-11 (Scott): storyboards pick 🧍 Klein (default) or 🎭 face + body per project."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        os.environ["AILAB_HOME"] = self.tmp.name
+        p = CP.new("Route day", [CARDS["c-ash-1"]], "adult")
+        self.p = CS.plan(CP.set_fields(p, {"targets": ["desk"], "genre": "comedy", "mood": "playful"}), fake_writer)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+        os.environ.pop("AILAB_HOME", None)
+
+    def test_default_klein_then_face_body(self):
+        bp = CS.board_plan(self.p)
+        self.assertEqual((bp["route"], bp["models"][0]), ("klein", "flux2-klein-4b"))
+        p = CP.set_fields(self.p, {"pic_route": "facebody"})
+        bp = CS.board_plan(p)
+        self.assertEqual((bp["route"], bp["models"][0]), ("facebody", "qwen-edit-uncensored"))
+        self.assertTrue(bp["unknown_price"])
+        self.assertEqual(CP.set_fields(p, {"pic_route": "nope"})["pic_route"], "facebody")

@@ -148,6 +148,8 @@ def set_fields(p: dict, b: dict) -> dict:
         p["mood"] = str(b["mood"] or "")[:40]
     if "notes" in b:
         p["notes"] = str(b["notes"] or "")[:2000]
+    if b.get("pic_route") in ("klein", "facebody"):             # 🔞 storyboards: 🧍 Klein (default) or 🎭 face + body
+        p["pic_route"] = b["pic_route"]
     return save(p)
 
 

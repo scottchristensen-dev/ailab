@@ -104,6 +104,25 @@
       b.appendChild(row);
       b.appendChild(btn('btn', d.settings.smooth ? '〰️ Smooth clips: on' : '〰️ Smooth clips: off', 'RIFE ×2 after each local clip (about 2½ min more)',
         async () => { try { await lab('POST', 'nsfw', { smooth: !d.settings.smooth }); adultPanel(); } catch (e) { oops(e); } }));
+      /* 🎭 2026-12-11 (Scott: "option to use face+body vs Klein") — the default; every result also offers the other way */
+      b.appendChild(el('div', 'note', 'With a character'));
+      const rr = el('div', 'acts');
+      [['facebody', '🎭 Face + body', '🔒 Venice qwen-edit with the face + body pictures (~$0.04 each); 🏠 Local: LUSTIFY, the face goes on at ✨ Finish'],
+       ['klein', '🧍 Klein', 'On gandalf, $0, the face held exactly — may come out clothed']].forEach(([id, lb, tip]) => {
+        const c = btn('chip', lb, tip, async () => { try { await lab('POST', 'nsfw', { char_route: id }); adultPanel(); } catch (e) { oops(e); } });
+        c.setAttribute('aria-pressed', String(d.settings.char_route === id)); rr.appendChild(c); });
+      b.appendChild(rr);
+      b.appendChild(el('div', 'note', d.settings.char_route === 'klein' ? '🧍 Klein: on gandalf, $0, face exact, may stay clothed.'
+        : '🎭 Face + body: 🔒 Venice (~$0.04 each) · 🏠 Local: LUSTIFY, then the face at ✨ Finish.'));
+      /* 🔓 the 14B adult clip model — this used to live only in Workbench ⚙️ Video paths (Older screens) */
+      const vp = el('div', 'acts'); b.appendChild(el('div', 'note', 'Adult clips (Wan 14B)')); b.appendChild(vp);
+      fetch('/api/video_paths').then(r => r.json()).then(v => {
+        const p = (v.paths || []).find(x => x.id === 'local_14b'); if (!p) return;
+        const shut = p.locked && !p.unlocked;
+        vp.appendChild(el('span', 'note', shut ? '🔒 locked — clips use the smaller 5B' : '🔓 unlocked — 🔞 clips use it first'));
+        vp.appendChild(btn('btn' + (shut ? ' pri' : ''), shut ? '🔓 Unlock 14B' : '🔒 Lock again', 'Your 2026-11-24 rule: off until you unlock it',
+          async () => { try { await fetch('/api/video_paths', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'local_14b', unlock: shut }) }); adultPanel(); } catch (e) { oops(e); } }));
+      }).catch(() => {});
     });
   }
   $('adult').onclick = async () => {
@@ -526,10 +545,13 @@
             () => runAction({ tool: 'picture_finish', args: { path: c.path, prompt: r.prompt || '', id: r.id || '' }, label: '✨ Finish candidate ' + (k + 1) })));
           g.appendChild(f); });
         b.appendChild(g);
+        if (r.redo) b.appendChild(btn('btn', '↻ ' + r.redo.label, r.route === 'facebody' ? 'Make them again with Klein: face exact, $0, may stay clothed'
+          : 'Make them again with the face + body pictures', () => runAction(r.redo)));
       }
       else if (r.path) { const i = el('img'); i.src = pic(r.path); i.alt = j.label; b.appendChild(i);
         if (r.finish) b.appendChild(btn('btn', '✨ Finish it', 'Face fix + upscale on gandalf (about 6 min)',
           () => runAction({ tool: 'picture_finish', args: { path: r.path, prompt: r.prompt || '', id: r.id || '' }, label: '✨ Finish' }))); }
+      if (r.note) b.appendChild(el('div', 'note', r.note));
       const line = [r.model ? '🧠 ' + r.model : '', r.layer ? '📁 ' + r.layer : '', r.check === 'unchecked' ? '🟡 waits for sister ✅' : ''].filter(Boolean).join(' · ');
       if (line) b.appendChild(el('div', 'note', line));
       if (r.id) b.appendChild(btn('btn', '📚 Open the character', null, () => character(r.id)));

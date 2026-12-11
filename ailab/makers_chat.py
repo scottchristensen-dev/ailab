@@ -74,13 +74,13 @@ def strictest(*modes: str) -> str:
 
 
 def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None = None, nude: bool = False,
-               bad: list | None = None, adult: bool = False) -> list[str]:
+               bad: list | None = None, adult: bool = False, how: str = "facebody") -> list[str]:
     """Picture models allowed under the privacy mode, in the order to try. nude=True (new characters + their views,
     Nude 4-view M1 2026-12-07): the cloud side is the editable character_models.json list ('front', or 'angles' with
     refs) and in 🌐 Open it goes FIRST (uncensored Venice before local flux2-klein). 🔒 Private / 🏠 Local only never
     leave the local models."""
     if adult and not anatomy:                                    # 🔞 N2: LUSTIFY (Klein can't draw nudity) — local only
-        return NS.picture_models(refs, mode)
+        return NS.picture_models(refs, mode, how)
     if anatomy:
         local = [ANATOMY_LOCAL, REF_LOCAL]
     else:
@@ -610,8 +610,12 @@ def _adult_pictures(mcp, j: dict, a: dict, prompt: str, cards: list, mode: str) 
     except (TypeError, ValueError):
         n = st["candidates"]
     _step(j, "🔞 " + NS.plan(st)["line"])
-    models, refs = models_for(mode, refs=bool(cards), adult=True), _adult_refs(mcp, cards)
+    how = NS.route(str(a.get("route") or ""))
+    models = models_for(mode, refs=bool(cards), adult=True, how=how)
+    refs = (_adult_refs(mcp, cards) if how == "facebody" else [_ref(mcp, c) for c in cards])
     if cards:
+        _step(j, f"{NS.ROUTES[how]} for {', '.join(c['name'] for c in cards)}")
+    if cards and how == "facebody":
         prompt = f"{prompt}. {NS.REF_WORDS}"
         if NS.CLOUD_REF in models:
             _step(j, f"🎭 face + body pictures → Venice qwen-edit (🔒 no-retention, about ${NS.CLOUD_REF_USD:.2f} each), local if it refuses")
@@ -632,8 +636,10 @@ def _adult_pictures(mcp, j: dict, a: dict, prompt: str, cards: list, mode: str) 
     if not made:
         raise MakerError((last or "no picture came back") + " — the 🔞 models run on gandalf only (LUSTIFY: "
                          "bash ~/hermes/forge/studios/comfy/install_nsfw.sh).", "🔞")
+    other = "klein" if how == "facebody" else "facebody"
     return {**made[0], "candidates": [{"path": m["path"], "model": m.get("model", "")} for m in made], "prompt": prompt,
-            "finish": True}
+            "finish": True, "route": how if cards else "",
+            "redo": {"tool": "picture_make", "args": {**a, "route": other}, "label": f"{NS.ROUTES[other]} instead"} if cards else None}
 
 
 def _adult_refs(mcp, cards: list) -> list[str]:
@@ -670,10 +676,14 @@ def _picture_finish(mcp, j: dict, a: dict) -> dict:
     out = res.get("result") or {}
     if res.get("state") != "done" or not out.get("b64"):
         raise MakerError((res.get("error") or {}).get("message") or "no finished picture came back", "✨")
+    if out.get("finish_note"):
+        _step(j, out["finish_note"])
     cid = str(a.get("id") or "")
     if re.fullmatch(r"c-[a-z0-9-]{1,60}", cid):
-        return _save(mcp, cid, "renders", out, name="finished", prompt=str(a.get("prompt") or ""), tags=["picture", "adult", "finished"])
-    return _loose(out, Path(path).stem[:24] + "-finished")
+        res = _save(mcp, cid, "renders", out, name="finished", prompt=str(a.get("prompt") or ""), tags=["picture", "adult", "finished"])
+    else:
+        res = _loose(out, Path(path).stem[:24] + "-finished")
+    return {**res, **({"note": out["finish_note"]} if out.get("finish_note") else {})}
 
 
 def _asset_save(mcp, j: dict, a: dict) -> dict:
