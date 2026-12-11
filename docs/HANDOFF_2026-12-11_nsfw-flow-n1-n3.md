@@ -50,12 +50,12 @@ why: FLUX.2 Klein 4B has no nudity (felycia guardrail check, D2 2026-11-26); LUS
 
 ```night
 {
-  "module": "NSFW N4 proof script — one still + one clip end to end at $0, report to ~/hermes-data/_scratch/nsfw_n4/report.txt",
+  "module": "NSFW N4 proof script",
   "prompt_file": "docs/HANDOFF_2026-12-11_nsfw-flow-n1-n3.md",
   "prompt_anchor": "## UNVERIFIED / limits",
   "acceptance": [
     {"check": "script exists and compiles", "cmd": "python3 -m py_compile tools/nsfw_n4_proof.py", "expect": "exit 0"},
-    {"check": "nsfw tests still pass", "cmd": "python3 -m pytest -q tests/test_nsfw_flow.py", "expect": "8 passed"}
+    {"check": "nsfw tests still pass", "cmd": "python3 -m pytest -q tests/test_nsfw_flow.py", "expect": "contains: 8 passed"}
   ]
 }
 ```
