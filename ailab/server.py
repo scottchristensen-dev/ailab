@@ -841,7 +841,13 @@ class App:
             return CP.load(p["id"])
         if do == "use":
             return CL.use(p, cid, bool(b.get("on")))
-        raise CP.ProjError("bad_args", "❓", "lora do must be set, drop, approve, train, stop, ab or use.")
+        if do == "outfit":                                       # 👕 L1 body only / signature outfit
+            CL.outfit(p, cid, str(b.get("mode") or ""))
+            return p
+        if do == "caption":                                      # ✏️ L1 inline caption edit
+            CL.recaption(p, cid, str(b.get("n") or ""), str(b.get("text") or ""))
+            return p
+        raise CP.ProjError("bad_args", "❓", "lora do must be set, drop, approve, train, stop, ab, use, outfit or caption.")
 
     def _story_op(self, p: dict, b: dict) -> dict:
         from . import charproj as CP
@@ -2377,6 +2383,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 return self._send(200, (WEB / "term-mode.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path in ("/desk-buddy.js", "/desk-buddy-lab.js"):   # 🎭 2026-12-02 Desk buddy chip (Hermes Eidolon)
                 return self._send(200, (WEB / u.path.lstrip("/")).read_bytes(), "text/javascript; charset=utf-8")
+            if u.path == "/lab-upnext.js":                 # 📥 2026-12-10 right-click a video → ▶ Up Next in Agora (copy of Hermes hermes-upnext.js)
+                return self._send(200, (WEB / "lab-upnext.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/lab-lightbox.js":               # 🖼 2026-12-08 tap a picture/video -> big view, ‹ › to step (copy of Hermes hermes-lightbox.js)
                 return self._send(200, (WEB / "lab-lightbox.js").read_bytes(), "text/javascript; charset=utf-8")
             if u.path == "/improve.js":                    # ✨ 2026-12-08 AI improve on every [data-improve] box
@@ -2669,6 +2677,9 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                         return 400, {"ok": False, "code": "access", "message": str(e)}
                     return 400, {"ok": False, "code": "bad_args", "message": "op must be add, mode or remove."}
                 return self._run(_acc)
+            if p == "/api/agora/upnext":                   # 📥 2026-12-10 ▶ Add to Up Next → Agora (Hermes forge/library/upnext.py)
+                from . import upnext as UPN                # noqa: PLC0415
+                return self._run(UPN.handle, b if isinstance(b, dict) else {})
             if p == "/api/keys/set":
                 return self._run(app.keys_set, b)
             if p == "/api/keys/remove":

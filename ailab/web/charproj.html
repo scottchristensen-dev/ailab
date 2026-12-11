@@ -94,6 +94,11 @@
   .job { background: var(--calm); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
   .crewq { border-top: 1px solid var(--line); padding: 8px 0; }
   .crewq .q, .est .q { font-weight: 600; margin-top: 8px; }
+  .loraSum { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); font-weight: 600; }
+  .loraGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 6px 0; }
+  .loraGrid .who { width: auto; }
+  .loraGrid .cap { width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: 1rem; min-height: 44px; background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  .flag { display: inline-block; margin: 2px 4px 0 0; padding: 2px 8px; border-radius: 12px; background: var(--calm); border: 1px solid var(--warn); font-size: 0.95rem; }
   .chkrow { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; cursor: pointer; }
   .chkrow input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: 0 0 auto; }
   .est a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; margin-top: 6px; }
@@ -342,15 +347,33 @@
     if (['none', 'ready', 'approved', 'failed', 'trained'].includes(L.state) && !(mine && busy)) {
       const sb = btn('btn' + (L.state === 'none' ? ' pri' : ''), L.state === 'none' ? `🧺 Make the picture set ($0, about ${L.target} pictures)` : '🔁 Make the set again', 'Body views + solo storyboards + new local Klein angles', () => lp({ do: 'set' }));
       sb.disabled = !!busy; a.appendChild(sb); }
+    const setOpen = ['none', 'ready', 'approved', 'failed'].includes(L.state);
+    if (setOpen) {                                   /* 👕 L1 outfit mode — menu + live line of what it means */
+      const om = el('div', 'chips'); om.setAttribute('role', 'group'); om.setAttribute('aria-label', 'Outfit mode');
+      [['body', '👤 Body only'], ['signature', '👗 Signature outfit']].forEach(([k, t]) => { const b = el('button', 'chip', t); b.type = 'button';
+        b.setAttribute('aria-pressed', String((L.outfit || 'body') === k)); b.disabled = !!busy; b.onclick = () => { if ((L.outfit || 'body') !== k) lp({ do: 'outfit', mode: k }); }; om.appendChild(b); });
+      lb.appendChild(om);
+      lb.appendChild(el('div', 'note', (L.outfit || 'body') === 'signature' ? '👗 This outfit becomes part of the character' : '👤 Clothing will stay changeable')); }
     if (L.pics.length && ['ready', 'approved', 'failed'].includes(L.state)) {
-      const g = el('div', 'thumbs');
-      L.pics.forEach(x => { const w = el('div', 'who'); w.style.width = '96px'; const i = el('img'); i.src = x.url; i.alt = x.caption; i.title = x.caption; i.loading = 'lazy'; w.appendChild(i);
-        w.appendChild(el('div', 'note', x.src === 'made' ? '🎨 new' : '📎 yours'));
+      const D = L.doctor || { block: [], warn: [], per_pic: {} }, blocked = (D.block || []).length > 0;
+      const sum = el('div', 'loraSum');            /* set summary strip: count · yours/made · outfit · doctor */
+      sum.textContent = `${L.pics.length} pictures · ${L.yours} yours · ${L.made} made · ${(L.outfit || 'body') === 'signature' ? '👗 signature' : '👤 body only'} · ` + (blocked ? '⛔ needs fixing' : (D.warn || []).length ? '⚠️ check flags' : '✅ looks good');
+      lb.appendChild(sum);
+      (D.block || []).forEach(t => lb.appendChild(el('div', 'err', '⛔ ' + t)));
+      (D.warn || []).forEach(t => lb.appendChild(el('div', 'note miss', '⚠️ ' + t)));
+      if ((L.skipped || []).length) lb.appendChild(el('div', 'note', `skipped: ${L.skipped.length} storyboard picture${L.skipped.length === 1 ? '' : 's'} made with a LoRA (would teach its own mistakes)`));
+      const g = el('div', 'loraGrid');
+      L.pics.forEach(x => { const w = el('div', 'who');
+        const i = el('img'); i.src = x.url; i.alt = x.caption; i.loading = 'lazy'; i.dataset.hlbGroup = 'set-' + c.id; i.dataset.hlbTitle = x.caption; w.appendChild(i);
+        w.appendChild(el('div', 'note', x.src === 'made' ? '🎨 made' : '📎 yours'));
+        (x.flags || []).forEach(t => w.appendChild(el('span', 'flag', t)));
+        const cap = el('textarea', 'cap'); cap.value = x.caption; cap.rows = 3; cap.setAttribute('aria-label', 'Caption for picture ' + x.n);
+        cap.onchange = () => { const t = cap.value.trim(); if (t && t !== x.caption) lp({ do: 'caption', n: x.n, text: t }); };
+        w.appendChild(cap);
         if (L.pics.length > L.min) w.appendChild(twoTap('btn x', '✕', 'Leave this picture out', () => lp({ do: 'drop', n: x.n })));
         g.appendChild(w); });
-      lb.appendChild(el('div', 'note', `${L.pics.length} pictures — ✕ any that don't look like ${c.name}.`)); lb.appendChild(g); }
-    if (L.state === 'ready') { const ap = btn('btn pri', `✅ Approve these ${L.pics.length} pictures`, 'Shows the cost next — nothing is rented yet', () => lp({ do: 'approve' }));
-      ap.setAttribute('data-hlb-act', `✅ Approve all ${L.pics.length}`); ap.setAttribute('data-hlb-set', ''); a.prepend(ap); }   /* look through the set first (2026-12-09) */
+      lb.appendChild(el('div', 'note', `✕ any that don't look like ${c.name}. Tap a picture to see it big. Captions save when you leave the box.`)); lb.appendChild(g);
+      if (L.state === 'ready') { const ap = btn('btn pri', blocked ? '✅ Approve — fix the ⛔ first' : `✅ Approve these ${L.pics.length} pictures`, 'Shows the cost next — nothing is rented yet', () => lp({ do: 'approve' })); ap.disabled = blocked || !!busy; ap.setAttribute('data-hlb-act', `✅ Approve all ${L.pics.length}`); ap.setAttribute('data-hlb-set', ''); a.prepend(ap);   /* look through the set first (2026-12-09) */ } }
     if (L.state === 'approved' || L.state === 'failed') {
       const pl = L.plan || {};
       if (L.state === 'failed') lb.appendChild(el('div', 'err', L.why || 'Training failed'));
