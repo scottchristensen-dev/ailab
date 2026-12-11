@@ -80,7 +80,7 @@ def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None =
     refs) and in 🌐 Open it goes FIRST (uncensored Venice before local flux2-klein). 🔒 Private / 🏠 Local only never
     leave the local models."""
     if adult and not anatomy:                                    # 🔞 N2: LUSTIFY (Klein can't draw nudity) — local only
-        return NS.picture_models(refs)
+        return NS.picture_models(refs, mode)
     if anatomy:
         local = [ANATOMY_LOCAL, REF_LOCAL]
     else:
@@ -610,7 +610,11 @@ def _adult_pictures(mcp, j: dict, a: dict, prompt: str, cards: list, mode: str) 
     except (TypeError, ValueError):
         n = st["candidates"]
     _step(j, "🔞 " + NS.plan(st)["line"])
-    models, refs = models_for(mode, refs=bool(cards), adult=True), [_ref(mcp, c) for c in cards]
+    models, refs = models_for(mode, refs=bool(cards), adult=True), _adult_refs(mcp, cards)
+    if cards:
+        prompt = f"{prompt}. {NS.REF_WORDS}"
+        if NS.CLOUD_REF in models:
+            _step(j, f"🎭 face + body pictures → Venice qwen-edit (🔒 no-retention, about ${NS.CLOUD_REF_USD:.2f} each), local if it refuses")
     made, last = [], ""
     for k in range(n):
         _step(j, f"🎨 candidate {k + 1} of {n}")
@@ -632,6 +636,22 @@ def _adult_pictures(mcp, j: dict, a: dict, prompt: str, cards: list, mode: str) 
             "finish": True}
 
 
+def _adult_refs(mcp, cards: list) -> list[str]:
+    """🎭 Mage's split (2026-12-11): picture 1 = the face (anchor portrait), picture 2 = the body (front body view)."""
+    out: list[str] = []
+    for c in cards[:2]:
+        face = c.get("anchor_path") or ""
+        try:
+            body = [e for e in (mcp.call("cast_layers", {"id": c["id"]}).get("layers") or {}).get("body", [])
+                    if "view-front" in (e.get("tags") or [])]
+        except HermesRefused:
+            body = []
+        for p in (face, body[-1]["abs"] if body else ""):
+            if p and p not in out:
+                out.append(p)
+    return out or [_ref(mcp, c) for c in cards]
+
+
 def _picture_finish(mcp, j: dict, a: dict) -> dict:
     """✨ FaceDetailer + Ultimate SD Upscale on the picture Scott picked (local SDXL only, ≈ 6 min on the 6 GB card)."""
     path = str(a.get("path") or "")
@@ -640,7 +660,12 @@ def _picture_finish(mcp, j: dict, a: dict) -> dict:
     j["privacy"] = NS.privacy(j["privacy"])
     s = NS.settings()
     _step(j, f"✨ face fix + {s['upscale']}× upscale on gandalf (about 6 minutes)")
-    start = mcp.call("image_make", NS.finish_args(path, str(a.get("prompt") or ""), s))
+    cid0, face = str(a.get("id") or ""), ""
+    if re.fullmatch(r"c-[a-z0-9-]{1,60}", cid0):                 # 🎭 the character's own face goes on (Hermes checks it is
+        face = _card(mcp, cid0).get("anchor_path") or ""         # a library picture, never an outside photo)
+        if face:
+            _step(j, "🎭 putting the character's face on first")
+    start = mcp.call("image_make", NS.finish_args(path, str(a.get("prompt") or ""), s, face))
     res = _wait(mcp, start["key"], WAIT_FINISH)
     out = res.get("result") or {}
     if res.get("state") != "done" or not out.get("b64"):
