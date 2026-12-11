@@ -653,7 +653,15 @@ class App:
         act = b.get("action") if isinstance(b.get("action"), dict) else {}
         chat = str(b.get("chat") or "")
         mode = self._chat_privacy(chat, str(b.get("privacy") or ""))
-        return self._mk(lambda: {"ok": True, "job": MK.run(self._cast_mcp(), act, mode, chat)})
+        adult = b.get("adult") in (True, 1, "1", "true", "on")   # 🔞 N2 2026-12-11: the chat's 🔞 switch
+        return self._mk(lambda: {"ok": True, "job": MK.run(self._cast_mcp(), act, mode, chat, adult=adult)})
+
+    def makers_nsfw(self, b: dict) -> tuple[int, dict]:
+        """🔞 GET (b = {}) → settings + the plan line · POST {candidates, upscale, smooth} → saved."""
+        from . import nsfw as NS
+        if b:
+            NS.save(b)
+        return 200, {"ok": True, **NS.plan()}
 
     def makers_job(self, q: dict) -> tuple[int, dict]:
         from . import makers_chat as MK
@@ -2438,6 +2446,8 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
                 from . import makers_chat as MKc
                 b_, ct_ = MKc.pic(str((q.get("path") or [""])[0]))
                 return self._send(200, b_, ct_) if b_ else self._send(404, b"Not a library picture.", "text/plain; charset=utf-8")
+            if u.path == "/api/makers/nsfw":               # 🔞 N2 settings + plan line
+                return self._run(app.makers_nsfw, {})
             if u.path == "/api/makers/job":                # 🎨 M6 one maker job (id) or this chat's jobs
                 return self._run(app.makers_job, q)
             if u.path == "/api/makers/character":          # 🎨 M6 library list, or one character with its layers
@@ -2835,7 +2845,7 @@ def make_server(app: App, host: str = "127.0.0.1", port: int = 0) -> ThreadingHT
             if p == "/api/story/bible":                    # 📖 M3 edit the story bible
                 return self._run(app.story_bible, b)
             if p in ("/api/makers/run", "/api/makers/wardrobe", "/api/makers/check", "/api/makers/privacy",
-                     "/api/makers/state"):                    # 🎨 M6 · 📝 drafts (2026-12-08)
+                     "/api/makers/state", "/api/makers/nsfw"):  # 🎨 M6 · 📝 drafts (2026-12-08) · 🔞 N2
                 return self._run(getattr(app, "makers_" + p.rsplit("/", 1)[1]), b if isinstance(b, dict) else {})
             if p == "/api/charproj":                       # 🎬 character projects (M2, 2026-12-08)
                 return self._run(app.charproj_post, b if isinstance(b, dict) else {})

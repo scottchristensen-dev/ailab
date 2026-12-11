@@ -157,6 +157,9 @@ def own_words(words: str) -> str:
 def writers(run) -> list[tuple[str, str]]:
     cfg = [tuple(w) for w in (run.cfg.get("picture_writers") or []) if isinstance(w, (list, tuple)) and len(w) == 2]
     out = cfg or list(WRITERS)
+    if run.cfg.get("nsfw") or run.cfg.get("adult"):              # 🔞 N2: an abliterated local writer first, never a refuser
+        from . import nsfw as NS
+        out = NS.writers() + [w for w in out if w not in NS.WRITERS]
     if (run.provider, run.model) not in out:
         out.append((run.provider, run.model))
     return [w for w in out if w[0] in getattr(run.lab, "providers", {w[0]: 1})]
