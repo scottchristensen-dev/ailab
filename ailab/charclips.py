@@ -145,7 +145,7 @@ def estimate(p: dict, mcp, which: list[int] | None = None) -> dict:
            "multi": [s["k"] for s in beats if len(s.get("who") or []) > 1]}
     if not beats:
         return est
-    local = MK.local_video(mcp)                                        # local first when it is up, even in 🌐 open ($0)
+    local = MK.local_video(mcp, adult=r["rating"] == "adult")                                        # local first when it is up, even in 🌐 open ($0)
     if mode != "open" or local:
         if not local:
             est["ai"] = {"ok": False, "why": "No local video model is ready on gandalf and this rating never leaves the machine."}
@@ -184,6 +184,7 @@ def _mins(s: float) -> str:
 def make(p: dict, mcp, which: list[int] | None, mode: str, wardrobe: dict | None, note) -> dict:
     """Blocking (run in a charstory job). mode = ai | free. Falls to pan-and-zoom per beat when AI gives nothing."""
     from . import makers_chat as MK
+    from . import nsfw as NS
     from . import video as V
     if mode not in MODES:
         raise ClipError("bad_args", "❓", "mode must be ai or free.")
@@ -222,6 +223,8 @@ def make(p: dict, mcp, which: list[int] | None, mode: str, wardrobe: dict | None
                 if local:
                     args["model"] = model
                     args["aspect_ratio"] = est["shape"]
+                    if p.get("rating", "adult") == "adult" and NS.settings()["smooth"]:   # 🔞 N3: RIFE ×2 (Hermes N1)
+                        args["smooth"] = True
                 else:
                     args["resolution"] = "720p"
                 try:

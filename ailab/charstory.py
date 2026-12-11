@@ -287,7 +287,7 @@ def board_plan(p: dict) -> dict:
     st = block(p)
     r = CP.rules(p.get("rating", "adult"))
     mode = MK.strictest(r["privacy"], *[c.get("privacy") or "" for c in p.get("cast", [])])
-    models = MK.models_for(mode, refs=True)
+    models = MK.models_for(mode, refs=True, adult=r["rating"] == "adult")          # 🔞 N3
     todo = [s["k"] for s in st["beats"] if not s.get("board") or s["board"].get("stale")]
     return {"beats": todo, "mode": mode, "models": [m.split("/")[-1] for m in models], "shape": SHAPE.get(st.get("form") or "", "9:16"),
             "cost": "$0 — local models only" if all(m.startswith("local/") for m in models) else "cloud models bill per picture; local ones are $0",
@@ -319,7 +319,7 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
         lor, trig = CL.loras_for(p, s.get("who") or [])
         if lor:
             prompt = ", ".join(trig) + ", " + prompt
-        args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
+        args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs), adult=p.get("rating", "adult") == "adult"), refs, f"beat {s['k'] + 1}", plan_["shape"])
         kw = {"bare": bare_beat(p, s), "negative": EXTRA_PEOPLE_NEG if s.get("who") else "", **({"loras": lor} if lor else {})}
         try:
             try:

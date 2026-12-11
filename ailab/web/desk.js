@@ -76,12 +76,47 @@
       sm.title = sp.over ? 'Cap reached — the next model under cap answers until the 1st' : `Licensed spend this month: ${sp.pct}% of the cap`;
     } else sm.hidden = true;
     const s = chat && chat.session, f = chat && chat.focus;
+    drawAdult();
     $('title').textContent = (s && s.title) || (f && f.project ? '🎯 ' + f.project + (f.area && f.area !== 'all' ? ' · ' + f.area : '') : 'AI Lab');
   }
   $('privacy').onclick = async () => {
     if (!chat) return;
     const order = ['open', 'private', 'local', ''], cur = chat.privacy_own || '';
     try { clear(); setChat(await api('POST', 'privacy', { id: chat.id, scope: 'chat', mode: order[(order.indexOf(cur) + 1) % order.length] })); } catch (e) { oops(e); }
+  };
+
+  /* ---------- 🔞 N2 (2026-12-11): the adult flow switch — per chat, kept on this device ---------- */
+  const adultKey = () => 'ailab.adult.' + ((chat && chat.id) || '');
+  const adultOn = () => { try { return localStorage.getItem(adultKey()) === '1'; } catch (e) { return false; } };
+  function drawAdult() {
+    const on = adultOn(), b = $('adult');
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', '🔞 Adult flow ' + (on ? 'on' : 'off'));
+  }
+  async function adultPanel() {
+    let d; try { d = await lab('GET', 'nsfw'); } catch (e) { return oops(e); }
+    openSide('nsfw', '🔞 Adult flow — on for this chat', b => {
+      b.appendChild(el('div', 'note', d.line));
+      b.appendChild(el('div', 'note', 'Pictures: candidates side by side, you tap ✨ Finish on the one you like. Clips use the adult-tuned Wan 14B when it is unlocked. Private or Local only — never 🌐 Open.'));
+      const row = el('div', 'acts');
+      [1, 2, 4, 8].forEach(n => { const c = btn('chip', `×${n}`, `${n} candidate pictures each time`, async () => { try { await lab('POST', 'nsfw', { candidates: n }); adultPanel(); } catch (e) { oops(e); } });
+        c.setAttribute('aria-pressed', String(d.settings.candidates === n)); row.appendChild(c); });
+      b.appendChild(el('div', 'note', 'Candidates per picture'));
+      b.appendChild(row);
+      b.appendChild(btn('btn', d.settings.smooth ? '〰️ Smooth clips: on' : '〰️ Smooth clips: off', 'RIFE ×2 after each local clip (about 2½ min more)',
+        async () => { try { await lab('POST', 'nsfw', { smooth: !d.settings.smooth }); adultPanel(); } catch (e) { oops(e); } }));
+    });
+  }
+  $('adult').onclick = async () => {
+    if (!chat) return;
+    const on = !adultOn();
+    try { on ? localStorage.setItem(adultKey(), '1') : localStorage.removeItem(adultKey()); } catch (e) {}
+    drawAdult();
+    if (on) {
+      if (!chat.privacy || chat.privacy === 'open') {          /* 🔞 is never 🌐 open — the chat goes 🔒 too */
+        try { setChat(await api('POST', 'privacy', { id: chat.id, scope: 'chat', mode: 'private' })); } catch (e) { oops(e); }
+      }
+      adultPanel();
+    }
   };
 
   /* ---------- the chat ---------- */
@@ -460,7 +495,7 @@
   async function runAction(a) {
     if (!chat) return;
     try {
-      clear(); const d = await lab('POST', 'run', { action: { tool: a.tool, args: a.args, label: a.label }, chat: chat.id, privacy: chat.privacy || 'open' });
+      clear(); const d = await lab('POST', 'run', { action: { tool: a.tool, args: a.args, label: a.label }, chat: chat.id, privacy: chat.privacy || 'open', adult: adultOn() });
       mk = d.job; drawNow(); watchJob();
     } catch (e) { oops(e); }
   }
@@ -484,7 +519,17 @@
         r.views.forEach((v, k) => { b.appendChild(el('div', 'note', names[k] || `View ${k + 1}`)); const i = el('img'); i.src = pic(v.path); i.alt = j.label + ' ' + (names[k] || k + 1); i.loading = 'lazy'; b.appendChild(i); });
         if ((r.failed || []).length) b.appendChild(el('div', 'note', '⚠️ Not made: ' + r.failed.join('; ')));
       }
-      else if (r.path) { const i = el('img'); i.src = pic(r.path); i.alt = j.label; b.appendChild(i); }
+      else if ((r.candidates || []).length > 1) {                       /* 🔞 N2: pick one → ✨ Finish (face + upscale) */
+        const g = el('div', 'cands');
+        r.candidates.forEach((c, k) => { const f = el('figure'), i = el('img'); i.src = pic(c.path); i.alt = `${j.label} — candidate ${k + 1}`; i.loading = 'lazy';
+          f.appendChild(i); f.appendChild(btn('btn', '✨ Finish this one', 'Face fix + upscale on gandalf (about 6 min)',
+            () => runAction({ tool: 'picture_finish', args: { path: c.path, prompt: r.prompt || '', id: r.id || '' }, label: '✨ Finish candidate ' + (k + 1) })));
+          g.appendChild(f); });
+        b.appendChild(g);
+      }
+      else if (r.path) { const i = el('img'); i.src = pic(r.path); i.alt = j.label; b.appendChild(i);
+        if (r.finish) b.appendChild(btn('btn', '✨ Finish it', 'Face fix + upscale on gandalf (about 6 min)',
+          () => runAction({ tool: 'picture_finish', args: { path: r.path, prompt: r.prompt || '', id: r.id || '' }, label: '✨ Finish' }))); }
       const line = [r.model ? '🧠 ' + r.model : '', r.layer ? '📁 ' + r.layer : '', r.check === 'unchecked' ? '🟡 waits for sister ✅' : ''].filter(Boolean).join(' · ');
       if (line) b.appendChild(el('div', 'note', line));
       if (r.id) b.appendChild(btn('btn', '📚 Open the character', null, () => character(r.id)));

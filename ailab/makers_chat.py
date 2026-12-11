@@ -32,12 +32,15 @@ import time
 from pathlib import Path
 
 from . import cast, character_models, picture, picture_route
+from . import nsfw as NS
 from .mcp_client import HermesRefused
 
-TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "clip_make", "asset_save")
+TOOLS = ("character_make", "character_dress", "body_views", "garment_make", "cast_batch", "pose", "motion", "picture_make", "clip_make", "asset_save",
+         "picture_finish")   # 🔞 N2 2026-12-11: ✨ face + upscale on the one Scott picked
 STRICT = {"open": 0, "private": 1, "local": 2}
 REF_LOCAL, REF_CLOUD = "local/flux2-klein-4b", "venice/qwen-edit-uncensored"
 ANATOMY_LOCAL = "local/juggernaut-xl-v9"          # draws écorché detail when asked (picture_route STUDY_ROUTES note)
+WAIT_FINISH = 20 * 60                              # 🔞 ✨ face + 2× on the 6 GB card ≈ 6 min (N0 proof); room for a queue
 WAIT_PIC, WAIT_VID, WAIT_LOCAL_VID = 10 * 60, 20 * 60, 60 * 60   # a local clip can take long on a 6 GB card
 BACKDROP = "plain light-grey background, even soft light, realistic photo"
 VIEWS = {"front": "front view, facing the camera", "left": "left side view, full profile facing left",
@@ -71,11 +74,13 @@ def strictest(*modes: str) -> str:
 
 
 def models_for(mode: str, refs: bool, anatomy: bool = False, first: str | None = None, nude: bool = False,
-               bad: list | None = None) -> list[str]:
+               bad: list | None = None, adult: bool = False) -> list[str]:
     """Picture models allowed under the privacy mode, in the order to try. nude=True (new characters + their views,
     Nude 4-view M1 2026-12-07): the cloud side is the editable character_models.json list ('front', or 'angles' with
     refs) and in 🌐 Open it goes FIRST (uncensored Venice before local flux2-klein). 🔒 Private / 🏠 Local only never
     leave the local models."""
+    if adult and not anatomy:                                    # 🔞 N2: LUSTIFY (Klein can't draw nudity) — local only
+        return NS.picture_models(refs)
     if anatomy:
         local = [ANATOMY_LOCAL, REF_LOCAL]
     else:
@@ -141,14 +146,17 @@ def split_add_ons(text: str) -> tuple[str, list[str]]:
 
 
 # ---------------------------------------------------------------- jobs
-def run(mcp, action: dict, privacy: str = "open", chat: str = "", sync: bool = False) -> dict:
+def run(mcp, action: dict, privacy: str = "open", chat: str = "", sync: bool = False, adult: bool = False) -> dict:
     tool = str((action or {}).get("tool") or "")
     if tool not in TOOLS:
         raise MakerError("That isn't a maker button.", "❓")
     args = action.get("args") if isinstance(action.get("args"), dict) else {}
     jid = f"mk-{secrets.token_hex(4)}"
     job = {"id": jid, "tool": tool, "args": args, "label": str(action.get("label") or tool)[:80], "chat": chat,
-           "privacy": privacy if privacy in STRICT else "open", "state": "running", "steps": [], "at": time.time()}
+           "privacy": privacy if privacy in STRICT else "open", "state": "running", "steps": [], "at": time.time(),
+           "adult": bool(adult)}
+    if adult:                                                    # 🔞 never 🌐 open
+        job["privacy"] = NS.privacy(job["privacy"])
     with _LOCK:
         _JOBS[jid] = job
     if sync:
@@ -170,7 +178,7 @@ def jobs(chat: str = "") -> list[dict]:
 
 
 def view(j: dict) -> dict:
-    return {k: j.get(k) for k in ("id", "tool", "label", "chat", "privacy", "state", "steps", "result", "error", "at")}
+    return {k: j.get(k) for k in ("id", "tool", "label", "chat", "privacy", "state", "steps", "result", "error", "at", "adult")}
 
 
 def _step(j: dict, text: str) -> None:
@@ -506,7 +514,7 @@ def _motion(mcp, j: dict, a: dict) -> dict:
     secs = max(3, min(8, int(a.get("seconds") or 5)))
     model = ""
     if mode != "open":                                          # 🔒/🏠 → gandalf's own card (Wan, $0, never leaves)
-        model = local_video(mcp)
+        model = local_video(mcp, adult=bool(j.get("adult")))
         if not model:
             raise MakerError("No local video model is ready on gandalf, so 🔒 Private / 🏠 Local only can't make motion. "
                              "Install one (☰ → Motion → video paths) or switch this chat to 🌐 Open.", "🔒")
@@ -515,6 +523,9 @@ def _motion(mcp, j: dict, a: dict) -> dict:
             "task": "lab-video:makers", "image_b64": base64.b64encode(Path(still).read_bytes()).decode()}
     if model:
         args["model"] = model
+        if j.get("adult") and NS.settings()["smooth"]:          # 🔞 N2: RIFE ×2 after the clip (Hermes N1)
+            args["smooth"] = True
+            _step(j, "〰️ then smoothed ×2 (RIFE)")
     start = mcp.call("video_make", args)
     res = _wait(mcp, start["key"], WAIT_LOCAL_VID if model else WAIT_VID)
     out = res.get("result") or {}
@@ -523,12 +534,14 @@ def _motion(mcp, j: dict, a: dict) -> dict:
     return {"path": out["path"], "id": c["id"], "layer": "", "model": out.get("model", ""), "video": True}
 
 
-def local_video(mcp) -> str:
-    """The first local video model that is downloaded and whose service is up ('' = none)."""
+def local_video(mcp, adult: bool = False) -> str:
+    """The first local video model that is downloaded and whose service is up ('' = none). 🔞 → the adult-tuned 14B first."""
     try:
         rows = mcp.call("video_models", {}).get("models") or []
     except HermesRefused:
         return ""
+    if adult:
+        return NS.video_pick(rows)
     ok = [r for r in rows if str(r.get("id", "")).startswith("local/") and r.get("installed") and r.get("up")
           and not r.get("locked")]
     return ok[0]["id"] if ok else ""
@@ -546,6 +559,8 @@ def _picture_make(mcp, j: dict, a: dict) -> dict:
         prompt = f"{prompt}. The people match the reference pictures — {who}"
     if look:
         prompt += f". Look: {look}"
+    if j.get("adult"):
+        return _adult_pictures(mcp, j, a, prompt, cards, mode)
     pic = make_picture(mcp, j, prompt, models_for(mode, refs=bool(cards)), [_ref(mcp, c) for c in cards],
                        prompt[:40], str(a.get("shape") or ""))
     if cards:
@@ -564,7 +579,7 @@ def _clip_make(mcp, j: dict, a: dict) -> dict:
     secs = max(3, min(8, int(a.get("seconds") or 5)))
     model = ""
     if mode != "open":                                          # 🔒/🏠 → gandalf's own card, never leaves
-        model = local_video(mcp)
+        model = local_video(mcp, adult=bool(j.get("adult")))
         if not model:
             raise MakerError("No local video model is ready on gandalf, so 🔒 Private / 🏠 Local only can't make a video. "
                              "Install one (☰ → Motion → video paths) or switch this chat to 🌐 Open.", "🔒")
@@ -575,6 +590,9 @@ def _clip_make(mcp, j: dict, a: dict) -> dict:
         args["image_b64"] = base64.b64encode(Path(still).read_bytes()).decode()
     if model:
         args["model"] = model
+        if j.get("adult") and NS.settings()["smooth"]:          # 🔞 N2: RIFE ×2 after the clip (Hermes N1)
+            args["smooth"] = True
+            _step(j, "〰️ then smoothed ×2 (RIFE)")
     start = mcp.call("video_make", args)
     res = _wait(mcp, start["key"], WAIT_LOCAL_VID if model else WAIT_VID)
     out = res.get("result") or {}
@@ -582,6 +600,55 @@ def _clip_make(mcp, j: dict, a: dict) -> dict:
         raise MakerError((res.get("error") or {}).get("message") or "no clip came back", "🎬")
     return {"path": out["path"], "id": cards[0]["id"] if cards else "", "layer": "", "model": out.get("model", ""),
             "video": True}
+
+
+def _adult_pictures(mcp, j: dict, a: dict, prompt: str, cards: list, mode: str) -> dict:
+    """🔞 N2: N candidates on LUSTIFY (Klein with a character's reference) — Scott picks one, then ✨ finishes it."""
+    st = NS.settings()
+    try:
+        n = max(1, min(8, int(a.get("n") or st["candidates"])))
+    except (TypeError, ValueError):
+        n = st["candidates"]
+    _step(j, "🔞 " + NS.plan(st)["line"])
+    models, refs = models_for(mode, refs=bool(cards), adult=True), [_ref(mcp, c) for c in cards]
+    made, last = [], ""
+    for k in range(n):
+        _step(j, f"🎨 candidate {k + 1} of {n}")
+        try:
+            pic = make_picture(mcp, j, prompt, models, refs, f"{prompt[:30]} {k + 1}", str(a.get("shape") or ""),
+                               negative=str(a.get("negative") or ""))
+        except MakerError as e:
+            last = e.message
+            _step(j, f"↪️ candidate {k + 1}: {last[:120]}")
+            if not made:                                         # every local model failed on the first one: stop, say why
+                break
+            continue
+        made.append(_save(mcp, cards[0]["id"], "renders", pic, name=prompt[:30], prompt=prompt, tags=["picture", "adult"])
+                    if cards else _loose(pic, f"{prompt[:26]}-{k + 1}"))
+    if not made:
+        raise MakerError((last or "no picture came back") + " — the 🔞 models run on gandalf only (LUSTIFY: "
+                         "bash ~/hermes/forge/studios/comfy/install_nsfw.sh).", "🔞")
+    return {**made[0], "candidates": [{"path": m["path"], "model": m.get("model", "")} for m in made], "prompt": prompt,
+            "finish": True}
+
+
+def _picture_finish(mcp, j: dict, a: dict) -> dict:
+    """✨ FaceDetailer + Ultimate SD Upscale on the picture Scott picked (local SDXL only, ≈ 6 min on the 6 GB card)."""
+    path = str(a.get("path") or "")
+    if not path or not Path(path).is_file():
+        raise MakerError("Pick the picture to finish.", "✨")
+    j["privacy"] = NS.privacy(j["privacy"])
+    s = NS.settings()
+    _step(j, f"✨ face fix + {s['upscale']}× upscale on gandalf (about 6 minutes)")
+    start = mcp.call("image_make", NS.finish_args(path, str(a.get("prompt") or ""), s))
+    res = _wait(mcp, start["key"], WAIT_FINISH)
+    out = res.get("result") or {}
+    if res.get("state") != "done" or not out.get("b64"):
+        raise MakerError((res.get("error") or {}).get("message") or "no finished picture came back", "✨")
+    cid = str(a.get("id") or "")
+    if re.fullmatch(r"c-[a-z0-9-]{1,60}", cid):
+        return _save(mcp, cid, "renders", out, name="finished", prompt=str(a.get("prompt") or ""), tags=["picture", "adult", "finished"])
+    return _loose(out, Path(path).stem[:24] + "-finished")
 
 
 def _asset_save(mcp, j: dict, a: dict) -> dict:

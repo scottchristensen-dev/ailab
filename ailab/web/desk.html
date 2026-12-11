@@ -38,6 +38,9 @@
   header .title { font-weight: 700; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: 0 0 auto; }
   .modes button { border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0 12px; cursor: pointer; }
+  #adult { opacity: .45; } #adult[aria-pressed="true"] { opacity: 1; background: var(--accent); color: var(--accent-ink); border-radius: 999px; }
+  .cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .cands figure { margin: 0; } .cands img { width: 100%; border-radius: 8px; cursor: zoom-in; }
   .modes button[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
   .spend { font-size: 1rem; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
   .spend.warn { border-color: var(--warn); } .spend.over { border-color: var(--bad); font-weight: 700; }
@@ -161,6 +164,7 @@
     <button type="button" role="radio" id="m-make" aria-checked="false" title="🎨 Make — pictures, characters, motion; no build meter">🎨<span class="lb"> Make</span></button>
   </div>
   <button class="ib" id="privacy" type="button" aria-label="Privacy">🌐</button>
+  <button class="ib" id="adult" type="button" aria-pressed="false" aria-label="🔞 Adult flow off" title="🔞 Adult flow — LUSTIFY pictures, adult clips, never leaves gandalf">🔞</button>
   <span class="spend" id="spend" hidden></span>
   <button class="ib" id="newchat" type="button" aria-label="New chat" title="＋ New chat">＋</button>
   <button class="ib" id="theme" type="button" aria-label="Light or dark mode" title="Light / dark">☀️</button>
@@ -196,7 +200,7 @@
 
 <script src="/chat-sidebar.js?v=14"></script>
 <script src="/improve.js?v=2"></script>
-<script src="/desk.js?v=8"></script>
+<script src="/desk.js?v=9"></script>
 <script src="/lab-lightbox.js?v=2026-12-09av" defer></script>
 <script id="hup-src" src="/lab-upnext.js?v=2026-12-10a" data-ep="/api/agora/upnext" data-src="ailab" defer></script>
 </body>
