@@ -1395,10 +1395,10 @@ function batchGrid(pid, run, startWith) {
       : it.kind === "video" ? h("video", { src: url, controls: true, playsinline: true, preload: "metadata", "aria-label": it.variation || "Clip" })
       : h("div", { class: "docview short" }, "⏳");
     if (it.kind !== "picture" && it.kind !== "video") fetch(url).then(r => r.ok ? r.text() : Promise.reject()).then(t => { body.textContent = t.length > 900 ? t.slice(0, 900) + "\n…" : t; }).catch(() => { body.textContent = "Open it with ⤢."; });
-    const star = h("button", { class: "btn", type: "button", "aria-pressed": String(kept.has(it.path)), title: "Keep this one — listed in kept.json in the project folder" }, kept.has(it.path) ? "⭐ Kept" : "☆ Keep");
+    const star = h("button", { class: "btn", type: "button", "aria-pressed": String(kept.has(it.path)), ...(kept.has(it.path) ? {} : { "data-hlb-act": "☆ Keep" }), title: "Keep this one — listed in kept.json in the project folder" }, kept.has(it.path) ? "⭐ Kept" : "☆ Keep");
     star.onclick = async () => { const on = star.getAttribute("aria-pressed") !== "true";
       const r = await api("/api/batch/keep", { project: pid, path: it.path, keep: on });
-      if (r.ok) { star.setAttribute("aria-pressed", String(on)); star.textContent = on ? "⭐ Kept" : "☆ Keep"; star.closest(".btile").classList.toggle("kept", on); } };
+      if (r.ok) { star.setAttribute("aria-pressed", String(on)); star.textContent = on ? "⭐ Kept" : "☆ Keep"; if (on) star.removeAttribute("data-hlb-act"); else star.setAttribute("data-hlb-act", "☆ Keep"); star.closest(".btile").classList.toggle("kept", on); } };
     const chg = h("input", { type: "text", placeholder: "What to change in this one", "aria-label": `What to change in number ${it.k + 1}`, hidden: true });
     const chgGo = () => { const t = chg.value.trim(); if (!t || !startWith) return;
       const txt = it.kind === "picture" ? `${base}${it.variation ? `\nVariation: ${it.variation}` : ""}\nChange: ${t}${keep}`

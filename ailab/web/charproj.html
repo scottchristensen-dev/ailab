@@ -373,7 +373,7 @@
         if (L.pics.length > L.min) w.appendChild(twoTap('btn x', '✕', 'Leave this picture out', () => lp({ do: 'drop', n: x.n })));
         g.appendChild(w); });
       lb.appendChild(el('div', 'note', `✕ any that don't look like ${c.name}. Tap a picture to see it big. Captions save when you leave the box.`)); lb.appendChild(g);
-      if (L.state === 'ready') { const ap = btn('btn pri', blocked ? '✅ Approve — fix the ⛔ first' : `✅ Approve these ${L.pics.length} pictures`, 'Shows the cost next — nothing is rented yet', () => lp({ do: 'approve' })); ap.disabled = blocked || !!busy; a.prepend(ap); } }
+      if (L.state === 'ready') { const ap = btn('btn pri', blocked ? '✅ Approve — fix the ⛔ first' : `✅ Approve these ${L.pics.length} pictures`, 'Shows the cost next — nothing is rented yet', () => lp({ do: 'approve' })); ap.disabled = blocked || !!busy; ap.setAttribute('data-hlb-act', `✅ Approve all ${L.pics.length}`); ap.setAttribute('data-hlb-set', ''); a.prepend(ap);   /* look through the set first (2026-12-09) */ } }
     if (L.state === 'approved' || L.state === 'failed') {
       const pl = L.plan || {};
       if (L.state === 'failed') lb.appendChild(el('div', 'err', L.why || 'Training failed'));
@@ -598,5 +598,6 @@
 })();
 </script>
 <script src="/lab-nav.js?v=2026-12-09c" defer></script>
+<script src="/lab-lightbox.js?v=2026-12-09av" defer></script>
 </body>
 </html>

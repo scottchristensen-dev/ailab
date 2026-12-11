@@ -855,7 +855,8 @@ function rateRow(pid, it, start) {
         return h("button", { class: "tchip" + (on ? " on" : ""), type: "button", "aria-pressed": String(on),
           onclick: () => send(st, on ? row.reasons.filter(x => x !== k) : (row.reasons || []).concat(k)) }, v); })) : null;
     const acc = row.accepted ? h("span", { class: "accepted", title: "Accepted — a winner. Nothing was cleared." }, "✅ Accepted")
-      : h("button", { class: "btn pri", type: "button", title: "Save it as a winner. Your prompt, chips and sources stay on screen so you can build on it.", onclick: accept }, "✅ Accept");
+      : h("button", { class: "btn pri", type: "button", ...(it.kind === "pic" || it.kind === "vid" ? { "data-hlb-act": "✅ Accept" } : {}),   /* approve in the viewer (2026-12-09) */
+          title: "Save it as a winner. Your prompt, chips and sources stay on screen so you can build on it.", onclick: accept }, "✅ Accept");
     const build = [];
     if (start) {
       if (it.kind === "pic") {
@@ -927,7 +928,7 @@ function recipesBox() {
     out.replaceChildren(h("section", { class: "verdict" }, h("h3", {}, `🖼 ${(r.captured || []).length} new portfolio shot${(r.captured || []).length === 1 ? "" : "s"}`),
       h("div", { class: "pics" }, ...(r.captured || []).map(c => h("figure", {}, h("a", { href: thumb(c.path), target: "_blank", rel: "noopener" }, h("img", { src: thumb(c.path), alt: `${c.id} ${c.title}`, loading: "lazy" })),
         h("figcaption", {}, `${c.id} ${c.title}${c.kind === "clip" ? " · 🎥 clip" : ""}`),
-        h("button", { class: "btn", type: "button", onclick: async e => { const b = e.target; b.disabled = true;
+        h("button", { class: "btn", type: "button", "data-hlb-act": "✋ Use this", onclick: async e => { const b = e.target; b.disabled = true;
           const u = await api("/api/capture/use", { path: c.path, shot: c.id });
           b.textContent = u.ok ? "✅ In the portfolio inbox" : `⚠️ ${u.message || "Couldn't copy it"}`; used[c.id] = u.ok; } }, "✋ Use this")))),
       ...(r.failed || []).map(f => h("div", { class: "note" }, `⚠️ ${f.id} ${f.title}: ${f.error}${f.fix ? " 👉 " + f.fix : ""}`)),
