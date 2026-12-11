@@ -22,7 +22,7 @@ class NsfwFlow(unittest.TestCase):
         return MK.run(self.h, {"tool": tool, "args": args}, privacy, "ch-1", sync=True, adult=adult)
 
     def test_settings_default_clamp_and_save(self):
-        self.assertEqual(NS.settings(), {"candidates": 4, "upscale": 2, "smooth": True})
+        self.assertEqual(NS.settings(), {"candidates": 4, "upscale": 2, "smooth": True, "char_route": "facebody"})
         self.assertEqual(NS.save({"candidates": 99, "smooth": "off"})["candidates"], 8)
         self.assertFalse(NS.settings()["smooth"])
         self.assertNotIn("RIFE", NS.plan()["line"])
@@ -87,6 +87,24 @@ class NsfwFlow(unittest.TestCase):
         a = [a for t, a in self.h.calls if t == "image_make"][0]
         self.assertEqual((a["finish_image"], a["finish_face"], a["finish_upscale"], a["model"]),
                          (str(src), True, 2, "local/lustify-sdxl"))
+
+    def test_klein_route_and_redo_the_other_way(self):
+        """🧍 2026-12-11 (Scott: option face+body vs Klein): the pick is a setting, a per-run arg, and a ↻ redo."""
+        j = self.go("picture_make", {"prompt": "on a bed", "ids": ["c-mara-1a2b3c"], "n": 1, "route": "klein"})
+        self.assertEqual(self.h.models(), ["local/flux2-klein-4b"], j)
+        r = j["result"]
+        self.assertEqual((r["route"], r["redo"]["args"]["route"]), ("klein", "facebody"))
+        NS.save({"char_route": "klein"})
+        self.assertEqual(NS.settings()["char_route"], "klein")
+        self.assertEqual(NS.route(""), "klein")
+        self.assertEqual(NS.route("facebody"), "facebody")
+
+    def test_lab_unlock_frees_the_14b_hermes_keeps_locked(self):
+        """2026-12-11 bug: Hermes marks 14B locked in code forever — the Lab's 🔓 Unlock is the real switch."""
+        from ailab import video as V
+        self.assertEqual(MK.local_video(self.h, adult=True), "local/wan22-5b")
+        V.set_path({"id": "local_14b", "unlock": True})
+        self.assertEqual(MK.local_video(self.h, adult=True), "local/wan22-14b-rapid-q4")
 
     def test_video_pick(self):
         rows = [{"id": "local/wan22-5b", "installed": True, "up": True}, {"id": "local/wan22-14b-rapid-q4", "installed": True, "up": True}]

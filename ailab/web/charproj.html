@@ -423,6 +423,15 @@
     if (st.outline) s8.appendChild(el('div', 'note', '🗒 ' + st.outline)).style.marginTop = '8px';
     if (st.beats.length) {
       const bp = st.board_plan || {}; const todo = (bp.beats || []).length;
+      if (d.rating === 'adult') {                  /* 🔞 2026-12-11 (Scott): pick 🧍 Klein or 🎭 face + body per project */
+        const rt = el('div', 'acts'); rt.appendChild(el('span', 'note', 'Characters in the pictures:'));
+        [['klein', '🧍 Klein', 'On gandalf, $0, faces held exactly — may stay clothed'],
+         ['facebody', '🎭 Face + body', bp.mode === 'local' ? '🏠 Local: LUSTIFY draws the bodies (faces not held yet on storyboards)'
+           : '🔒 Venice qwen-edit gets each face + body picture (~$0.04 each, no-retention)']].forEach(([id, lb, tip]) => {
+          const c = btn('chip', lb, tip, () => post({ op: 'set', pic_route: id })); c.setAttribute('aria-pressed', String((bp.route || 'klein') === id));
+          c.disabled = !!busy; rt.appendChild(c); });
+        s8.appendChild(rt);
+      }
       const ba = el('div', 'acts'); let armed2 = 0;
       const bb = btn('btn pri', todo ? `🎞 Make ${todo} storyboard picture${todo === 1 ? '' : 's'}` : '🎞 Storyboard complete', null, () => {
         if (!armed2) { armed2 = setTimeout(() => { armed2 = 0; bb.textContent = `🎞 Make ${todo} storyboard picture${todo === 1 ? '' : 's'}`; }, 5000);

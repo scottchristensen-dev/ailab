@@ -31,7 +31,8 @@ KLEIN = "local/flux2-klein-4b"
 VIDEO_FIRST = ("local/wan22-14b-rapid-q4",)
 WRITERS = [("ollama", "huihui_ai/qwen3-abliterated:8b"), ("venice", "venice-uncensored-1-2"),
            ("openrouter", "venice/uncensored"), ("aimlapi", "aimlapi/qwen4-35b-a3b-uncensored")]
-DEFAULTS = {"candidates": 4, "upscale": 2, "smooth": True}
+DEFAULTS = {"candidates": 4, "upscale": 2, "smooth": True, "char_route": "facebody"}
+ROUTES = {"facebody": "🎭 Face + body", "klein": "🧍 Klein"}      # Scott 2026-12-11: "option to use face+body vs Klein"
 LIMITS = {"candidates": (1, 8), "upscale": (1, 4)}
 STEPS = ("✍️ uncensored writer", "🎨 LUSTIFY ×{n} on gandalf", "👆 you pick one", "✨ 🎭 character face + face fix + {up}× upscale",
          "🎞 Wan 14B adult clip", "〰️ smooth ×2 (RIFE)", "🏠 nothing leaves gandalf")
@@ -54,6 +55,8 @@ def settings() -> dict:
             pass
     if "smooth" in d:
         out["smooth"] = bool(d["smooth"])
+    if d.get("char_route") in ROUTES:
+        out["char_route"] = d["char_route"]
     return out
 
 
@@ -64,6 +67,8 @@ def save(b: dict) -> dict:
             cur[k] = int(b[k])
     if "smooth" in b:
         cur["smooth"] = b["smooth"] in (True, 1, "1", "true", "on", "yes")
+    if b.get("char_route") in ROUTES:
+        cur["char_route"] = b["char_route"]
     f = _file()
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(cur, indent=1))
@@ -80,19 +85,36 @@ def privacy(mode: str) -> str:
     return mode if mode in ("private", "local") else "private"
 
 
-def picture_models(refs: bool, mode: str = "private") -> list[str]:
+def route(asked: str = "") -> str:
+    return asked if asked in ROUTES else settings()["char_route"]
+
+
+def picture_models(refs: bool, mode: str = "private", how: str = "facebody") -> list[str]:
     """🎭 2026-12-11 (mage.space research, Scott pick 1): with a character —
     🔒 private: Venice's uncensored qwen-edit takes face + body pictures (no-retention, ~$0.04 each), then local;
     🏠 local: LUSTIFY draws the body, ✨ Finish swaps the character's face in (Hermes finish_face_ref); Klein last."""
     if not refs:
         return [PHOTO, KLEIN]
+    if how == "klein":                                            # 🧍 face held exactly, on gandalf; may stay clothed
+        return [KLEIN, PHOTO]
     return [CLOUD_REF, PHOTO, KLEIN] if mode == "private" else [PHOTO, KLEIN]
+
+
+def unlocked_models() -> set[str]:
+    """Models Scott 🔓 unlocked in the Lab's video paths. Hermes marks the 14B locked in code and never clears it —
+    the Lab's own unlock is the real switch (2026-12-11 bug: 14B could never be picked)."""
+    try:
+        from . import video as V
+        return {str(p.get("model") or "") for p in V.all_paths() if p.get("locked") and p.get("unlocked")}
+    except Exception:                                             # noqa: BLE001
+        return set()
 
 
 def video_pick(rows: list[dict]) -> str:
     """The first local video model that is installed, up and unlocked — the adult-tuned 14B before the rest."""
+    free = unlocked_models()
     ok = [r["id"] for r in rows if str(r.get("id", "")).startswith("local/") and r.get("installed") and r.get("up")
-          and not r.get("locked")]
+          and (not r.get("locked") or r["id"] in free)]
     for want in VIDEO_FIRST:
         if want in ok:
             return want

@@ -287,9 +287,10 @@ def board_plan(p: dict) -> dict:
     st = block(p)
     r = CP.rules(p.get("rating", "adult"))
     mode = MK.strictest(r["privacy"], *[c.get("privacy") or "" for c in p.get("cast", [])])
-    models = MK.models_for(mode, refs=True)          # 🔞 storyboards keep Klein (face held, never leaves gandalf)
+    how = p.get("pic_route") or "klein" if r["rating"] == "adult" else "klein"   # 🔞 Scott picks (2026-12-11), Klein default
+    models = MK.models_for(mode, refs=True, adult=how == "facebody", how=how)
     todo = [s["k"] for s in st["beats"] if not s.get("board") or s["board"].get("stale")]
-    return {"beats": todo, "mode": mode, "models": [m.split("/")[-1] for m in models], "shape": SHAPE.get(st.get("form") or "", "9:16"),
+    return {"route": how, "beats": todo, "mode": mode, "models": [m.split("/")[-1] for m in models], "shape": SHAPE.get(st.get("form") or "", "9:16"),
             "cost": "$0 — local models only" if all(m.startswith("local/") for m in models) else "cloud models bill per picture; local ones are $0",
             "unknown_price": not all(m.startswith("local/") for m in models)}
 
@@ -313,13 +314,19 @@ def board(p: dict, mcp, which: list[int] | None, wardrobe: dict | None, note) ->
         if s["k"] not in ks:
             continue
         note(f"🎞 Beat {s['k'] + 1} of {len(st['beats'])} — {s.get('action', '')[:60]}")
-        refs = [MK._ref(mcp, cards[c["id"]]) for c in p["cast"] if c["name"] in (s.get("who") or [])][:4]
+        who = [cards[c["id"]] for c in p["cast"] if c["name"] in (s.get("who") or [])]
+        face_body = plan_["route"] == "facebody" and who
+        refs = MK._adult_refs(mcp, who[:2]) if face_body else [MK._ref(mcp, c) for c in who][:4]
         prompt = beat_prompt(p, s, wardrobe)
+        if face_body:
+            from . import nsfw as NS
+            prompt = f"{prompt}. {NS.REF_WORDS}"
         from . import charlora as CL                             # 🧬 a trained character LoRA switched on in this project
         lor, trig = CL.loras_for(p, s.get("who") or [])
         if lor:
             prompt = ", ".join(trig) + ", " + prompt
-        args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs)), refs, f"beat {s['k'] + 1}", plan_["shape"])
+        args = (mcp, j, prompt, MK.models_for(plan_["mode"], refs=bool(refs), adult=bool(face_body), how=plan_["route"]), refs,
+                f"beat {s['k'] + 1}", plan_["shape"])
         kw = {"bare": bare_beat(p, s), "negative": EXTRA_PEOPLE_NEG if s.get("who") else "", **({"loras": lor} if lor else {})}
         try:
             try:
