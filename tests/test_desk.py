@@ -42,7 +42,7 @@ def test_drawer_keeps_every_tool_and_override():
 
 
 def test_switchboard_bits_carried():
-    for bit in ("'handoff'", "'handoff/back'", "'handoff/auto'", "✋ Hand off", "↩ Back", "'privacy'", "sp.cap", "m.model"):
+    for bit in ("'handoff'", "'handoff/back'", "'handoff/auto'", "✋ Send to uncensored", "↩ Back", "'privacy'", "sp.cap", "m.model"):
         assert bit in JS, bit
     assert "lane: 'open'" in JS                                        # button handoff only; auto stays the engine's job
 
@@ -107,3 +107,13 @@ def test_side_panel_tucks_away_and_comes_back():
     for part in ("function tuckSide()", "function showSide()", "$('sidetuck').onclick = tuckSide",
                  "$('box').addEventListener('focus', () => { if (innerWidth < 900) tuckSide(); })", "stayTucked"):
         assert part in JS, part
+
+
+def test_reading_and_scrolling_2026_12_14():
+    """📜 Scott: "the ability to read and scroll needs usability improvements" — bottom gap follows the real footer,
+    ⬇ Newest when scrolled up, ⬆ Top of long replies, HTML in a reply opens as 👁 Preview, the ✨ card never squeezes the box."""
+    assert 'id="jump"' in HTML and "var(--fh" in HTML and "padding: 0 12px 210px" not in HTML
+    for part in ("function fitFooter()", "function jumpShow()", "⬆ Top of this reply", "HTML_RX", "👁 Preview", "🧩 Code"):
+        assert part in JS, part
+    imp = (WEB / "improve.js").read_text(encoding="utf-8")
+    assert "row.before(c)" in imp and "max-height: 55vh" in imp and "text-decoration-color" in imp

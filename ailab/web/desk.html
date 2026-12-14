@@ -55,12 +55,16 @@
     body.cs-fold.cs-push footer { left: 0 !important; } }
 
   /* centre */
-  main { max-width: 780px; margin: 0 auto; padding: 12px 12px 210px; display: grid; gap: 12px; }
+  main { max-width: 780px; margin: 0 auto; padding: 12px 12px calc(var(--fh, 190px) + 24px); display: grid; gap: 12px; }
+  html { scroll-padding-top: 120px; }   /* ⬆ Top of reply lands below the fixed bars */
   @media (min-width: 1100px) { body.side-open main, body.side-open footer .in { margin-right: calc(var(--side) + 12px); } }
   .err { border: 1px solid var(--bad); border-radius: var(--r); padding: 10px 12px; background: var(--panel); }
   .err::before { content: "⚠ "; }
   #thread { display: grid; gap: 12px; }
-  .msg { padding: 10px 14px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg { padding: 10px 14px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+  .msg.assistant { justify-self: stretch; }
+  .msg details.code pre { max-height: 40vh; }
+  .msg .totop { margin-top: 8px; }
   .msg.user { background: var(--calm); justify-self: end; max-width: 88%; }
   .msg.notice { border-style: dashed; color: var(--dim); }
   .msg .who { display: block; font-size: 1rem; color: var(--dim); margin-bottom: 4px; white-space: normal; }
@@ -128,7 +132,11 @@
     border-left: 1px solid var(--line); display: flex; flex-direction: column; }
   #side[hidden] { display: none; }
   /* 🖼 2026-12-14: put the panel away without losing it — a tab brings it back (phone: more room to type and make) */
-  #sidetab { position: fixed; right: 10px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 8; max-width: 60vw;
+  /* 12-14: both float just above the real footer (they sat on top of the ✨ card's buttons) */
+  #jump { position: fixed; left: 12px; bottom: calc(var(--fh, 190px) + 8px); z-index: 8; min-height: 44px; padding: 0 14px;
+    border-radius: 22px; border: 1px solid var(--line); background: var(--panel); color: inherit; font-size: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  #jump[hidden] { display: none; }
+  #sidetab { position: fixed; right: 10px; bottom: calc(var(--fh, 190px) + 8px); z-index: 8; max-width: 60vw;
     min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--panel); color: inherit;
     font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
   #sidetab[hidden] { display: none; }
@@ -186,6 +194,7 @@
     <button class="ib" id="sideclose" type="button" aria-label="Close the side panel" title="Close">✕</button></div>
   <div id="sidebody"></div>
 </aside>
+<button id="jump" type="button" hidden aria-label="Jump to the newest message">⬇ Newest</button>
 <button id="sidetab" type="button" hidden aria-label="Bring the panel back">🖼 <span id="sidetabname">Result</span> ▴</button>
 
 <footer>
@@ -206,8 +215,8 @@
 </dialog>
 
 <script src="/chat-sidebar.js?v=14"></script>
-<script src="/improve.js?v=2"></script>
-<script src="/desk.js?v=10"></script>
+<script src="/improve.js?v=3"></script>
+<script src="/desk.js?v=11"></script>
 <script src="/lab-lightbox.js?v=2026-12-09av" defer></script>
 <script id="hup-src" src="/lab-upnext.js?v=2026-12-10a" data-ep="/api/agora/upnext" data-src="ailab" defer></script>
 </body>

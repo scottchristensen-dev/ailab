@@ -15,14 +15,18 @@
   .imp-btn[aria-busy="true"] { animation: imp-pulse 1s ease-in-out infinite; }
   @keyframes imp-pulse { 50% { opacity: .35; } }
   .imp-card { border: 1px solid var(--line, #445); border-radius: 12px; background: var(--panel, #1a2233); padding: 10px 12px;
-    margin: 6px 0 10px; display: grid; gap: 8px; }
+    margin: 6px 0 10px; display: grid; gap: 8px; max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; }
+  .imp-card .imp-acts { position: sticky; bottom: -10px; background: var(--panel, #1a2233); padding: 6px 0 2px; }   /* buttons stay in reach */
+  .imp-mine summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--dim, #9aa); }
   .imp-card h4 { margin: 0; font-size: 1rem; }
   .imp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   @media (max-width: 560px) { .imp-cols { grid-template-columns: 1fr; } }
   .imp-col { border: 1px solid var(--line, #445); border-radius: 10px; padding: 8px 10px; background: var(--panel2, transparent); }
   .imp-col b { display: block; font-size: 1rem; margin-bottom: 4px; color: var(--dim, #9aa); }
-  .imp-col p { margin: 0; white-space: pre-wrap; line-height: 1.45; }
-  .imp-col mark { background: color-mix(in srgb, var(--accent, #c9a54a) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .imp-col p { margin: 0; white-space: pre-wrap; line-height: 1.55; }
+  /* 2026-12-14 Scott: boxed words were hard to read — new words now get a soft gold underline, runs joined */
+  .imp-col mark { background: none; color: inherit; padding: 0; text-decoration: underline; text-decoration-color: var(--accent, #c9a54a);
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .imp-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 1rem; }
   .imp-tags span.t { border: 1px solid var(--line, #445); border-radius: 999px; padding: 2px 10px; }
   .imp-meta { color: var(--dim, #9aa); font-size: 1rem; }
@@ -36,11 +40,14 @@
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const words = s => (s || '').toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) || [];
 
-  function highlight(p, mine, better) {                 /* words he didn't write get a mark — the live "what changed" */
-    const had = new Set(words(mine));
+  function highlight(p, mine, better) {                 /* words he didn't write get a mark — runs of new words share one */
+    const had = new Set(words(mine)); let run = null;
     (better || '').split(/(\s+)/).forEach(tok => {
-      const w = words(tok)[0];
-      if (w && !had.has(w)) { const m = mk('mark', '', tok); p.appendChild(m); } else p.appendChild(document.createTextNode(tok));
+      const w = words(tok)[0], isNew = !!w && !had.has(w), gap = !w && /^\s+$/.test(tok);
+      if (isNew) { if (!run) { run = mk('mark', '', ''); p.appendChild(run); } run.textContent += tok; }
+      else if (gap && run) run.textContent += tok;
+      else { if (run && /\s$/.test(run.textContent)) { const t = run.textContent.match(/\s+$/)[0]; run.textContent = run.textContent.trimEnd(); p.appendChild(document.createTextNode(t)); }
+             run = null; p.appendChild(document.createTextNode(tok)); }
     });
   }
 
@@ -55,7 +62,13 @@
 
   function card(field, wrap) {
     let c = wrap.nextElementSibling;
-    if (!c || !c.classList.contains('imp-card')) { c = mk('div', 'imp-card'); c.setAttribute('role', 'region'); c.setAttribute('aria-label', 'AI improved prompt'); wrap.after(c); }
+    if (!c || !c.classList.contains('imp-card')) { const pr = wrap.parentElement && wrap.parentElement.previousElementSibling; if (pr && pr.classList.contains('imp-card')) c = pr; }
+    if (!c || !c.classList.contains('imp-card')) {
+      c = mk('div', 'imp-card'); c.setAttribute('role', 'region'); c.setAttribute('aria-label', 'AI improved prompt');
+      /* 2026-12-14: inside a side-by-side row (Desk box + Send) the card squeezed the box to one letter → go above the row */
+      const row = wrap.parentElement, cs = row && getComputedStyle(row);
+      if (cs && cs.display.includes('flex') && !cs.flexDirection.startsWith('column')) row.before(c); else wrap.after(c);
+    }
     c.innerHTML = ''; return c;
   }
 
@@ -69,7 +82,9 @@
       c.innerHTML = '';
       c.appendChild(mk('h4', '', '✨ Improved — pick one'));
       const cols = mk('div', 'imp-cols'), a = mk('div', 'imp-col'), b = mk('div', 'imp-col');
-      a.append(mk('b', '', '✏ Your words'), mk('p', '', mine));
+      if (innerWidth < 560) {                         /* phone: his own words fold away — the new version gets the room */
+        const det = mk('details', 'imp-mine'); det.append(mk('summary', '', '✏ Your words (tap to compare)'), mk('p', '', mine)); a.appendChild(det);
+      } else a.append(mk('b', '', '✏ Your words'), mk('p', '', mine));
       const p = mk('p'); highlight(p, mine, d.text); b.append(mk('b', '', '✨ Improved (new words marked)'), p);
       cols.append(a, b); c.appendChild(cols);
       for (const [label, xs] of [['⏸ Set aside for later (add in a make or project):', d.set_aside], ['🔞 Removed — adults only:', d.removed]]) {

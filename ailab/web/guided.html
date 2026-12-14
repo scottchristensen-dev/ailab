@@ -988,7 +988,7 @@
   /* 🔓 Switchboard M2 (D2): ✋ Hand off on every answer · chip "🔓 <model> took this step (why)" · ↩ Back · auto toggle */
   function handoffChip(m) {
     const h = m.handoff, w = el('div', 'hochip');
-    w.appendChild(el('span', '', `🔓 ${h.model} took this step (${h.why})`));
+    w.appendChild(el('span', '', `🔓 ${h.model} (uncensored) answered instead — ${h.why}`));
     if (chat && chat.handoff_lane && !(chat.busy)) {
       const back = el('button', 'btn', '↩ Back'); back.type = 'button'; back.title = 'Next step goes back to this chat\'s own model';
       back.onclick = async () => { back.disabled = true; try { clear(); setChat(await api('POST', 'handoff/back', { id: chat.id })); } catch (e) { oops(e); } };
@@ -998,12 +998,12 @@
   }
   function handoffRow() {
     const row = el('div', 'horow');
-    const go = el('button', 'btn', '✋ Hand off'); go.type = 'button'; go.title = 'Re-run this step on the 🔓 uncensored lane';
+    const go = el('button', 'btn', '✋ Send to uncensored'); go.type = 'button'; go.title = 'Have the uncensored model redo this answer';
     go.onclick = async () => { row.querySelectorAll('button').forEach(x => { x.disabled = true; });
       try { clear(); setChat(await api('POST', 'handoff', { id: chat.id, lane: 'open' })); } catch (e) { oops(e); } };
     const on = !chat || chat.handoff_auto !== false;
-    const auto = el('button', 'btn', on ? '🔓 Auto: on' : '🔓 Auto: off'); auto.type = 'button'; auto.setAttribute('aria-pressed', on ? 'true' : 'false');
-    auto.title = 'Hedged or refused making steps move to 🔓 on their own (this chat only)';
+    const auto = el('button', 'btn', on ? '🔓 Auto-switch: on' : '🔓 Auto-switch: off'); auto.type = 'button'; auto.setAttribute('aria-pressed', on ? 'true' : 'false');
+    auto.title = 'When a model refuses or cleans up a make request, the uncensored model does it instead (this chat only)';
     auto.onclick = async () => { auto.disabled = true; try { clear(); setChat(await api('POST', 'handoff/auto', { id: chat.id, on: !on })); } catch (e) { oops(e); } };
     row.append(go, auto);
     return row;
