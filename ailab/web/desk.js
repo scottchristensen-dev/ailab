@@ -139,8 +139,21 @@
   };
 
   /* ---------- the chat ---------- */
+  /* 🖼 2026-12-14 Scott: a reply with a page mockup in it showed as a wall of raw <div style=…> text. The HTML now opens as a
+     👁 Preview beside the chat (same sandboxed frame as mockups); the code folds under 🧩 Code. */
+  const HTML_RX = /```html\s*([\s\S]*?)```|(<(?:!doctype|html|div|section|svg|table|main|article)\b[\s\S]*<\/(?:html|div|section|svg|table|main|article)>)/i;
   function words(d, text) {                      /* coach replies: short part, then ---more--- folded */
-    const [top, ...rest] = String(text || '').split(/\n?-{3}more-{3}\n?/i);
+    let s = String(text || '');
+    const hm = s.match(HTML_RX);
+    if (hm) {
+      const html = (hm[1] || hm[2] || '').trim(); s = (s.slice(0, hm.index) + '\n' + s.slice(hm.index + hm[0].length)).trim();
+      const a = el('div', 'acts'), ttl = '👁 Preview';
+      a.appendChild(btn('btn pri', ttl, 'Open what it drew beside the chat', () => openSide('h' + html.length + html.slice(0, 40), ttl, b => visual(b, { kind: 'mockup', html, title: 'reply' }))));
+      const det = el('details', 'code'); det.appendChild(el('summary', '', '🧩 Code')); const pre = el('pre'); pre.textContent = html; det.appendChild(pre); det.appendChild(copyBtn(html));
+      if (s) words(d, s);
+      d.appendChild(a); d.appendChild(det); return;
+    }
+    const [top, ...rest] = s.split(/\n?-{3}more-{3}\n?/i);
     d.appendChild(document.createTextNode(top.trim()));
     if (rest.length && rest.join('').trim()) { const det = el('details'); det.appendChild(el('summary', '', '▾ More')); const p = el('div'); p.textContent = rest.join('\n').trim(); det.appendChild(p); d.appendChild(det); }
   }
@@ -162,20 +175,43 @@
   function handoffBits(m, last) {                 /* 🔓 M2: chip on every handed-off answer · ✋ + auto on the newest one */
     const w = el('div', 'acts');
     if (m.handoff) {
-      w.appendChild(el('span', 'made', `🔓 ${m.handoff.model} took this step (${m.handoff.why})`));
+      w.appendChild(el('span', 'made', `🔓 ${m.handoff.model} (uncensored) answered instead — ${m.handoff.why}`));
       if (chat.handoff_lane && !chat.busy) w.appendChild(btn('btn', '↩ Back', 'Next step goes back to this chat’s own model',
         async () => { try { clear(); setChat(await api('POST', 'handoff/back', { id: chat.id })); } catch (e) { oops(e); } }));
     }
     if (last) {
-      w.appendChild(btn('btn', '✋ Hand off', 'Re-run this step on the 🔓 uncensored lane',
+      w.appendChild(btn('btn', '✋ Send to uncensored', 'Have the uncensored model redo this answer',
         async () => { try { clear(); setChat(await api('POST', 'handoff', { id: chat.id, lane: 'open' })); } catch (e) { oops(e); } }));
-      const on = chat.handoff_auto !== false, a = btn('chip', on ? '🔓 Auto: on' : '🔓 Auto: off', 'Hedged or refused making steps move to 🔓 on their own (this chat only)',
+      const on = chat.handoff_auto !== false, a = btn('chip', on ? '🔓 Auto-switch: on' : '🔓 Auto-switch: off', 'When a model refuses or cleans up a make request, the uncensored model does it instead (this chat only)',
         async () => { try { clear(); setChat(await api('POST', 'handoff/auto', { id: chat.id, on: !on })); } catch (e) { oops(e); } });
       a.setAttribute('aria-pressed', String(on)); w.appendChild(a);
     }
     return w.childNodes.length ? w : null;
   }
+  /* 📜 2026-12-14 Scott: "the ability to read and scroll needs usability improvements".
+     • the reading area's bottom gap follows the real footer height (it was a fixed 210 px, so a tall footer hid replies)
+     • at the bottom when a reply lands → it follows; scrolled up to read → it stays put and ⬇ Newest appears
+     • ⬆ Top of reply on long answers */
+  const atBottom = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 140;
+  let seenCount = 0;
+  function fitFooter() {
+    const h = document.querySelector('footer').getBoundingClientRect().height;
+    document.documentElement.style.setProperty('--fh', Math.round(h) + 'px');
+  }
+  function jumpShow() { $('jump').hidden = atBottom(); }
   function drawThread() {
+    const follow = atBottom(), before = scrollY;
+    drawThread0();
+    const n = ((chat && chat.messages) || []).length, grew = n > seenCount; seenCount = n;
+    if (follow && grew) requestAnimationFrame(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }));
+    else scrollTo(0, before);
+    $('thread').querySelectorAll('.msg.assistant').forEach(m => {
+      if (m.scrollHeight > innerHeight * 1.2 && !m.querySelector('.totop')) {
+        const t = btn('btn totop', '⬆ Top of this reply', null, () => m.scrollIntoView({ behavior: 'smooth', block: 'start' })); m.appendChild(t); }
+    });
+    requestAnimationFrame(jumpShow);
+  }
+  function drawThread0() {
     const th = $('thread'); th.innerHTML = '';
     const msgs = (chat && chat.messages) || [];
     const talk = msgs.filter(x => x.role === 'user' || x.role === 'assistant');
@@ -855,6 +891,11 @@
     visualViewport.addEventListener('resize', fitSide); visualViewport.addEventListener('scroll', fitSide);
     document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#sidebody')) setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 300); });
   }
+
+  if (window.ResizeObserver) new ResizeObserver(() => { fitFooter(); jumpShow(); }).observe(document.querySelector('footer'));
+  fitFooter();
+  addEventListener('scroll', jumpShow, { passive: true });
+  $('jump').onclick = () => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
 
   /* ---------- boot ---------- */
   async function boot() {

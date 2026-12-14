@@ -333,7 +333,7 @@ def test_switchboard_handoff_routes_and_buttons():
     from ailab import guided as G
     assert {"handoff", "handoff/back", "handoff/auto"} <= G.POSTS
     html = (Path(G.__file__).parent / "web" / "guided.html").read_text()
-    for s in ("✋ Hand off", "took this step", "↩ Back", "'handoff/auto'", "function handoffChip", "function handoffRow"):
+    for s in ("✋ Send to uncensored", "answered instead", "↩ Back", "'handoff/auto'", "function handoffChip", "function handoffRow"):
         assert s in html, s
 
 
