@@ -247,11 +247,24 @@
 
   /* ---------- the side panel: opens only while something is open ---------- */
   function openSide(key, title, fill) {
+    const stayTucked = key === sideKey && !$('sidetab').hidden;   /* a live refresh (build progress, Owed) never pops it back */
     sideKey = key; $('sidetitle').textContent = title; const b = $('sidebody'); b.innerHTML = ''; fill(b);
-    $('side').hidden = false; document.body.classList.add('side-open'); $('sideclose').focus();
+    if (stayTucked) { $('sidetabname').textContent = title; return; }
+    showSide(); $('sideclose').focus();
   }
-  function closeSide() { sideKey = ''; $('side').hidden = true; document.body.classList.remove('side-open'); $('sidebody').innerHTML = ''; }
+  function showSide() { $('side').hidden = false; $('sidetab').hidden = true; document.body.classList.add('side-open'); }
+  /* 🖼 2026-12-14 Scott: "the preview … can be put away so I have room to type and make another" — ▾ hides the panel but
+     keeps what's in it; the 🖼 tab brings it back. On a phone, tapping the message box puts it away by itself. */
+  function tuckSide() {
+    if ($('side').hidden || !sideKey) return;
+    $('side').hidden = true; document.body.classList.remove('side-open');
+    $('sidetabname').textContent = $('sidetitle').textContent || 'Result'; $('sidetab').hidden = false;
+  }
+  function closeSide() { sideKey = ''; $('side').hidden = true; $('sidetab').hidden = true; document.body.classList.remove('side-open'); $('sidebody').innerHTML = ''; }
   $('sideclose').onclick = closeSide;
+  $('sidetuck').onclick = tuckSide;
+  $('sidetab').onclick = () => { if (sideKey) showSide(); };
+  $('box').addEventListener('focus', () => { if (innerWidth < 900) tuckSide(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('side').hidden && !$('drawer').open) closeSide(); });
   function visual(b, v) {
     if (v.kind === 'mockup') {
