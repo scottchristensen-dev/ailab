@@ -98,3 +98,12 @@ def test_builds_library_wired():
     page = (root / "web" / "builds.html").read_text()
     assert "/api/guided/" in page and "build/next" in page and "data-theme" in page
     assert "'/builds'" in (root / "web" / "desk.js").read_text()
+
+
+def test_side_panel_tucks_away_and_comes_back():
+    """🖼 2026-12-14: ▾ puts the preview away without losing it; a 🖼 tab brings it back; on a phone, tapping the message
+    box tucks it; a live refresh (build progress, Owed) never pops a tucked panel back open."""
+    assert 'id="sidetuck"' in HTML and 'id="sidetab" type="button" hidden' in HTML and "min-height: 44px" in HTML
+    for part in ("function tuckSide()", "function showSide()", "$('sidetuck').onclick = tuckSide",
+                 "$('box').addEventListener('focus', () => { if (innerWidth < 900) tuckSide(); })", "stayTucked"):
+        assert part in JS, part
